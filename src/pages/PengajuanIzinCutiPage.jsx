@@ -19,9 +19,9 @@ import { rentangPengajuan } from '../data/presensiMobile.js'
 
 const statusTabs = [
   { id: 'semua', label: 'Semua', count: 0, color: 'bg-muted text-muted-foreground' },
-  { id: 'menunggu', label: 'Menunggu', count: 0, color: 'bg-amber-100 text-amber-800' },
-  { id: 'disetujui', label: 'Disetujui', count: 0, color: 'bg-emerald-100 text-emerald-800' },
-  { id: 'ditolak', label: 'Ditolak', count: 0, color: 'bg-red-100 text-red-800' },
+  { id: 'menunggu', label: 'Menunggu', count: 0, color: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' },
+  { id: 'disetujui', label: 'Disetujui', count: 0, color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  { id: 'ditolak', label: 'Ditolak', count: 0, color: 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300' },
 ]
 
 // Pilihan jenis terpusat
@@ -822,10 +822,10 @@ function PengajuanIzinCutiPage() {
                           <div className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground mt-0.5">
                             <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${
                               row.approvalKepsekStatus === 'Disetujui'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
                                 : row.approvalKepsekStatus === 'Ditolak'
-                                ? 'bg-red-50 text-red-700 border-red-300 dark:bg-red-950/40 dark:text-red-300'
-                                : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300'
+                                ? 'bg-red-50 text-red-700 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30'
+                                : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
                             }`}>
                               <span className="material-symbols-outlined text-[11px]">
                                 {row.approvalKepsekStatus === 'Disetujui' ? 'check' : row.approvalKepsekStatus === 'Ditolak' ? 'close' : 'hourglass_empty'}
@@ -835,9 +835,9 @@ function PengajuanIzinCutiPage() {
                             <span className="text-muted-foreground/60 text-[10px]">➔</span>
                             <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${
                               row.approvalSuperadminStatus === 'Disetujui'
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
                                 : row.approvalSuperadminStatus === 'Ditolak'
-                                ? 'bg-red-50 text-red-700 border-red-300 dark:bg-red-950/40 dark:text-red-300'
+                                ? 'bg-red-50 text-red-700 border-red-300 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30'
                                 : 'bg-muted text-muted-foreground border-border'
                             }`}>
                               <span className="material-symbols-outlined text-[11px]">
@@ -856,7 +856,7 @@ function PengajuanIzinCutiPage() {
                             <>
                               <button
                                 onClick={() => handleOpenApprovalModal(row, 'approve')}
-                                className="h-7.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
+                                className="h-7.5 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
                                 type="button"
                                 title={isSuperadmin ? "Setujui Pengajuan Ini (Superadmin Final)" : "Setujui Pengajuan Ini (Kepala Sekolah - Lanjut Superadmin)"}
                               >
@@ -1058,7 +1058,7 @@ function PengajuanIzinCutiPage() {
               <div className="flex items-center gap-2.5">
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold ${
                   approvalModal.action === 'approve'
-                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    ? 'bg-emerald-700 text-white shadow-2xs'
                     : 'bg-destructive text-destructive-foreground shadow-2xs'
                 }`}>
                   <span className="material-symbols-outlined text-[20px]">
@@ -1239,7 +1239,7 @@ function PengajuanIzinCutiPage() {
                 disabled={approvalModal.action === 'reject' && !approvalModal.note.trim()}
                 className={`h-9 px-4 rounded-lg font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   approvalModal.action === 'approve'
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
                     : 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'
                 }`}
                 type="button"

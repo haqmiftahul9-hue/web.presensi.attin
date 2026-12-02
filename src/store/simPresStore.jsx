@@ -3828,11 +3828,11 @@ export function selectRankingDataFiltered(state, { period = 'Bulanan', unitId = 
 export function selectMonitoringActivity(state, tanggal = new Date()) {
   return selectRecentActivity(state).map((s, idx) => {
     const unit = state.units.find((u) => u.id === s.unitId)
-    const unitColor = unit?.id === 'sd' ? 'bg-blue-100 text-secondary'
-      : unit?.id === 'smp' ? 'bg-slate-100 text-slate-800'
-        : unit?.id === 'sma' ? 'bg-indigo-100 text-indigo-800'
-          : unit?.id === 'tk' ? 'bg-indigo-100 text-indigo-800'
-            : 'bg-purple-100 text-purple-800'
+    const unitColor = unit?.id === 'sd' ? 'bg-blue-100 text-secondary dark:bg-blue-500/15 dark:text-blue-300'
+      : unit?.id === 'smp' ? 'bg-slate-100 text-slate-800 dark:bg-slate-500/20 dark:text-slate-200'
+        : unit?.id === 'sma' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300'
+          : unit?.id === 'tk' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300'
+            : 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300'
 
     // Keterlambatan dihitung dari jam kerja global hari ini (07:10, atau 07:30
     // untuk Sabtu) — bukan dari jam operasional unit seperti dulu.
@@ -3843,10 +3843,10 @@ export function selectMonitoringActivity(state, tanggal = new Date()) {
     if (s.masuk && presensi.hariKerja) {
       if (lateMinutes > 0) {
         status = `${STATUS_TERLAMBAT} (${lateMinutes} mnt)`
-        statusColor = 'bg-amber-100 text-amber-800'
+        statusColor = 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300'
       } else {
         status = idx === 0 ? 'Baru Masuk' : STATUS_TEPAT_WAKTU
-        statusColor = 'bg-emerald-100 text-emerald-800'
+        statusColor = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300'
       }
     }
 
@@ -3875,7 +3875,7 @@ export function selectMonitoringActivity(state, tanggal = new Date()) {
     const geofenceLabel = isOutsideRadius
       ? `Di Luar Radius (${distance}m)`
       : `Dalam Radius (${distance}m)`
-    const geofenceColor = isOutsideRadius ? 'text-red-600' : 'text-emerald-600'
+    const geofenceColor = isOutsideRadius ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'
     const geofenceIcon = isOutsideRadius ? 'gps_off' : 'gps_fixed'
 
     return {
@@ -3897,7 +3897,7 @@ export function selectMonitoringActivity(state, tanggal = new Date()) {
       time: s.masuk ? `${s.masuk} WIB` : '-',
       timeAgo: `${idx * 4 + 12} detik lalu`,
       highlight: idx === 0,
-      rowBg: lateMinutes > 0 ? 'bg-amber-50/30' : '',
+      rowBg: lateMinutes > 0 ? 'bg-amber-50/30 dark:bg-amber-500/5' : '',
       outsideRadius: isOutsideRadius,
       lateMinutes,
     }

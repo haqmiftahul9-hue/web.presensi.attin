@@ -160,7 +160,7 @@ function DocumentViewerModal({ isOpen, onClose, leave }) {
           )}
           {!adaBerkasAsli && (
             <div className="absolute top-3 left-3 right-3 z-10">
-              <p className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-2 text-[11px] leading-snug">
+              <p className="rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 px-3 py-2 text-[11px] leading-snug">
                 Pengajuan ini tidak menyimpan berkas yang diunggah pengguna, jadi yang tampil adalah pratinjau surat resmi. Lampirkan berkas surat pada pengajuan agar bukti dapat diverifikasi.
               </p>
             </div>

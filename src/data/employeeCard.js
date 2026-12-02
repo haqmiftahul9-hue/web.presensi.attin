@@ -22,15 +22,25 @@ import { getEmployeeGreeting } from './sapaanPegawai.js'
 export const CARD_QR_PREFIX = 'SIMPEG-'
 export const CARD_QR_PREFIX_LABEL = 'SIMPEG'
 
-// Ukuran kartu PVC CR80 (ID-1) — standar printer kartu & referensi kiosk.
-export const CARD_SIZE_MM = { width: 85.6, height: 53.98 }
+// Ukuran kartu PVC CR80 (ID-1) dalam orientasi POTRAIT.
+//
+// Kartu fisik tidak berubah — CR80 tetap 85.60 x 53.98 mm, hanya dicetak
+// tegak (diputar 90°): lebar 53.98 mm, tinggi 85.60 mm. Jadi kartu PVC yang
+// sudah dipakai dan printer direct-to-card tetap bisa dipakai tanpa ganti.
+// Pola ini juga persis kartu ID pada dua gambar referensi.
+export const CARD_SIZE_MM = { width: 53.98, height: 85.6 }
+export const CARD_ORIENTATION = 'portrait'
 
 // Geometri kartu dalam satuan "em".
 //
-// 1 em = lebar kartu / emPerWidth = 85.6 / 39.3 = 2.178 mm. Semua ukuran
-// (font, tinggi barcode, sisi QR) ditulis sebagai kelipatan em supaya satu
-// komponen bisa dipakai dua kali tanpa perubahan prop: di layar mengikuti
-// lebar kolom grid, di cetak mengikuti ukuran kertas CR80 yang asli.
+// 1 em = lebar kartu / emPerWidth = 53.98 / 24.78 = 2.178 mm — nilai em yang
+// SAMA dengan kartu landscape sebelumnya (85.6 / 39.3 = 2.178 mm). Dengan
+// begitu ukuran fisik QR (22.2 mm) dan barcode (7.2 mm) tidak berubah
+// sama sekali, syarat pemindaian kiosk tetap terpenuhi.
+//
+// Semua ukuran (font, tinggi barcode, sisi QR) ditulis sebagai kelipatan em
+// supaya satu komponen bisa dipakai dua kali tanpa perubahan prop: di layar
+// mengikuti lebar kolom grid, di cetak mengikuti ukuran kertas CR80 yang asli.
 //
 // Angka di sini dipakai bersama oleh kartu di DOM (EmployeeIdCard) dan gambar
 // vektor di PDF (utils/cardPrint.js), sehingga hasil "Unduh PDF" dan hasil
@@ -39,7 +49,7 @@ export const CARD_SIZE_MM = { width: 85.6, height: 53.98 }
 // Syarat dimensi fisik yang dijaga:
   // QR  10.2 em = 22.2 mm  (minimal untuk pemindaian cepat dari kartu saku)
   // Bar  3.3 em  = 7.2 mm  (tinggi minimum Code 128 yang aman dipindai)
-export const EM_PER_WIDTH = 39.3
+export const EM_PER_WIDTH = 24.78
 export const MM_PER_EM = CARD_SIZE_MM.width / EM_PER_WIDTH
 
 export function emToMm(em) {
@@ -50,39 +60,78 @@ export function mmToEm(mm) {
   return mm / MM_PER_EM
 }
 
-export const CARD_GEOMETRY = {
-  header: 4.1,
-  footer: 6.9,
-  padX: 0.7,
+// Geometri dua muka.
+  //
+  // `front` — foto, identitas, logo, pita identitas. Tanpa QR & barcode.
+  // `back`  — QR 22 mm, barcode, wordmark, wave. Tanpa foto.
+  //
+  // Tinggi kartu = 85.6 mm = 39.30 em.
+  // Target geometry from reference designs (1 em = 2.178 mm).
+  export const CARD_GEOMETRY = {
+    front: {
+      padX: 0.9,
+      header: 4.2,
+      gap: 0.6,
 
-  // Header
-  logo: 2.0,
-  headerLabel: 0.55,
-  headerTitle: 0.82,
-  headerUnit: 0.75,
+      // Header: chip logo + wordmark aplikasi
+      logo: 2.8,
+      headerLabel: 0.72,
+      headerTitle: 1.1,
 
-  // Body
-  bodyPadY: 0.45,
-  photoW: 9.2,
-  photoH: 11.2,
-  badge: 0.58,
-  badgeGap: 0.28,
-  gap: 0.65,
-  qr: 10.2,
-  qrLabel: 0.48,
-  qrLabelGap: 0.12,
+      // Slot lanyard (seperti klip pada kedua gambar referensi)
+      slotW: 2.6,
+      slotH: 0.42,
 
-  // Tipografi (nama paling dominan, lalu jabatan, lalu NIY)
-  name: 1.5,
-  role: 0.95,
-  niy: 0.9,
-  meta: 0.78,
+      // Foto di sudut kanan-atas (rasio 4:5, potret) — 12.6 x 15.8 em = 27.4 x 34.4 mm
+      photoW: 12.6,
+      photoH: 15.8,
+      photoRadius: 0.8,
+      photoBorder: 0.15,
 
-  // Footer
-  barcodeW: 20.0,
-  barcodeH: 3.3,
-  barcodeText: 0.66,
-}
+      // Teks vertikal di tepi kiri (jabatan)
+      sideText: 0.85,
+      sideTextX: 1.3,
+
+      // Blok identitas di bawah foto
+      name: 1.62,
+      nameLine: 1.2,
+      role: 1.00,
+      meta: 0.80,
+      badge: 0.68,
+
+      // Pil aksen di bawah nama
+      pill: 0.55,
+      pillW: 5.6,
+      pillGap: 0.26,
+
+      // Pita identitas di kaki kartu
+      validBar: 3.2,
+      validLabel: 0.72,
+      validValue: 0.95,
+    },
+
+    back: {
+      padX: 0.9,
+      gap: 0.6,
+
+      // QR 22 mm dengan quiet zone 4 modul (dibiarkan oleh QRCodeSvg)
+      qr: 10.2,
+      qrLabel: 0.48,
+      qrLabelGap: 0.14,
+      qrPanelPad: 0.6,
+
+      // Barcode 39.2 x 7.2 mm
+      barcodeW: 18.0,
+      barcodeH: 3.3,
+      barcodeText: 0.66,
+
+      // Wordmark + wave di kaki muka belakang
+      wordmark: 2.90,
+      tagline: 0.62,
+      wave: 8.4,
+      cardId: 0.7,
+    },
+  }
 
 // Masa berlaku default kartu pegawai.
 export const DEFAULT_VALIDITY_YEARS = 2
@@ -288,11 +337,18 @@ export function initialsForCard(name) {
 }
 
 // Layout cetak yang tersedia. Kolom x baris menentukan isi satu lembar A4.
-// CR80 = satu kartu per halaman untuk printer kartu direct-to-card.
+//
+// Kartunya berdua muka (depan + belakang), jadi:
+//   - cr80 : satu kartu per halaman, 2 halaman per kartu (halaman 1 muka depan,
+//            halaman 2 muka belakang) — untuk printer kartu direct-to-card.
+//   - a4-* : satu lembar berisi muka depan semua kartu, lembar berikutnya
+//            berisi muka belakang dengan urutan kolom dibalik dan tiap kartu
+//            diputar 180°, sehingga saat kertas dibalik sisi panjang, backs
+//            pas dengan fronts.
 export const PRINT_LAYOUTS = [
-  { value: 'cr80', label: 'CR80 - Kartu PVC (85.60 x 53.98 mm)', columns: 1, rows: 1, pageFormat: 'card' },
-  { value: 'a4-8', label: 'A4 - 8 Kartu per Lembar (2 x 4)', columns: 2, rows: 4, pageFormat: 'a4' },
-  { value: 'a4-10', label: 'A4 - 10 Kartu per Lembar (2 x 5)', columns: 2, rows: 5, pageFormat: 'a4' },
+  { value: 'cr80', label: 'CR80 Potrait (53.98 x 85.60 mm) · 1 kartu/halaman', columns: 1, rows: 1, pageFormat: 'card' },
+  { value: 'a4-9', label: 'A4 — 9 kartu per lembar (3 x 3)', columns: 3, rows: 3, pageFormat: 'a4' },
+  { value: 'a4-6', label: 'A4 — 6 kartu per lembar (2 x 3)', columns: 2, rows: 3, pageFormat: 'a4' },
 ]
 
 export function printLayoutByValue(value) {

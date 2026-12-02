@@ -46,8 +46,8 @@ export const JENIS_UTAMA = [
     lampiran: 'tidak',
     kuota: 7,
     satuanKuota: 'hari/tahun',
-    warna: 'bg-indigo-50 text-indigo-700',
-    warnaAvatar: 'bg-indigo-100 text-indigo-900',
+    warna: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+    warnaAvatar: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-500/20 dark:text-indigo-200',
   },
   {
     nama: 'Cuti Sakit',
@@ -56,8 +56,8 @@ export const JENIS_UTAMA = [
     ringkas: 'Cuti sakit',
     lampiran: 'wajib',
     keterangan: 'Izin sakit tidak memotong kuota cuti tahunan. Wajib melampirkan Surat Keterangan Dokter.',
-    warna: 'bg-emerald-50 text-emerald-700',
-    warnaAvatar: 'bg-emerald-100 text-emerald-900',
+    warna: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+    warnaAvatar: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200',
   },
   {
     nama: 'Cuti Dispensasi',
@@ -66,8 +66,8 @@ export const JENIS_UTAMA = [
     ringkas: 'Cuti dispensasi',
     lampiran: 'tidak',
     keterangan: 'Cuti dispensasi tidak mengurangi hak cuti tahunan',
-    warna: 'bg-rose-50 text-rose-700',
-    warnaAvatar: 'bg-rose-100 text-rose-900',
+    warna: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    warnaAvatar: 'bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200',
   },
   {
     nama: 'Cuti Menikah',
@@ -77,8 +77,8 @@ export const JENIS_UTAMA = [
     lampiran: 'tidak',
     kuota: 3,
     satuanKuota: 'hari',
-    warna: 'bg-rose-50 text-rose-700',
-    warnaAvatar: 'bg-rose-100 text-rose-900',
+    warna: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    warnaAvatar: 'bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200',
   },
   {
     nama: 'Cuti Melahirkan',
@@ -88,8 +88,8 @@ export const JENIS_UTAMA = [
     lampiran: 'tidak',
     kuota: 90,
     satuanKuota: 'hari (3 bulan)',
-    warna: 'bg-rose-50 text-rose-700',
-    warnaAvatar: 'bg-rose-100 text-rose-900',
+    warna: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+    warnaAvatar: 'bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200',
   },
   {
     nama: 'Izin Pribadi',
@@ -97,8 +97,8 @@ export const JENIS_UTAMA = [
     ikon: 'person',
     ringkas: 'Izin pribadi',
     lampiran: 'tidak',
-    warna: 'bg-amber-50 text-amber-800',
-    warnaAvatar: 'bg-amber-100 text-amber-900',
+    warna: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+    warnaAvatar: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
   },
   {
     nama: 'Izin Dinas',
@@ -106,19 +106,19 @@ export const JENIS_UTAMA = [
     ikon: 'travel_explore',
     ringkas: 'Izin dinas',
     lampiran: 'disarankan',
-    warna: 'bg-sky-50 text-sky-700',
-    warnaAvatar: 'bg-sky-100 text-sky-900',
+    warna: 'bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300',
+    warnaAvatar: 'bg-sky-100 text-sky-900 dark:bg-sky-500/20 dark:text-sky-200',
   },
 ]
 
 /** Nama lama yang masih muncul pada data tersimpan sebelum modul ini. */
 export const JENIS_LAMPAU = [
-  { nama: 'Izin Sakit', kelompok: KELOMPOK_IZIN, ikon: 'medication', ringkas: 'Izin sakit', lampiran: 'wajib', keterangan: 'Izin sakit tidak memotong kuota cuti tahunan. Wajib melampirkan Surat Dokter.', warna: 'bg-emerald-50 text-emerald-700', warnaAvatar: 'bg-emerald-100 text-emerald-900' },
-  { nama: 'Sakit', kelompok: KELOMPOK_IZIN, ikon: 'medication', ringkas: 'Sakit', lampiran: 'wajib', keterangan: 'Izin sakit tidak memotong kuota cuti tahunan. Wajib melampirkan Surat Dokter.', warna: 'bg-emerald-50 text-emerald-700', warnaAvatar: 'bg-emerald-100 text-emerald-900' },
-  { nama: 'Izin Pribadi', kelompok: KELOMPOK_IZIN, ikon: 'person', ringkas: 'Izin pribadi', lampiran: 'tidak', warna: 'bg-amber-50 text-amber-800', warnaAvatar: 'bg-amber-100 text-amber-900' },
-  { nama: 'Cuti Penting', kelompok: KELOMPOK_CUTI, ikon: 'priority_high', ringkas: 'Cuti penting', lampiran: 'tidak', warna: 'bg-indigo-50 text-indigo-700', warnaAvatar: 'bg-indigo-100 text-indigo-900' },
-  { nama: 'Cuti Menikah', kelompok: KELOMPOK_CUTI, ikon: 'favorite', ringkas: 'Cuti menikah', lampiran: 'tidak', kuota: 3, satuanKuota: 'hari', warna: 'bg-rose-50 text-rose-700', warnaAvatar: 'bg-rose-100 text-rose-900' },
-  { nama: 'Cuti Bersalin', kelompok: KELOMPOK_CUTI, ikon: 'child_care', ringkas: 'Cuti bersalin', lampiran: 'tidak', kuota: 90, satuanKuota: 'hari (3 bulan)', warna: 'bg-rose-50 text-rose-700', warnaAvatar: 'bg-rose-100 text-rose-900' },
+  { nama: 'Izin Sakit', kelompok: KELOMPOK_IZIN, ikon: 'medication', ringkas: 'Izin sakit', lampiran: 'wajib', keterangan: 'Izin sakit tidak memotong kuota cuti tahunan. Wajib melampirkan Surat Dokter.', warna: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', warnaAvatar: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200' },
+  { nama: 'Sakit', kelompok: KELOMPOK_IZIN, ikon: 'medication', ringkas: 'Sakit', lampiran: 'wajib', keterangan: 'Izin sakit tidak memotong kuota cuti tahunan. Wajib melampirkan Surat Dokter.', warna: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', warnaAvatar: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200' },
+  { nama: 'Izin Pribadi', kelompok: KELOMPOK_IZIN, ikon: 'person', ringkas: 'Izin pribadi', lampiran: 'tidak', warna: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300', warnaAvatar: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200' },
+  { nama: 'Cuti Penting', kelompok: KELOMPOK_CUTI, ikon: 'priority_high', ringkas: 'Cuti penting', lampiran: 'tidak', warna: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300', warnaAvatar: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-500/20 dark:text-indigo-200' },
+  { nama: 'Cuti Menikah', kelompok: KELOMPOK_CUTI, ikon: 'favorite', ringkas: 'Cuti menikah', lampiran: 'tidak', kuota: 3, satuanKuota: 'hari', warna: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', warnaAvatar: 'bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200' },
+  { nama: 'Cuti Bersalin', kelompok: KELOMPOK_CUTI, ikon: 'child_care', ringkas: 'Cuti bersalin', lampiran: 'tidak', kuota: 90, satuanKuota: 'hari (3 bulan)', warna: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', warnaAvatar: 'bg-rose-100 text-rose-900 dark:bg-rose-500/20 dark:text-rose-200' },
   { nama: 'Tugas Luar', kelompok: KELOMPOK_IZIN, ikon: 'hiking', ringkas: 'Tugas luar', lampiran: 'tidak', warna: 'bg-secondary-fixed text-on-secondary-fixed', warnaAvatar: 'bg-secondary-fixed text-on-secondary-fixed' },
 ]
 
@@ -216,19 +216,19 @@ export function isLeaveRejected(status) {
 }
 
 export const WARNA_STATUS = {
-  Menunggu: 'bg-amber-50 text-amber-800',
-  'Menunggu Kepsek': 'bg-amber-50 text-amber-800',
-  'Menunggu Superadmin': 'bg-sky-50 text-sky-800',
-  Disetujui: 'bg-emerald-50 text-emerald-700',
+  Menunggu: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  'Menunggu Kepsek': 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  'Menunggu Superadmin': 'bg-sky-50 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300',
+  Disetujui: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
   Ditolak: 'bg-error-container text-on-error-container',
 }
 
 export const WARNA_STATUS_PORTAL = {
-  Menunggu: 'bg-amber-50 text-amber-700 border border-amber-200/80',
-  'Menunggu Kepsek': 'bg-amber-50 text-amber-700 border border-amber-200/80',
-  'Menunggu Superadmin': 'bg-sky-50 text-sky-700 border border-sky-200/80',
-  Disetujui: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
-  Ditolak: 'bg-red-50 text-red-700 border border-red-200/80',
+  Menunggu: 'bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  'Menunggu Kepsek': 'bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  'Menunggu Superadmin': 'bg-sky-50 text-sky-700 border border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30',
+  Disetujui: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+  Ditolak: 'bg-red-50 text-red-700 border border-red-200/80 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30',
 }
 
 export const WARNA_TITIK_STATUS = {

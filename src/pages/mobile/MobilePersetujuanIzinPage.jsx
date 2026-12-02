@@ -247,7 +247,7 @@ function MobilePersetujuanIzinPage() {
         <div className="flex items-center gap-2 mb-2">
           <Link
             to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-white border border-primary-border flex items-center justify-center text-primary shadow-2xs active:scale-95 shrink-0"
+            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95 shrink-0"
           >
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>

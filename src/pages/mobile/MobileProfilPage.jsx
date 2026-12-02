@@ -77,7 +77,7 @@ function BarisMenu({ ikon, judul, sub, tone = 'text-primary', onClick }) {
       <button
         type="button"
         onClick={onClick}
-        className="w-full flex items-center gap-3 py-3.5 text-left active:bg-slate-50 transition-colors cursor-pointer"
+        className="w-full flex items-center gap-3 py-3.5 text-left active:bg-muted/60 transition-colors cursor-pointer"
       >
         <span className="w-8 h-8 rounded-xl bg-primary-soft flex items-center justify-center shrink-0">
           <Icon name={ikon} className={`text-[18px] ${tone}`} />
@@ -226,7 +226,7 @@ function MobileProfilPage() {
     if (isKepsek) return { label: 'Kepala Sekolah', ikon: 'person', kelas: 'bg-role-badge text-role-badge-text border-role-badge-border' }
     if (isAdminUnit) return { label: 'Admin Unit', ikon: 'admin_panel_settings', kelas: 'bg-role-badge text-role-badge-text border-role-badge-border' }
     if (isPetugas) return { label: 'Petugas Presensi', ikon: 'qr_code_scanner', kelas: 'bg-role-badge text-role-badge-text border-role-badge-border' }
-    return { label: staff?.role || 'Guru / Pegawai', ikon: 'school', kelas: 'bg-slate-100 text-slate-700 border-slate-200' }
+    return { label: staff?.role || 'Guru / Pegawai', ikon: 'school', kelas: 'bg-muted text-muted-foreground border-border' }
   })()
 
   const roleSalutation = (() => {
@@ -282,7 +282,7 @@ function MobileProfilPage() {
               className="shadow-sm"
             />
             <span
-              className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ring-2 ring-white z-10 ${
+              className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ring-2 ring-card z-10 ${
                 staff.status === 'Aktif' ? 'bg-status-success' : 'bg-slate-400'
               }`}
               title={staff.status}
@@ -293,7 +293,7 @@ function MobileProfilPage() {
               disabled={uploadingFoto}
               aria-label="Ubah foto profil"
               title="Ubah foto profil"
-              className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-primary hover:bg-primary-strong text-white flex items-center justify-center shadow-md border-2 border-white active:scale-90 transition-all z-20 cursor-pointer"
+              className="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-primary hover:bg-primary-strong text-white flex items-center justify-center shadow-md border-2 border-card active:scale-90 transition-all z-20 cursor-pointer"
             >
               <Icon name={uploadingFoto ? 'hourglass_top' : 'photo_camera'} className={`text-[14px] ${uploadingFoto ? 'animate-spin' : ''}`} />
             </button>
@@ -512,7 +512,7 @@ function MobileProfilPage() {
             <BarisMenu
               ikon="contact_page"
               judul="Kartu ID Pegawai"
-              sub={kartu ? `Berlaku s.d. ${formatDateID(kartu.expired_date)}` : 'Data kartu belum dibuat'}
+              sub={kartu ? `Nomor ${kartu.id}` : 'Data kartu belum dibuat'}
               onClick={() => navigate('/mobile/kartu-id')}
             />
 
@@ -540,7 +540,7 @@ function MobileProfilPage() {
               )
             })()}
 
-            <div className="mt-3 pt-3 border-t border-slate-100 dark:border-border transition-colors">
+            <div className="mt-3 pt-3 border-t border-border transition-colors">
               <p className="font-label-sm text-label-sm text-on-surface-variant mb-2">Tampilan</p>
 
               {/* Mode Tema Gelap / Terang */}
@@ -564,7 +564,7 @@ function MobileProfilPage() {
                     try { localStorage.setItem('simpres.fontScale', v) } catch { /* ignore */ }
                     document.documentElement.style.fontSize = `${Number(v) * 100}%`
                   }}
-                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-foreground rounded-lg px-2 transition-colors"
+                  className="h-8 text-xs bg-sp-surface-sunken border border-border text-foreground rounded-lg px-2 transition-colors"
                 >
                   <option value="0.9">Kecil</option>
                   <option value="1">Normal</option>
@@ -604,14 +604,14 @@ function MobileProfilPage() {
 
         {konfirmasiKeluar && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-safe bg-black/60 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 flex flex-col gap-4 animate-sp-rise">
+            <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border flex flex-col gap-4 animate-sp-rise">
               <div className="flex items-start gap-3">
                 <span className="w-10 h-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0">
                   <Icon name="logout" className="text-[22px]" />
                 </span>
                 <div className="flex flex-col min-w-0">
-                  <h3 className="font-headline-sm text-headline-sm text-slate-900 font-bold">Konfirmasi Keluar</h3>
-                  <p className="font-body-sm text-body-sm text-slate-500 mt-1 leading-snug">
+                  <h3 className="font-headline-sm text-headline-sm text-foreground font-bold">Konfirmasi Keluar</h3>
+                  <p className="font-body-sm text-body-sm text-muted-foreground mt-1 leading-snug">
                     Apakah Anda yakin ingin keluar dari akun {staff.name}? Sesi di perangkat ini akan diakhiri.
                   </p>
                 </div>
@@ -621,7 +621,7 @@ function MobileProfilPage() {
                   type="button"
                   onClick={() => setKonfirmasiKeluar(false)}
                   disabled={sedangKeluar}
-                  className="sp-btn flex-1 min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-label-md text-label-md font-semibold rounded-xl disabled:opacity-60"
+                  className="sp-btn flex-1 min-h-[44px] py-2.5 bg-muted hover:bg-accent text-foreground border border-border font-label-md text-label-md font-semibold rounded-xl disabled:opacity-60"
                 >
                   Batal
                 </button>
@@ -638,7 +638,7 @@ function MobileProfilPage() {
           </div>
         )}
 
-        <p className="text-center font-label-sm text-label-sm text-slate-400 leading-snug">
+        <p className="text-center font-label-sm text-label-sm text-muted-foreground leading-snug">
           SIMPEG Kepegawaian • {unit?.kode || '-'} • versi 1.0.0
         </p>
       </div>

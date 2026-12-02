@@ -368,7 +368,7 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
                   return (
                     <div className="space-y-3">
                       {!adaBerkasAsli && (
-                        <p className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-2 text-[11px] leading-snug">
+                        <p className="rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 px-3 py-2 text-[11px] leading-snug">
                           Pengajuan ini tidak menyimpan berkas yang diunggah pengaju. Yang tampil di bawah adalah pratinjau surat resmi, bukan lampiran asli.
                         </p>
                       )}

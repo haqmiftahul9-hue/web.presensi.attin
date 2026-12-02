@@ -20,23 +20,23 @@ function SuccessSheet({ terbuka, judul, detail, baris = [], onTutup, onRiwayat }
         className="absolute inset-0 bg-primary-strong/60 backdrop-blur-[2px]"
       />
 
-      <div className="relative w-full bg-white rounded-t-[28px] px-5 pt-6 pb-7 shadow-2xl animate-sp-rise border-t border-slate-200/80">
-        <span className="absolute left-1/2 -translate-x-1/2 top-2.5 w-10 h-1 rounded-full bg-slate-300" />
+      <div className="relative w-full bg-card rounded-t-[28px] px-5 pt-6 pb-7 shadow-2xl animate-sp-rise border-t border-border">
+        <span className="absolute left-1/2 -translate-x-1/2 top-2.5 w-10 h-1 rounded-full bg-muted-foreground/30" />
 
         <div className="flex flex-col items-center text-center gap-2">
           <span className="w-16 h-16 rounded-full bg-status-success-soft border-2 border-status-success/30 flex items-center justify-center animate-sp-rise shadow-xs">
             <Icon name="task_alt" className="text-status-success-text text-[34px]" />
           </span>
-          <span className="font-headline-sm text-headline-sm text-slate-900 font-bold">{judul}</span>
-          {detail && <span className="font-body-sm text-body-sm text-slate-500 leading-snug">{detail}</span>}
+          <span className="font-headline-sm text-headline-sm text-foreground font-bold">{judul}</span>
+          {detail && <span className="font-body-sm text-body-sm text-muted-foreground leading-snug">{detail}</span>}
         </div>
 
         {baris.length > 0 && (
-          <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-200/80 py-1 divide-y divide-slate-100">
+          <div className="mt-4 rounded-2xl bg-sp-surface-sunken border border-border py-1 divide-y divide-border">
             {baris.map((item) => (
               <div key={item.label} className="flex items-center justify-between gap-3 px-3.5 py-3">
-                <span className="font-body-sm text-body-sm text-slate-500 shrink-0">{item.label}</span>
-                <span className="font-body-md-medium text-body-md-medium text-slate-900 font-semibold text-right min-w-0">{item.nilai}</span>
+                <span className="font-body-sm text-body-sm text-muted-foreground shrink-0">{item.label}</span>
+                <span className="font-body-md-medium text-body-md-medium text-foreground font-semibold text-right min-w-0">{item.nilai}</span>
               </div>
             ))}
           </div>
@@ -46,7 +46,7 @@ function SuccessSheet({ terbuka, judul, detail, baris = [], onTutup, onRiwayat }
           <button
             type="button"
             onClick={onRiwayat}
-            className="sp-btn flex-1 px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-label-md text-label-md font-semibold rounded-xl border border-slate-200/80 active:scale-[0.98] transition-all"
+            className="sp-btn flex-1 px-4 py-3 bg-muted hover:bg-accent text-foreground font-label-md text-label-md font-semibold rounded-xl border border-border active:scale-[0.98] transition-all"
           >
             Lihat Riwayat
           </button>

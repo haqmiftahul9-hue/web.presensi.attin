@@ -155,6 +155,25 @@ function useLoginController() {
 function LoginStyles() {
   return (
     <style>{`
+      .sp-login-root {
+        background: radial-gradient(ellipse at 50% 35%, var(--primary) 0%, var(--primary-strong) 62%, #111633 100%);
+      }
+      .dark .sp-login-root {
+        background: radial-gradient(720px 440px at 50% 25%, color-mix(in srgb, var(--primary-solid) 20%, #0d121f) 0%, #070a10 68%, #05070c 100%);
+      }
+      .sp-login-desktop-card {
+        background: linear-gradient(145deg, var(--primary) 0%, var(--primary-strong) 100%);
+      }
+      .dark .sp-login-desktop-card {
+        background: linear-gradient(155deg, #111622 0%, #0b0f18 100%);
+      }
+      .sp-login-mobile-hero {
+        background: linear-gradient(145deg, var(--primary) 0%, var(--primary-strong) 100%);
+      }
+      .dark .sp-login-mobile-hero {
+        background: linear-gradient(155deg, color-mix(in srgb, var(--primary-solid) 24%, #11151f) 0%, #0b0f18 100%);
+      }
+
       @keyframes simpeg-scan-line {
         0%, 100% { transform: translateY(0); opacity: 0.9; }
         50% { transform: translateY(105px); opacity: 0.4; }
@@ -211,7 +230,7 @@ function DesktopVisualShowcase() {
     <div className="relative w-full h-full flex flex-col justify-between p-8 xl:p-10 select-none">
       {/* 1. Header Identitas: Logo Diperbesar & Teks SIMPEG Murni */}
       <div className="relative z-20 flex items-center gap-3.5">
-        <div className="w-16 h-16 rounded-2xl bg-white border border-primary-border dark:border-white/20 p-2 shadow-md flex items-center justify-center shrink-0">
+        <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-200/95 border border-primary-border dark:border-white/15 p-2 shadow-md flex items-center justify-center shrink-0">
           <img
             src="/icons/logo-simpeg.png"
             alt="Logo SIMPEG"
@@ -222,7 +241,7 @@ function DesktopVisualShowcase() {
           <h2 className="text-2xl sm:text-[28px] font-black tracking-tight text-primary dark:text-white leading-none">
             SIMPEG
           </h2>
-          <p className="text-[10.5px] sm:text-[11px] font-medium text-primary-muted dark:text-slate-300 leading-snug mt-1 max-w-[170px]">
+          <p className="text-[10.5px] sm:text-[11px] font-medium text-primary-muted dark:text-slate-400 leading-snug mt-1 max-w-[170px]">
             Sistem Informasi<br />Kepegawaian &amp; Presensi
           </p>
         </div>
@@ -232,30 +251,30 @@ function DesktopVisualShowcase() {
       <div className="relative z-10 flex items-center justify-center my-auto py-5">
         {/* Soft Organic Background Blob */}
         <div
-          className="absolute w-[290px] h-[250px] rounded-[44px] -rotate-2 pointer-events-none bg-gradient-to-br from-primary-soft via-primary-soft to-primary-soft dark:from-indigo-950/60 dark:via-slate-800/60 dark:to-indigo-900/40"
+          className="absolute w-[290px] h-[250px] rounded-[44px] -rotate-2 pointer-events-none bg-gradient-to-br from-primary-soft via-primary-soft to-primary-soft dark:from-primary/15 dark:via-slate-800/40 dark:to-transparent"
         />
 
         {/* Ambient Floating Particle */}
         <div
-          className="absolute -top-2 left-6 w-9 h-9 rounded-full anim-simpeg-drift bg-white/85 dark:bg-slate-800/90 border border-primary-border/90 dark:border-slate-700 shadow-md"
+          className="absolute -top-2 left-6 w-9 h-9 rounded-full anim-simpeg-drift bg-white/85 dark:bg-[#1e2638] border border-primary-border/90 dark:border-slate-700/80 shadow-md"
         />
 
         {/* Central Terminal Card */}
-        <div className="relative z-10 w-[235px] rounded-2xl bg-white dark:bg-slate-800/95 border border-primary-border dark:border-slate-700 shadow-xl p-3.5 anim-simpeg-float">
+        <div className="relative z-10 w-[235px] rounded-2xl bg-white dark:bg-[#1b2232] border border-primary-border dark:border-slate-700/80 shadow-xl p-3.5 anim-simpeg-float">
           {/* Top Status Bar */}
-          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-700/80">
+          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-700/70">
             <div className="flex items-center gap-1.5">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-              <span className="text-[10px] font-bold text-primary">Terminal Presensi</span>
+              <span className="text-[10px] font-bold text-primary dark:text-slate-100">Terminal Presensi</span>
             </div>
-            <span className="text-[9px] font-semibold text-primary-muted dark:text-slate-400">Aktif</span>
+            <span className="text-[9px] font-semibold text-primary-muted dark:text-emerald-400">Aktif</span>
           </div>
 
           {/* Biometric Viewfinder Area */}
-          <div className="relative w-full h-[120px] rounded-xl bg-slate-900 overflow-hidden flex items-center justify-center border border-slate-800">
+          <div className="relative w-full h-[120px] rounded-xl bg-slate-900 dark:bg-[#0b101b] overflow-hidden flex items-center justify-center border border-slate-800 dark:border-slate-700/70">
             {/* Viewfinder Target Frame */}
               <div className="absolute inset-2.5 border border-primary/30 rounded-lg pointer-events-none">
                 <div className="absolute -top-0.5 -left-0.5 w-2.5 h-2.5 border-t-2 border-l-2 border-primary" />
@@ -285,18 +304,18 @@ function DesktopVisualShowcase() {
           <div className="mt-2.5 pt-2 flex items-center justify-between">
             <div>
               <p className="text-[8.5px] font-medium text-primary-muted dark:text-slate-400">Jam Masuk Kerja</p>
-              <p className="text-xs font-bold text-primary">07:10 WIB</p>
+              <p className="text-xs font-bold text-primary dark:text-white">07:10 WIB</p>
             </div>
-            <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold border border-emerald-200 dark:border-emerald-800">
+            <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold border border-emerald-200 dark:border-emerald-500/30">
               Tepat Waktu
             </span>
           </div>
         </div>
 
         {/* Floating Unit Integration Badge */}
-        <div className="absolute -bottom-2 left-6 z-20 bg-white dark:bg-slate-800 border border-primary-border dark:border-slate-700 shadow-md rounded-xl px-3 py-1.5 flex items-center gap-2">
+        <div className="absolute -bottom-2 left-6 z-20 bg-white dark:bg-[#1b2232] border border-primary-border dark:border-slate-700/80 shadow-md rounded-xl px-3 py-1.5 flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-primary" />
-          <span className="text-[10px] font-bold text-primary">
+          <span className="text-[10px] font-bold text-primary dark:text-slate-200">
             Portal Terintegrasi Presensi Pegawai
           </span>
         </div>
@@ -332,10 +351,10 @@ function DesktopLoginForm({
     <div className="w-full max-w-[340px] sm:max-w-[360px] mx-auto py-2">
       {/* Header Form */}
       <div className="mb-5 sm:mb-6">
-        <h1 className="text-2xl sm:text-[28px] font-black text-white tracking-tight leading-tight">
+        <h1 className="text-2xl sm:text-[28px] font-black text-white dark:text-slate-50 tracking-tight leading-tight">
           Masuk ke Akun
         </h1>
-        <p className="mt-1 text-xs text-indigo-100/80 leading-normal">
+        <p className="mt-1 text-xs text-white/80 dark:text-slate-400 leading-normal">
           Gunakan username atau NIY dan kata sandi Anda.
         </p>
       </div>
@@ -346,7 +365,7 @@ function DesktopLoginForm({
         <div>
           <label
             htmlFor="desktop-identifier"
-            className="block text-xs font-semibold text-white/95 mb-1.5"
+            className="block text-xs font-semibold text-white/95 dark:text-slate-200 mb-1.5"
           >
             Username atau NIY
           </label>
@@ -365,11 +384,11 @@ function DesktopLoginForm({
               disabled={isAuthenticating}
               aria-invalid={Boolean(fieldErrors.identifier)}
               className={[
-                'w-full h-11 px-3.5 rounded-xl text-sm text-white placeholder-white/45',
-                'bg-primary-strong border transition-all duration-200 outline-none',
+                'w-full h-11 px-3.5 rounded-xl text-sm text-white dark:text-slate-100 placeholder-white/45 dark:placeholder-slate-500',
+                'bg-primary-strong dark:bg-[#0b0f18] border transition-all duration-200 outline-none',
                 fieldErrors.identifier
                   ? 'border-red-400 focus:border-red-400 focus:ring-1 focus:ring-red-400'
-                  : 'border-white/20 focus:border-white focus:ring-2 focus:ring-white/25 focus:bg-primary-strong',
+                  : 'border-white/20 dark:border-slate-700/80 focus:border-white dark:focus:border-primary focus:ring-2 focus:ring-white/25 dark:focus:ring-primary/25 focus:bg-primary-strong dark:focus:bg-[#111724]',
               ].join(' ')}
             />
           </div>
@@ -385,7 +404,7 @@ function DesktopLoginForm({
           <div className="flex items-center justify-between mb-1.5">
             <label
               htmlFor="desktop-password"
-              className="block text-xs font-semibold text-white/95"
+              className="block text-xs font-semibold text-white/95 dark:text-slate-200"
             >
               Kata Sandi
             </label>
@@ -405,17 +424,17 @@ function DesktopLoginForm({
               disabled={isAuthenticating}
               aria-invalid={Boolean(fieldErrors.password)}
               className={[
-                'w-full h-11 pl-3.5 pr-10 rounded-xl text-sm text-white placeholder-white/45',
-                'bg-primary-strong border transition-all duration-200 outline-none',
+                'w-full h-11 pl-3.5 pr-10 rounded-xl text-sm text-white dark:text-slate-100 placeholder-white/45 dark:placeholder-slate-500',
+                'bg-primary-strong dark:bg-[#0b0f18] border transition-all duration-200 outline-none',
                 fieldErrors.password
                   ? 'border-red-400 focus:border-red-400 focus:ring-1 focus:ring-red-400'
-                  : 'border-white/20 focus:border-white focus:ring-2 focus:ring-white/25 focus:bg-primary-strong',
+                  : 'border-white/20 dark:border-slate-700/80 focus:border-white dark:focus:border-primary focus:ring-2 focus:ring-white/25 dark:focus:ring-primary/25 focus:bg-primary-strong dark:focus:bg-[#111724]',
               ].join(' ')}
             />
             <button
               type="button"
               onClick={toggleShowPassword}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70 hover:text-white transition-colors p-1"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70 hover:text-white dark:text-slate-400 dark:hover:text-slate-200 transition-colors p-1"
               aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
               disabled={isAuthenticating}
             >
@@ -433,13 +452,13 @@ function DesktopLoginForm({
 
         {/* Baris Ingat Saya & Lupa Password */}
         <div className="flex items-center justify-between pt-0.5">
-          <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-white/90">
+          <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-white/90 dark:text-slate-300">
             <input
               type="checkbox"
               checked={remember}
               onChange={(e) => setRemember(e.target.checked)}
               disabled={isAuthenticating}
-              className="w-3.5 h-3.5 rounded border-white/30 bg-primary-strong text-primary accent-white cursor-pointer"
+              className="w-3.5 h-3.5 rounded border-white/30 dark:border-slate-600 bg-primary-strong dark:bg-[#0b0f18] text-primary accent-white dark:accent-[var(--primary)] cursor-pointer"
             />
             <span>Ingat saya</span>
           </label>
@@ -447,7 +466,7 @@ function DesktopLoginForm({
           <button
             type="button"
             onClick={() => setForgotMsg((v) => !v)}
-            className="text-xs font-semibold text-indigo-200 hover:text-white underline underline-offset-2 transition-colors cursor-pointer"
+            className="text-xs font-semibold text-white/85 hover:text-white dark:text-primary dark:hover:text-primary-muted underline underline-offset-2 transition-colors cursor-pointer"
           >
             Lupa kata sandi?
           </button>
@@ -455,8 +474,8 @@ function DesktopLoginForm({
 
         {/* Banner Info Lupa Password */}
         {forgotMsg && (
-          <div className="p-2.5 rounded-xl bg-indigo-950/60 border border-indigo-400/30 text-indigo-100 text-xs leading-relaxed flex items-start gap-2 animate-fade-in">
-            <span className="material-symbols-outlined text-[15px] text-indigo-300 shrink-0 mt-0.5">info</span>
+          <div className="p-2.5 rounded-xl bg-white/10 dark:bg-primary/10 border border-white/20 dark:border-primary/25 text-white/95 dark:text-slate-200 text-xs leading-relaxed flex items-start gap-2 animate-fade-in">
+            <span className="material-symbols-outlined text-[15px] text-white/80 dark:text-primary shrink-0 mt-0.5">info</span>
             <p className="text-[11px]">
               Silakan hubungi Superadmin untuk melakukan reset kata sandi akun Anda.
             </p>
@@ -467,7 +486,7 @@ function DesktopLoginForm({
         {authError && (
           <div
             role="alert"
-            className="p-2.5 rounded-xl border border-red-400/40 bg-red-950/50 text-red-200 text-xs flex items-start gap-2"
+            className="p-2.5 rounded-xl border border-red-400/40 bg-red-950/60 text-red-200 text-xs flex items-start gap-2"
           >
             <span className="material-symbols-outlined text-[16px] text-red-400 shrink-0 mt-0.5">error</span>
             <div className="flex flex-col gap-0.5 min-w-0">
@@ -481,15 +500,15 @@ function DesktopLoginForm({
           </div>
         )}
 
-        {/* Tombol Aksi Masuk Utama (Putih Kontras Tinggi, Teks Navy var(--primary)) */}
+        {/* Tombol Aksi Masuk Utama */}
         <div className="pt-2">
           <button
             type="submit"
             disabled={isAuthenticating || isNavigating || lockRemaining > 0}
             className={[
               'w-full h-11 sm:h-12 rounded-xl font-bold text-xs sm:text-sm',
-              'bg-white text-primary hover:bg-primary-soft active:scale-[0.98]',
-              'shadow-md shadow-black/20 transition-all duration-200',
+              'bg-white text-primary hover:bg-primary-soft dark:bg-[var(--primary-solid)] dark:text-white dark:hover:brightness-110 active:scale-[0.98]',
+              'shadow-md shadow-black/20 dark:shadow-lg dark:shadow-black/40 transition-all duration-200',
               'flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed',
             ].join(' ')}
           >
@@ -514,10 +533,10 @@ function DesktopLoginForm({
       </form>
 
       {/* Footer Bersih: Atribusi Developer */}
-      <div className="mt-8 pt-4 border-t border-white/15 text-center">
-        <p className="text-xs text-white/80 font-medium tracking-wide">
+      <div className="mt-8 pt-4 border-t border-white/15 dark:border-slate-800 text-center">
+        <p className="text-xs text-white/80 dark:text-slate-400 font-medium tracking-wide">
           Developer:{' '}
-          <span className="font-bold text-white">Miftahul haq, S.Pd</span>
+          <span className="font-bold text-white dark:text-slate-200">Miftahul haq, S.Pd</span>
         </p>
       </div>
     </div>
@@ -584,11 +603,11 @@ function MobileLoginForm({
               disabled={isAuthenticating}
               aria-invalid={Boolean(fieldErrors.identifier)}
               className={[
-                'w-full h-12 px-4 rounded-xl text-base text-[#20243A] dark:text-slate-100 placeholder-[var(--primary-muted)] dark:placeholder-slate-400',
-                'bg-[#F3F5FC] dark:bg-slate-800 border transition-all duration-200 outline-none',
+                'w-full h-12 px-4 rounded-xl text-base text-[#20243A] dark:text-slate-100 placeholder-[var(--primary-muted)] dark:placeholder-slate-500',
+                'bg-[#F3F5FC] dark:bg-[#0b0f18] border transition-all duration-200 outline-none',
                 fieldErrors.identifier
                   ? 'border-red-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 dark:focus:ring-red-950'
-                  : 'border-primary-border dark:border-slate-700 focus:border-primary dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-primary/15',
+                  : 'border-primary-border dark:border-slate-700/80 focus:border-primary dark:focus:border-primary focus:bg-white dark:focus:bg-[#141a28] focus:ring-2 focus:ring-primary/15',
               ].join(' ')}
             />
           </div>
@@ -624,11 +643,11 @@ function MobileLoginForm({
               disabled={isAuthenticating}
               aria-invalid={Boolean(fieldErrors.password)}
               className={[
-                'w-full h-12 pl-4 pr-11 rounded-xl text-base text-[#20243A] dark:text-slate-100 placeholder-[var(--primary-muted)] dark:placeholder-slate-400',
-                'bg-[#F3F5FC] dark:bg-slate-800 border transition-all duration-200 outline-none',
+                'w-full h-12 pl-4 pr-11 rounded-xl text-base text-[#20243A] dark:text-slate-100 placeholder-[var(--primary-muted)] dark:placeholder-slate-500',
+                'bg-[#F3F5FC] dark:bg-[#0b0f18] border transition-all duration-200 outline-none',
                 fieldErrors.password
                   ? 'border-red-400 focus:border-red-400 focus:ring-2 focus:ring-red-100 dark:focus:ring-red-950'
-                  : 'border-primary-border dark:border-slate-700 focus:border-primary dark:focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:ring-primary/15',
+                  : 'border-primary-border dark:border-slate-700/80 focus:border-primary dark:focus:border-primary focus:bg-white dark:focus:bg-[#141a28] focus:ring-2 focus:ring-primary/15',
               ].join(' ')}
             />
             <button
@@ -666,7 +685,7 @@ function MobileLoginForm({
           <button
             type="button"
             onClick={() => setForgotMsg((v) => !v)}
-            className="text-xs font-semibold text-primary hover:text-primary-strong underline-offset-2 hover:underline transition-colors cursor-pointer"
+            className="text-xs font-semibold text-primary hover:text-primary-strong dark:hover:text-primary-muted underline-offset-2 hover:underline transition-colors cursor-pointer"
           >
             Lupa kata sandi?
           </button>
@@ -676,7 +695,7 @@ function MobileLoginForm({
         {forgotMsg && (
           <div className="p-3 rounded-xl bg-primary-soft border border-primary-border text-primary text-xs leading-relaxed flex items-start gap-2 animate-fade-in">
             <span className="material-symbols-outlined text-[16px] text-primary shrink-0 mt-0.5">info</span>
-            <p className="text-[11px]">
+            <p className="text-[11px] dark:text-slate-200">
               Silakan hubungi Superadmin untuk melakukan reset kata sandi akun Anda.
             </p>
           </div>
@@ -700,15 +719,15 @@ function MobileLoginForm({
           </div>
         )}
 
-        {/* Tombol Aksi Masuk Sesuai Referensi 2: Rounded Pill Button Solid var(--primary) */}
+        {/* Tombol Aksi Masuk Sesuai Referensi 2: Rounded Pill Button Solid */}
         <div className="pt-2">
           <button
             type="submit"
             disabled={isAuthenticating || isNavigating || lockRemaining > 0}
             className={[
               'w-full h-12 rounded-full font-bold text-sm text-white',
-              'bg-primary hover:bg-primary-strong dark:bg-indigo-600 dark:hover:bg-indigo-500 active:scale-[0.98]',
-              'shadow-lg shadow-[var(--primary)]/25 dark:shadow-indigo-900/40 transition-all duration-200',
+              'bg-primary dark:bg-[var(--primary-solid)] hover:bg-primary-strong dark:hover:brightness-110 active:scale-[0.98]',
+              'shadow-lg shadow-black/15 dark:shadow-black/45 transition-all duration-200',
               'flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed',
             ].join(' ')}
           >
@@ -752,9 +771,6 @@ function LoginPage() {
   return (
     <div
       className="relative min-h-screen h-[100dvh] w-full overflow-y-auto overflow-x-hidden flex items-center justify-center p-4 sm:p-6 lg:p-8 selection:bg-primary selection:text-white sp-login-root transition-colors duration-300"
-      style={{
-        background: 'radial-gradient(ellipse at center, var(--primary) 0%, var(--primary-strong) 60%, #161B3D 100%)',
-      }}
     >
       <LoginStyles />
 
@@ -772,14 +788,11 @@ function LoginPage() {
       <div
         className={[
           'hidden lg:flex relative w-full max-w-[860px] min-h-[490px] rounded-[28px]',
-          'shadow-2xl shadow-[#0c1236]/70 overflow-hidden',
-          'border border-white/15 anim-simpeg-appear',
+          'sp-login-desktop-card shadow-2xl shadow-[#0c1236]/70 dark:shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] overflow-hidden',
+          'border border-white/15 dark:border-slate-800/90 anim-simpeg-appear',
         ].join(' ')}
-        style={{
-          background: 'var(--primary)',
-        }}
       >
-        {/* SVG Lengkungan Kurva Organik Putih di Panel Kiri */}
+        {/* SVG Lengkungan Kurva Organik Putih/Gelap di Panel Kiri */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
           <svg
             className="w-full h-full"
@@ -795,17 +808,17 @@ function LoginPage() {
                  C 390,550 365,600 365,600
                  L 0,600 Z"
               fill="currentColor"
-              className="text-white dark:text-[#182035] transition-colors"
+              className="text-white dark:text-[#161c2a] transition-colors"
             />
           </svg>
         </div>
 
-        {/* Sisi Kiri: Showcase Kepegawaian & Presensi (Bidang Putih 46%) */}
+        {/* Sisi Kiri: Showcase Kepegawaian & Presensi (Bidang Putih/Slate 46%) */}
         <div className="w-[46%] bg-transparent relative z-10 flex flex-col justify-center">
           <DesktopVisualShowcase />
         </div>
 
-        {/* Sisi Kanan: Form Login Desktop (Bidang Navy 54%, Padding Aman Anti-Tabrakan) */}
+        {/* Sisi Kanan: Form Login Desktop (Bidang Gelap/Navy 54%, Padding Aman Anti-Tabrakan) */}
         <div className="w-[54%] flex items-center justify-center p-8 lg:p-10 pl-6 lg:pl-10 relative z-10">
           <DesktopLoginForm {...controller} />
         </div>
@@ -816,18 +829,18 @@ function LoginPage() {
       {/* ==================================================================== */}
       <div className="flex lg:hidden flex-col items-center justify-center w-full max-w-[380px] sm:max-w-[400px] mx-auto anim-simpeg-appear my-auto">
         {/* Card Container Sesuai Referensi 2 */}
-        <div className="w-full rounded-[36px] overflow-hidden shadow-2xl bg-white dark:bg-[#182035] border border-slate-100 dark:border-slate-800 flex flex-col transition-colors">
-          {/* Header Banner Atas dengan Lengkungan Organik & Warna SIMPEG (var(--primary)) */}
-          <div className="relative bg-primary dark:bg-primary-strong pt-7 pb-9 px-6 text-center overflow-hidden transition-colors">
+        <div className="w-full rounded-[36px] overflow-hidden shadow-2xl dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.8)] bg-white dark:bg-[#11151f] border border-slate-100 dark:border-slate-800 flex flex-col transition-colors">
+          {/* Header Banner Atas dengan Lengkungan Organik & Warna SIMPEG */}
+          <div className="relative sp-login-mobile-hero pt-7 pb-9 px-6 text-center overflow-hidden transition-colors">
             {/* Latar Belakang Lengkungan Organik Abstrak Sesuai Referensi 2 */}
-            <div className="absolute -top-10 -left-10 w-36 h-36 rounded-full bg-white/10 blur-xl pointer-events-none" />
-            <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-primary/60 blur-lg pointer-events-none" />
+            <div className="absolute -top-10 -left-10 w-36 h-36 rounded-full bg-white/10 dark:bg-primary/10 blur-xl pointer-events-none" />
+            <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-primary/40 dark:bg-primary/10 blur-lg pointer-events-none" />
             <div className="absolute top-2 right-4 w-20 h-20 rounded-full bg-white/5 pointer-events-none" />
             <div className="absolute -bottom-6 left-1/4 w-24 h-24 rounded-full bg-primary-soft/10 pointer-events-none" />
 
             {/* Logo Resmi SIMPEG & Judul Utama */}
             <div className="relative z-10 flex flex-col items-center">
-              <div className="w-16 h-16 rounded-2xl bg-white p-2 shadow-lg mb-2.5 flex items-center justify-center transition-colors">
+              <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-200/95 p-2 shadow-lg mb-2.5 flex items-center justify-center transition-colors">
                 <img
                   src="/icons/logo-simpeg.png"
                   alt="Logo SIMPEG"
@@ -837,14 +850,14 @@ function LoginPage() {
               <h1 className="text-2xl font-black text-white tracking-tight leading-none">
                 SIMPEG
               </h1>
-              <p className="text-[11px] font-medium text-indigo-100/80 mt-1 max-w-[220px]">
+              <p className="text-[11px] font-medium text-white/80 dark:text-slate-400 mt-1 max-w-[220px]">
                 Sistem Informasi Kepegawaian &amp; Presensi
               </p>
             </div>
           </div>
 
-          {/* Lembar Kartu Putih yang Bertumpuk Sesuai Referensi 2 (-mt-4) */}
-          <div className="relative z-20 bg-white dark:bg-[#182035] rounded-t-[32px] -mt-4 px-6 pt-6 pb-6 shadow-[0_-8px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-8px_20px_rgba(0,0,0,0.4)] transition-colors">
+          {/* Lembar Kartu Putih/Gelap yang Bertumpuk Sesuai Referensi 2 (-mt-4) */}
+          <div className="relative z-20 bg-white dark:bg-[#11151f] rounded-t-[32px] -mt-4 px-6 pt-6 pb-6 shadow-[0_-8px_20px_rgba(0,0,0,0.06)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.45)] border-t border-transparent dark:border-slate-800/80 transition-colors">
             <MobileLoginForm {...controller} />
           </div>
         </div>

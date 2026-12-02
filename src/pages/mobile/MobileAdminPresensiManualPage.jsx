@@ -179,7 +179,7 @@ export default function MobileAdminPresensiManualPage() {
         <div className="flex items-center gap-2 mb-2">
           <Link
             to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-white border border-primary-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
+            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
           >
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
@@ -195,7 +195,7 @@ export default function MobileAdminPresensiManualPage() {
       </section>
 
       <div className="px-4">
-        <form onSubmit={handleSubmit} className="rounded-2xl bg-white border border-primary-border p-4 shadow-sm flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="rounded-2xl bg-card border border-border p-4 shadow-sm flex flex-col gap-4">
           {pesan && (
             <div
               className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${

@@ -11,7 +11,7 @@ import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageS
 import { useSimPresOptional } from '../../store/simPresStore.jsx'
 
 const FIELD =
-  'sp-field px-3.5 py-2.5 bg-white border border-slate-200/80 rounded-xl text-body-md text-slate-900 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all'
+  'sp-field px-3.5 py-2.5 bg-card border border-input rounded-xl text-body-md text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all'
 const LABEL = 'font-label-sm text-label-sm text-on-surface-variant mb-2 block'
 
 /**
@@ -277,7 +277,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
           <button
             type="button"
             onClick={onBatal}
-            className="sp-btn flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-label-md text-label-md font-semibold rounded-xl border border-slate-200/80 active:scale-[0.98] transition-all"
+            className="sp-btn flex-1 py-3 bg-muted hover:bg-accent text-foreground font-label-md text-label-md font-semibold rounded-xl border border-border active:scale-[0.98] transition-all"
           >
             Batal
           </button>

@@ -185,7 +185,7 @@ export default function MobileAdminScanPage() {
         <div className="flex items-center gap-2 mb-2">
           <Link
             to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-white border border-primary-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
+            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
           >
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
@@ -200,7 +200,7 @@ export default function MobileAdminScanPage() {
           <button
             type="button"
             onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
-            className="w-8 h-8 rounded-xl bg-white border border-primary-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
+            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
             title="Ganti Kamera"
           >
             <Icon name="flip_camera_ios" className="text-[18px]" />
@@ -237,7 +237,7 @@ export default function MobileAdminScanPage() {
             placeholder="Atau ketik NIY pegawai…"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="flex-1 h-10 px-3 rounded-xl bg-white border border-primary-border text-xs text-sp-ink placeholder:text-slate-400 focus:outline-none focus:border-primary shadow-2xs"
+            className="flex-1 h-10 px-3 rounded-xl bg-card border border-border text-xs text-sp-ink placeholder:text-muted-foreground focus:outline-none focus:border-primary shadow-2xs"
           />
           <button
             type="submit"
@@ -255,7 +255,7 @@ export default function MobileAdminScanPage() {
                 ? 'bg-status-success-soft text-status-success-bright border-status-success-border'
                 : pesanTipe === 'error'
                 ? 'bg-status-danger-soft text-status-danger-bright border-status-danger-border'
-                : 'bg-blue-50 text-blue-800 border-blue-200'
+                : 'bg-status-info-soft text-status-info-bright border-status-info-border'
             }`}
           >
             <Icon
@@ -268,7 +268,7 @@ export default function MobileAdminScanPage() {
 
         {/* 3. Kartu Hasil Deteksi Staf & Tombol Aksi */}
         {staff && (
-          <div className="rounded-2xl bg-white border border-primary/30 p-4 shadow-sm flex flex-col gap-3.5">
+          <div className="rounded-2xl bg-card border border-border p-4 shadow-sm flex flex-col gap-3.5">
             <div className="flex items-center gap-3">
               <StaffAvatar
                 staff={staff}
@@ -283,19 +283,19 @@ export default function MobileAdminScanPage() {
                 <span className="font-label-sm text-xs text-primary-muted truncate">
                   {staff.role || 'Guru/Pegawai'} • NIY {staff.niy}
                 </span>
-                <span className="font-label-sm text-[11px] text-blue-600 font-medium">
+                <span className="font-label-sm text-[11px] text-primary font-medium">
                   {selectUnitById(state, staff.unitId)?.nama || '-'}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 text-xs">
-              <div className="p-2 rounded-xl bg-slate-50 flex flex-col">
-                <span className="text-[10px] text-slate-500">Jam Masuk</span>
+            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border text-xs">
+              <div className="p-2 rounded-xl bg-sp-surface-sunken border border-border flex flex-col">
+                <span className="text-[10px] text-muted-foreground">Jam Masuk</span>
                 <span className="font-bold text-sp-ink">{staff.masuk || '--:--'}</span>
               </div>
-              <div className="p-2 rounded-xl bg-slate-50 flex flex-col">
-                <span className="text-[10px] text-slate-500">Jam Pulang</span>
+              <div className="p-2 rounded-xl bg-sp-surface-sunken border border-border flex flex-col">
+                <span className="text-[10px] text-muted-foreground">Jam Pulang</span>
                 <span className="font-bold text-sp-ink">{staff.pulang || '--:--'}</span>
               </div>
             </div>

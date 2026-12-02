@@ -38,18 +38,18 @@ function PoseGauge({ pose, aktif }) {
 
   return (
     <div className="w-full flex flex-col gap-1.5">
-      <div className="relative h-2.5 w-full rounded-full overflow-hidden bg-slate-200/80 border border-slate-300/60">
+      <div className="relative h-2.5 w-full rounded-full overflow-hidden bg-muted border border-border">
         <div className="absolute inset-y-0 left-0 w-[28%] bg-status-warning/45" />
         <div className="absolute inset-y-0 right-0 w-[28%] bg-status-warning/45" />
         <div className="absolute inset-y-0 left-[28%] right-[28%] bg-status-success/45" />
         <div
           className={`absolute top-0 bottom-0 w-1 rounded-full transition-all duration-150 ${
-            diSamping ? 'bg-status-warning' : diDepan ? 'bg-status-success' : 'bg-slate-500'
+            diSamping ? 'bg-status-warning' : diDepan ? 'bg-status-success' : 'bg-muted-foreground'
           }`}
           style={{ left: `calc(${posisi}% - 2px)` }}
         />
       </div>
-      <div className="flex justify-between font-label-sm text-[10px] text-slate-500">
+      <div className="flex justify-between font-label-sm text-[10px] text-muted-foreground">
         <span className={aktif && pose?.arah === 'kiri' ? 'text-status-warning-text font-bold' : ''}>Samping kiri</span>
         <span className={aktif && diDepan ? 'text-status-success-text font-bold' : ''}>Depan</span>
         <span className={aktif && pose?.arah === 'kanan' ? 'text-status-warning-text font-bold' : ''}>Samping kanan</span>
@@ -75,7 +75,7 @@ function SmileIndicator({ smile, siap }) {
               ? 'bg-status-success text-white ring-2 ring-status-success/30 scale-110'
               : score >= 40
                 ? 'bg-status-warning/20 text-status-warning-text'
-                : 'bg-slate-100 text-slate-500'
+                : 'bg-muted text-muted-foreground'
           }`}
         >
           <Icon
@@ -83,7 +83,7 @@ function SmileIndicator({ smile, siap }) {
             className="text-[18px]"
           />
         </span>
-        <span className="font-label-sm text-[11px] font-semibold text-slate-700">
+        <span className="font-label-sm text-[11px] font-semibold text-foreground">
           {!siap ? 'Menyiapkan deteksi senyuman...' : message}
         </span>
       </div>
@@ -91,7 +91,7 @@ function SmileIndicator({ smile, siap }) {
       {/* Progress Bar Persentase Senyuman */}
       {siap && (
         <div className="w-full flex items-center gap-2">
-          <div className="flex-1 h-2 rounded-full bg-slate-200/80 overflow-hidden border border-slate-300/60">
+          <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden border border-border">
             <div
               className={`h-full transition-all duration-150 rounded-full ${
                 isSmiling
@@ -103,7 +103,7 @@ function SmileIndicator({ smile, siap }) {
               style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
             />
           </div>
-          <span className="font-mono text-[10px] font-bold text-slate-500 w-8 text-right">
+          <span className="font-mono text-[10px] font-bold text-muted-foreground w-8 text-right">
             {score}%
           </span>
         </div>
@@ -514,9 +514,9 @@ export function FaceEnrollmentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-sp-fade">
-      <div className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col max-h-[92vh] border border-slate-100">
+      <div className="bg-card text-foreground rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col max-h-[92vh] border border-border">
         {/* Header Modal */}
-        <div className="p-4 bg-gradient-to-r from-primary-strong to-primary text-white flex items-center justify-between">
+        <div className="p-4 bg-gradient-to-r from-primary-strong to-primary-solid text-white flex items-center justify-between">
           <div className="flex items-center gap-2 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
               <Icon name="scan_face" className="text-white text-[18px]" />
@@ -564,13 +564,13 @@ export function FaceEnrollmentModal({
                     <Icon name="check" className="text-[40px]" />
                   </div>
                 )}
-                <span className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-status-success text-white flex items-center justify-center ring-2 ring-white shadow">
+                <span className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-status-success text-white flex items-center justify-center ring-2 ring-card shadow">
                   <Icon name="task_alt" className="text-[16px]" />
                 </span>
               </div>
-              <span className="font-headline-sm text-lg font-bold text-slate-900 mt-2">Pendaftaran Berhasil!</span>
-              <p className="font-body-sm text-slate-600 text-xs max-w-xs leading-relaxed">
-                Descriptor biometrik wajah 128-dimensi milik <strong>{staff?.name}</strong> telah tersimpan aman. Kamera presensi akan mencocokkan wajah Anda saat absensi.
+              <span className="font-headline-sm text-lg font-bold text-foreground mt-2">Pendaftaran Berhasil!</span>
+              <p className="font-body-sm text-muted-foreground text-xs max-w-xs leading-relaxed">
+                Descriptor biometrik wajah 128-dimensi milik <strong className="text-foreground">{staff?.name}</strong> telah tersimpan aman. Kamera presensi akan mencocokkan wajah Anda saat absensi.
               </p>
               <button
                 type="button"
@@ -589,7 +589,7 @@ export function FaceEnrollmentModal({
                     ? 'bg-status-success text-white border-status-success'
                     : livenessStep === 1
                       ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-slate-100 text-slate-400 border-slate-200'
+                      : 'bg-muted text-muted-foreground border-border'
                 }`}>
                   1. Hadap Depan {livenessStep > 1 && '✓'}
                 </div>
@@ -598,7 +598,7 @@ export function FaceEnrollmentModal({
                     ? 'bg-status-success text-white border-status-success'
                     : livenessStep === 2
                       ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-slate-100 text-slate-400 border-slate-200'
+                      : 'bg-muted text-muted-foreground border-border'
                 }`}>
                   2. Hadap Samping {livenessStep > 2 && '✓'}
                 </div>
@@ -607,7 +607,7 @@ export function FaceEnrollmentModal({
                     ? 'bg-status-success text-white border-status-success'
                     : livenessStep === 3
                       ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-slate-100 text-slate-400 border-slate-200'
+                      : 'bg-muted text-muted-foreground border-border'
                 }`}>
                   3. Tersenyum {livenessPassed && '✓'}
                 </div>
@@ -743,7 +743,7 @@ export function FaceEnrollmentModal({
                     ? 'text-status-warning-text'
                     : livenessPassed
                       ? 'text-status-success-text font-bold'
-                      : 'text-slate-800'
+                      : 'text-foreground'
                 }`}>
                   {cameraStage === 'focusing'
                     ? 'Menyesuaikan fokus kamera & pencahayaan...'
@@ -752,7 +752,7 @@ export function FaceEnrollmentModal({
                       : livenessInstruction}
                 </span>
 
-                <span className="font-label-sm text-[11px] text-slate-500 leading-snug">
+                <span className="font-label-sm text-[11px] text-muted-foreground leading-snug">
                   {cameraStage === 'focusing'
                     ? 'Pertahankan posisi ponsel Anda agar kamera fokus.'
                     : livenessPassed
@@ -781,7 +781,7 @@ export function FaceEnrollmentModal({
                   <button
                     type="button"
                     onClick={ulangiVerifikasi}
-                    className="self-center px-3 py-2 rounded-xl border border-slate-200 bg-white font-label-sm text-[11px] font-semibold text-slate-600 hover:text-primary hover:border-primary/40 active:scale-[0.98] transition-all cursor-pointer"
+                    className="self-center px-3 py-2 rounded-xl border border-border bg-card font-label-sm text-[11px] font-semibold text-foreground hover:text-primary hover:border-primary/40 active:scale-[0.98] transition-all cursor-pointer"
                   >
                     Ulangi dari awal
                   </button>

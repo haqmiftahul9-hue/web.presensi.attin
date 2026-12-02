@@ -429,7 +429,7 @@ function PengaturanGlobalPage() {
                 <div>
                   <label className="block text-xs font-semibold text-foreground mb-1.5">Logo Resmi Aplikasi & Yayasan</label>
                   <div className="flex flex-col sm:flex-row items-center gap-4">
-                    <div className="w-20 h-20 rounded-xl bg-white border border-border/80 flex flex-col items-center justify-center text-slate-800 shrink-0 shadow-xs p-2 overflow-hidden">
+                    <div className="w-20 h-20 rounded-xl bg-white dark:bg-slate-200/95 border border-border/80 flex flex-col items-center justify-center text-slate-800 shrink-0 shadow-xs p-2 overflow-hidden">
                       {logoPreview ? (
                         <img src={logoPreview} className="w-full h-full object-contain" alt="Logo Preview" />
                       ) : (
@@ -521,7 +521,7 @@ function PengaturanGlobalPage() {
                             </div>
 
                             <div className="flex items-center gap-3 mb-3">
-                              <div className="w-14 h-14 rounded-lg bg-white border border-border/80 flex flex-col items-center justify-center shrink-0 overflow-hidden p-1.5 shadow-2xs">
+                              <div className="w-14 h-14 rounded-lg bg-white dark:bg-slate-200/95 border border-border/80 flex flex-col items-center justify-center shrink-0 overflow-hidden p-1.5 shadow-2xs">
                                 {displayLogo ? (
                                   <img
                                     src={displayLogo}

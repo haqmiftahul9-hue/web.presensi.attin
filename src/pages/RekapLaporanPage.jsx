@@ -13,12 +13,12 @@ import { getPeriodeInfo } from '../utils/periodFormatter.js'
 import { getBarisTandaTangan } from '../utils/laporanSignature.js'
 
 const statusStyles = {
-  good: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80',
-  late: 'bg-amber-50 text-amber-700 border border-amber-200/80',
-  early: 'bg-orange-50 text-orange-700 border border-orange-200/80',
-  alpha: 'bg-rose-50 text-rose-700 border border-rose-200/80',
-  leave: 'bg-blue-50 text-blue-700 border border-blue-200/80',
-  error: 'bg-red-50 text-red-700 border border-red-200/80',
+  good: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
+  late: 'bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  early: 'bg-orange-50 text-orange-700 border border-orange-200/80 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30',
+  alpha: 'bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30',
+  leave: 'bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30',
+  error: 'bg-red-50 text-red-700 border border-red-200/80 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30',
 }
 
 const avatarStyles = [
@@ -2685,7 +2685,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
                 setShowReportSettings(true)
               }}
               disabled={isExporting}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
               type="button"
             >
               <span className="material-symbols-outlined text-[16px]">download</span>
@@ -3248,10 +3248,10 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
                   {paginatedCutiData.map((row, idx) => {
                     const initials = initialsOf(row.name)
                     const statusClass = row.status === 'Disetujui'
-                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
                       : row.status === 'Ditolak'
-                        ? 'bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800'
-                        : 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                        ? 'bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
+                        : 'bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
                     const statusDot = row.status === 'Disetujui'
                       ? 'bg-emerald-500'
                       : row.status === 'Ditolak'

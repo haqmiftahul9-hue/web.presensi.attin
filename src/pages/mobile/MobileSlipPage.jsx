@@ -121,7 +121,7 @@ function MobileSlipPage() {
               className={`shrink-0 px-3.5 py-2 rounded-full font-label-md text-label-md transition-all cursor-pointer ${
                 key === bulan
                   ? 'bg-primary text-white shadow-xs font-semibold'
-                  : 'bg-white border border-primary-border text-sp-ink hover:bg-slate-50'
+                  : 'bg-card border border-border text-sp-ink hover:bg-accent'
               }`}
             >
               {BULAN_PENDEK[Number(key.split('-')[1]) - 1]} {key.split('-')[0].slice(2)}

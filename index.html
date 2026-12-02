@@ -17,13 +17,26 @@
   <meta http-equiv="Expires" content="0" />
   <script>
     try {
-      var t = localStorage.getItem("simpres.theme") || (localStorage.getItem("simpres.darkMode") === "1" ? "dark" : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-      if (t === "dark") {
+      var saved = localStorage.getItem("simpres.theme");
+      if (saved !== "dark" && saved !== "light") {
+        var legacy = localStorage.getItem("simpres.darkMode");
+        saved = legacy === "1" ? "dark" : legacy === "0" ? "light" : null;
+      }
+      var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      var resolved = saved || (prefersDark ? "dark" : "light");
+      var metaCs = document.querySelector('meta[name="color-scheme"]');
+      if (metaCs) metaCs.setAttribute("content", saved ? saved : "light dark");
+      var metaTc = document.querySelector('meta[name="theme-color"]');
+      if (resolved === "dark") {
         document.documentElement.classList.add("dark");
+        document.documentElement.classList.remove("light");
         document.documentElement.style.colorScheme = "dark";
+        if (metaTc) metaTc.setAttribute("content", "#090c12");
       } else {
         document.documentElement.classList.remove("dark");
+        document.documentElement.classList.add("light");
         document.documentElement.style.colorScheme = "light";
+        if (metaTc) metaTc.setAttribute("content", "#323d8f");
       }
       var c = localStorage.getItem("simpres.colorTheme.v2") || localStorage.getItem("simpres.colorTheme") || "blue";
       var f = localStorage.getItem("simpres.fontTheme") || "inter";

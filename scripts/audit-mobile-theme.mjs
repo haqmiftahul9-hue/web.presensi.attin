@@ -40,6 +40,8 @@ for (const dark of [false, true]) {
       ({ t, d }) => {
         localStorage.setItem('simpres.colorTheme.v2', t)
         localStorage.setItem('simpres.colorTheme', t)
+        localStorage.setItem('simpres.theme', d ? 'dark' : 'light')
+        localStorage.setItem('simpres.darkMode', d ? '1' : '0')
         document.documentElement.setAttribute('data-color-theme', t)
         document.documentElement.classList.toggle('dark', d)
       },

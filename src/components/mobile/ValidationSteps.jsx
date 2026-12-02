@@ -1,6 +1,6 @@
 import Icon from '../Icon.jsx'
 const STATUS_STYLE = {
-  menunggu: { icon: 'radio_button_unchecked', badge: 'bg-slate-100 text-slate-500 border border-slate-200/60', label: 'Menunggu' },
+  menunggu: { icon: 'radio_button_unchecked', badge: 'bg-muted text-muted-foreground border border-border', label: 'Menunggu' },
   berjalan: { icon: 'progress_activity', badge: 'bg-primary/10 text-primary border border-primary/20', label: 'Memeriksa' },
   berhasil: { icon: 'check_circle', badge: 'bg-status-success-soft text-status-success-text border border-status-success-border/60', label: 'Lolos' },
   gagal: { icon: 'cancel', badge: 'bg-status-danger-soft text-status-danger-text border border-status-danger-border/60', label: 'Gagal' },

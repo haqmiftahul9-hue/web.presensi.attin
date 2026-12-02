@@ -239,7 +239,7 @@ export function FormPengajuan({
             </div>
           </div>
 
-          <div className="p-3 bg-indigo-50/80 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 text-[12px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2.5 leading-relaxed">
+          <div className="p-3 bg-indigo-50/80 dark:bg-indigo-950/40 rounded-xl border border-indigo-200/80 dark:border-indigo-800/60 text-[12px] text-indigo-900 dark:text-indigo-200 flex items-start gap-2.5 leading-relaxed">
             <Icon name="description" className="text-[18px] text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
             <div>
               <span className="font-semibold block">Format Cuti Otomatis (PDF)</span>
@@ -251,7 +251,7 @@ export function FormPengajuan({
 
       {/* Informasi Khusus Izin Sakit */}
       {isSakit(jenis) && (
-        <p className="text-[11.5px] text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300 p-2.5 rounded-xl border border-emerald-200/80 leading-relaxed">
+        <p className="text-[11.5px] text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-300 p-2.5 rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 leading-relaxed">
           <span className="font-semibold block">ℹ️ Izin Sakit Pribadi</span>
           Izin sakit adalah izin pribadi karena alasan kesehatan dan <strong>tidak memotong</strong> jatah Cuti Tahunan Anda. Wajib melampirkan Surat Keterangan Dokter pada isian lampiran di bawah.
         </p>
@@ -626,7 +626,7 @@ function MobileIzinCutiPage() {
               setPesan('')
               setGalat('')
             }}
-            className="sp-btn w-full min-h-[60px] py-3.5 bg-primary bg-[#323d8f] hover:bg-primary-strong text-white border-[3px] border-primary shadow-lg shadow-[var(--primary)]/20 font-headline-sm text-headline-sm flex items-center justify-center gap-2 rounded-2xl active:scale-[0.98] transition-all"
+            className="sp-btn w-full min-h-[60px] py-3.5 bg-primary bg-[#323d8f] dark:bg-[var(--primary-solid)] hover:bg-primary-strong text-white border-[3px] border-primary dark:border-[var(--primary-border)] shadow-lg shadow-black/15 dark:shadow-black/40 font-headline-sm text-headline-sm flex items-center justify-center gap-2 rounded-2xl active:scale-[0.98] transition-all"
           >
             <Icon name="add" className="text-[22px] shrink-0 text-white" />
             <span className="text-white font-semibold tracking-wide">Buat Pengajuan</span>

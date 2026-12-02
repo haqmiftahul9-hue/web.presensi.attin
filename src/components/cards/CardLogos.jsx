@@ -8,7 +8,7 @@ import { initialsForCard, shortUnitCode } from '../../data/employeeCard.js'
  * bukan gambar contoh — sehingga tampilan tetap terbaca dan tidak pernah
  * menampilkan aset dummy.
  */
-export function YayasanLogo({ settings, className = '' }) {
+export function YayasanLogo({ settings, className = '', inkClass = 'text-primary' }) {
   const logo = String(settings?.logo || '').trim()
   const name = settings?.namaYayasan || 'Yayasan'
   if (logo) {
@@ -16,13 +16,13 @@ export function YayasanLogo({ settings, className = '' }) {
       <img
         src={logo}
         alt={`Logo ${name}`}
-        className={`object-cover ${className}`}
+        className={`object-contain ${className}`}
       />
     )
   }
   return (
     <div
-      className={`flex items-center justify-center bg-white text-primary ${className}`}
+      className={`flex items-center justify-center bg-white ${inkClass} ${className}`}
       title={name}
       aria-label={`Logo ${name}`}
     >

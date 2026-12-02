@@ -125,9 +125,9 @@ function TwoFactorSetupPage() {
 
             <div>
               <h3 className="text-sm font-bold text-foreground mb-2">Scan QR Code dengan Aplikasi Authenticator</h3>
-              <div className="bg-white p-4 rounded-lg border border-border">
+              <div className="bg-muted/40 p-4 rounded-lg border border-border">
                 {/* QR code akan di-render dengan library atau placeholder */}
-                <div className="flex items-center justify-center p-4 border-2 border-dashed rounded-lg text-muted-foreground text-sm">
+                <div className="flex items-center justify-center p-4 bg-white text-slate-700 border-2 border-dashed border-border rounded-lg text-sm">
                   [QR Code: {qrUrl}]
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
@@ -136,14 +136,14 @@ function TwoFactorSetupPage() {
               </div>
             </div>
 
-            <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
-              <h3 className="text-sm font-bold text-amber-900 mb-2">Kode Cadangan (Backup Codes)</h3>
-              <p className="text-xs text-amber-700 mb-3">
+            <div className="bg-amber-50 dark:bg-amber-500/10 p-4 rounded-lg border border-amber-200 dark:border-amber-500/30">
+              <h3 className="text-sm font-bold text-amber-900 dark:text-amber-200 mb-2">Kode Cadangan (Backup Codes)</h3>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mb-3">
                 Simpan kode-kode berikut di tempat aman. Gunakan jika Anda kehilangan akses ke aplikasi authenticator.
               </p>
               <div className="flex flex-wrap gap-2">
                 {backupCodes.map((code, i) => (
-                  <span key={i} className="px-2 py-1 rounded bg-white border border-amber-300 text-xs font-mono text-amber-900">
+                  <span key={i} className="px-2 py-1 rounded bg-card border border-amber-300 dark:border-amber-500/40 text-xs font-mono text-amber-900 dark:text-amber-200">
                     {code}
                   </span>
                 ))}
@@ -206,8 +206,8 @@ function TwoFactorSetupPage() {
   return (
     <div className="px-space-xl py-space-lg max-w-md mx-auto">
       <div className="bg-card p-8 rounded-xl border border-border text-center">
-        <div className="w-16 h-16 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
-          <span className="text-emerald-600 text-2xl">✓</span>
+        <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
+          <span className="text-emerald-600 dark:text-emerald-400 text-2xl">✓</span>
         </div>
         <h1 className="text-2xl font-bold text-foreground mb-2">2FA Berhasil Diaktifkan</h1>
         <p className="text-muted-foreground mb-6">

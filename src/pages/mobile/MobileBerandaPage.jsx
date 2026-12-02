@@ -268,7 +268,7 @@ function MobileBerandaPage() {
                 className="shadow-xs"
               />
               <span
-                className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-white ${
+                className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-2 ring-card ${
                   online ? 'bg-status-success' : 'bg-slate-400'
                 }`}
                 title={online ? 'Online' : 'Offline'}
@@ -369,8 +369,8 @@ function MobileBerandaPage() {
               <span className="font-headline-sm text-headline-sm font-semibold text-white/85 pb-1">{zonaWaktu}</span>
             </div>
 
-            {/* Status kehadiran: subcard dengan warna biru sedikit lebih terang (var(--primary)) */}
-            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-primary border border-white/15 shadow-2xs">
+            {/* Status kehadiran: subcard transparan berlapis agar serasi di terang & gelap */}
+            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/12 border border-white/15 backdrop-blur-xs shadow-2xs">
               <span className="flex items-center gap-2 font-label-md text-label-md text-white font-medium min-w-0">
                 <Icon name="task_alt" className="text-[16px] shrink-0 text-status-success-bright" />
                 <span className="truncate">
@@ -383,13 +383,13 @@ function MobileBerandaPage() {
               </span>
             </div>
 
-            {/* Batas jam masuk hari ini + lokasi GPS: subcard var(--primary) */}
+            {/* Batas jam masuk hari ini + lokasi GPS */}
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-2xl bg-primary border border-white/15 px-3.5 py-3 flex flex-col gap-1 shadow-2xs">
+              <div className="rounded-2xl bg-white/12 border border-white/15 backdrop-blur-xs px-3.5 py-3 flex flex-col gap-1 shadow-2xs">
                 <span className="font-label-sm text-label-sm text-white/85 text-[11px] font-medium">Batas masuk</span>
                 <span className="font-headline-sm text-headline-sm text-white font-bold tabular-nums">{presensi.batasMasuk}</span>
               </div>
-              <div className="rounded-2xl bg-primary border border-white/15 px-3.5 py-3 flex flex-col gap-1 shadow-2xs">
+              <div className="rounded-2xl bg-white/12 border border-white/15 backdrop-blur-xs px-3.5 py-3 flex flex-col gap-1 shadow-2xs">
                 <span className="font-label-sm text-label-sm text-white/85 text-[11px] font-medium">Lokasi</span>
                 <span className="font-headline-sm text-headline-sm text-white font-bold flex items-center gap-1 truncate">
                   <Icon name="my_location" className="text-[15px] shrink-0 text-white/80" />
@@ -398,12 +398,12 @@ function MobileBerandaPage() {
               </div>
             </div>
 
-            {/* Tombol aksi utama berwarna putih dengan teks var(--primary) */}
+            {/* Tombol aksi utama berwarna putih dengan teks kontras solid tema */}
             <Link
               to="/mobile/presensi"
-              className="sp-btn w-full mt-1 py-3 bg-white hover:bg-blue-50 text-primary font-headline-sm text-sm font-bold flex items-center justify-center gap-2 rounded-xl shadow-md shadow-black/10 transition-all active:scale-[0.98]"
+              className="sp-btn sp-preserve-white w-full mt-1 py-3 bg-white hover:bg-white/95 text-[var(--primary-solid)] font-headline-sm text-sm font-bold flex items-center justify-center gap-2 rounded-xl shadow-md shadow-black/15 transition-all active:scale-[0.98]"
             >
-              <Icon name="face_retouch_natural" className="text-[18px] text-primary" />
+              <Icon name="face_retouch_natural" className="text-[18px] text-[var(--primary-solid)]" />
               <span>{presensi.sudahMasuk ? (presensi.sudahPulang ? 'Lihat Presensi Hari Ini' : 'Ambil Presensi Pulang') : 'Ambil Presensi Sekarang'}</span>
             </Link>
           </div>
@@ -543,7 +543,7 @@ function MobileBerandaPage() {
           <SectionTitle
             ikon="apps"
             judul="Menu Cepat Pegawai"
-            aksi={<span className="font-label-sm text-label-sm text-slate-400 font-medium shrink-0">Layanan Mandiri</span>}
+            aksi={<span className="font-label-sm text-label-sm text-muted-foreground font-medium shrink-0">Layanan Mandiri</span>}
           />
           <ShortcutGrid
             items={QUICK_MENU.map((item) => ({

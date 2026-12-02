@@ -73,7 +73,7 @@ function TopBar({ onBukaMenu }) {
         <div className="h-5 w-px bg-border mx-1 hidden sm:block" />
 
         <div className="flex items-center gap-2.5 px-2 py-1 rounded-lg border border-border bg-card/80 hover:bg-card transition-colors">
-          <div className="w-7 h-7 rounded-lg bg-white p-1 shadow-2xs flex items-center justify-center border border-border/40 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-white dark:bg-slate-200/95 p-1 shadow-2xs flex items-center justify-center border border-border/40 shrink-0">
             <img
               src={settings?.logo || '/icons/logo-simpeg.png'}
               alt={settings?.namaAplikasi || 'SIMPEG'}
@@ -126,7 +126,7 @@ function DashboardOverview() {
             {/* Judul halaman */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1 border-b border-border">
               <div className="flex items-center gap-3">
-<div className="w-11 h-11 rounded-xl bg-white p-1.5 border border-border shadow-2xs flex items-center justify-center shrink-0">
+<div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-200/95 p-1.5 border border-border shadow-2xs flex items-center justify-center shrink-0">
   <img
     src={settings?.logo || '/icons/logo-simpeg.png'}
     alt={settings?.namaAplikasi || 'SIMPEG'}

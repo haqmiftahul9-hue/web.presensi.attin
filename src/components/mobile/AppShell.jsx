@@ -60,7 +60,7 @@ export function GlassTopBar({ staff }) {
         className="sp-press flex items-center gap-2.5 min-w-0 h-11 px-1 rounded-xl"
         aria-label="SIMPEG Kepegawaian"
       >
-        <span className="w-9 h-9 rounded-xl bg-white p-1.5 shadow-2xs border border-border/40 flex items-center justify-center shrink-0">
+        <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-200/95 p-1.5 shadow-2xs border border-border/40 flex items-center justify-center shrink-0">
           <img src={logo} alt={appName} className="w-full h-full object-contain" />
         </span>
         <span className="flex flex-col min-w-0">
@@ -80,7 +80,7 @@ export function GlassTopBar({ staff }) {
           className="sp-press w-9 h-9 rounded-full flex items-center justify-center bg-primary-soft hover:bg-primary-soft/80 border border-primary-border text-sp-ink dark:text-white relative transition-colors"
         >
           <Icon name="notifications" className="text-primary text-[19px]" />
-          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-status-success ring-2 ring-white" />
+          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-status-success ring-2 ring-card" />
         </button>
         <NavLink to="/mobile/profil" aria-label="Profil saya" className="sp-press w-9 h-9 rounded-full flex items-center justify-center">
           <StaffAvatar

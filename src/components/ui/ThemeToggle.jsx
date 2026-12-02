@@ -137,7 +137,7 @@ export function ThemeToggle({
         sizeStyles.track,
         // Style track Neumorphic Inset (Cekung ke dalam)
         isDark
-          ? 'bg-[#1b222d] shadow-[inset_3px_3px_6px_#10151c,inset_-2px_-2px_5px_#27303f] border border-slate-700/30'
+          ? 'bg-[#0d111a] shadow-[inset_2px_2px_5px_rgba(0,0,0,0.65),inset_-1px_-1px_3px_rgba(255,255,255,0.05)] border border-slate-700/60'
           : 'bg-[#e3e7ee] shadow-[inset_3px_3px_6px_#c7cdd8,inset_-3px_-3px_6px_#ffffff] border border-white/60',
         className
       )}
@@ -148,17 +148,16 @@ export function ThemeToggle({
         <div className="absolute inset-0 flex items-center justify-between pointer-events-none px-2.5">
           {/* Teks Sisi Kiri (Hanya Muncul saat Mode Gelap) */}
           <div
+            aria-hidden={!isDark}
             className={cn(
-              'flex flex-col items-center justify-center transition-all duration-300',
+              'flex-col items-center justify-center transition-all duration-300',
               sizeStyles.textContainer,
-              isDark
-                ? 'opacity-100 translate-x-0'
-                : 'opacity-0 -translate-x-2'
+              isDark ? 'flex opacity-100 translate-x-0' : 'hidden'
             )}
           >
             <span
               className={cn(
-                'font-extrabold tracking-wider text-primary-muted dark:text-primary-muted uppercase transition-colors',
+                'font-extrabold tracking-wider text-slate-200 uppercase transition-colors',
                 sizeStyles.text
               )}
             >
@@ -166,7 +165,7 @@ export function ThemeToggle({
             </span>
             <span
               className={cn(
-                'font-extrabold tracking-wider text-primary-muted dark:text-primary-muted uppercase transition-colors',
+                'font-extrabold tracking-wider text-slate-200 uppercase transition-colors',
                 sizeStyles.text
               )}
             >
@@ -176,12 +175,11 @@ export function ThemeToggle({
 
           {/* Teks Sisi Kanan (Hanya Muncul saat Mode Terang) */}
           <div
+            aria-hidden={isDark}
             className={cn(
-              'flex flex-col items-center justify-center ml-auto transition-all duration-300',
+              'flex-col items-center justify-center ml-auto transition-all duration-300',
               sizeStyles.textContainer,
-              !isDark
-                ? 'opacity-100 translate-x-0'
-                : 'opacity-0 translate-x-2'
+              !isDark ? 'flex opacity-100 translate-x-0' : 'hidden'
             )}
           >
             <span
@@ -212,7 +210,7 @@ export function ThemeToggle({
           isDark
             ? cn(
                 sizeStyles.translate,
-                'bg-[#4c586e] text-[#cbd5e1] shadow-[2px_3px_6px_rgba(10,14,20,0.6),-1px_-1px_3px_rgba(120,140,170,0.25)] border border-slate-500/20'
+                'bg-slate-700 text-amber-300 shadow-[0_2px_6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.18)] border border-slate-600/80'
               )
             : 'translate-x-0 bg-primary-soft text-primary-muted shadow-[2px_3px_6px_rgba(160,172,190,0.45),-2px_-2px_5px_#ffffff] border border-white/80'
         )}

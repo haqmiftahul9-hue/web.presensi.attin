@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import {
   useSimPres, selectCanSwitchUnit, selectActiveUnitId, selectUnitOptionsById, ALL_UNITS,
 } from '../../store/simPresStore.jsx'
-import { PRINT_LAYOUTS, VALIDITY_YEAR_OPTIONS } from '../../data/employeeCard.js'
+import { PRINT_LAYOUTS } from '../../data/employeeCard.js'
 
 const STATUS_KEPEGAWAAN_OPTIONS = [
   { value: 'all', label: 'Semua Status Kepegawaian' },
@@ -35,11 +35,11 @@ const BTN_BASE =
  * Toolbox Cetak Kartu ID, disusun tiga baris agar mudah dipindai:
  *   Baris 1 -> Pilih Semua, Reset Filter, Unduh PDF, Cetak Terpilih
  *   Baris 2 -> Filter Unit, Status Kepegawaian, Aktif/Nonaktif, Search
- *   Baris 3 -> Format kartu, Masa berlaku, Terapkan
+ *   Baris 3 -> Format kartu cetak
  *
  * Setiap kontrol benar-benar mengubah hasil: pencarian & status menyaring daftar
- * kartu, format menentukan ukuran halaman cetak/PDF, dan masa berlaku menulis
- * ulang issued_date/expired_date pada kartu terpilih.
+ * kartu, layout mengubah tata letak cetak, dan format CR80 menghasilkan
+ * dua muka (depan/belakang) per kartu. Kartu tidak memiliki masa berlaku.
  */
 function CardToolbar({
   onUnitFilterChange,
@@ -47,8 +47,6 @@ function CardToolbar({
   statusPegawai, onStatusPegawaiChange,
   status, onStatusChange,
   layout, onLayoutChange,
-  validityYears, onValidityYearsChange,
-  onApplyValidity,
   allSelected, onToggleSelectAll,
   filteredCount, selectedCount,
   onReset,
@@ -213,32 +211,6 @@ function CardToolbar({
           </select>
           <span className={ICON_RIGHT}>expand_more</span>
         </div>
-
-        <div className="relative flex-1 sm:flex-none sm:w-40">
-          <span className={ICON_LEFT}>event_available</span>
-          <select
-            className={SELECT_CLASS}
-            value={validityYears}
-            onChange={(e) => onValidityYearsChange(Number(e.target.value))}
-            aria-label="Masa berlaku kartu"
-          >
-            {VALIDITY_YEAR_OPTIONS.map((year) => (
-              <option key={year} value={year}>{year} Tahun</option>
-            ))}
-          </select>
-          <span className={ICON_RIGHT}>expand_more</span>
-        </div>
-
-        <button
-          type="button"
-          onClick={onApplyValidity}
-          disabled={selectedCount === 0}
-          className={`${BTN_BASE} flex-1 sm:flex-none px-3.5 bg-secondary hover:bg-secondary/80 border border-border text-secondary-foreground disabled:opacity-40 disabled:cursor-not-allowed`}
-          title="Terapkan masa berlaku ke kartu yang sedang dipilih"
-        >
-          <span className="material-symbols-outlined text-[16px] leading-none text-muted-foreground">published_with_changes</span>
-          <span>Terapkan</span>
-        </button>
       </div>
     </div>
   )

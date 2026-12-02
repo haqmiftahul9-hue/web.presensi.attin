@@ -344,11 +344,11 @@ function SidebarNav({ open = false, onTutup } = {}) {
     .filter((section) => section.items.length > 0)
 
   const roleMap = {
-    Superadmin: { roleBg: 'bg-purple-950/80 border border-purple-800/60', roleText: 'text-purple-300', roleDot: 'bg-purple-400', icon: 'shield_person', avatarBg: 'bg-purple-700 text-white' },
-    'Admin Unit': { roleBg: 'bg-blue-950/80 border border-blue-800/60', roleText: 'text-blue-300', roleDot: 'bg-blue-400', icon: 'admin_panel_settings', avatarBg: 'bg-blue-700 text-white' },
-    'Kepala Sekolah': { roleBg: 'bg-violet-950/80 border border-violet-800/60', roleText: 'text-violet-300', roleDot: 'bg-violet-400', icon: 'school', avatarBg: 'bg-violet-700 text-white' },
+    Superadmin: { roleBg: 'bg-purple-500/15 border border-purple-500/25', roleText: 'text-purple-700 dark:text-purple-300', roleDot: 'bg-purple-500 dark:bg-purple-400', icon: 'shield_person', avatarBg: 'bg-purple-700 text-white' },
+    'Admin Unit': { roleBg: 'bg-blue-500/15 border border-blue-500/25', roleText: 'text-blue-700 dark:text-blue-300', roleDot: 'bg-blue-500 dark:bg-blue-400', icon: 'admin_panel_settings', avatarBg: 'bg-blue-700 text-white' },
+    'Kepala Sekolah': { roleBg: 'bg-violet-500/15 border border-violet-500/25', roleText: 'text-violet-700 dark:text-violet-300', roleDot: 'bg-violet-500 dark:bg-violet-400', icon: 'school', avatarBg: 'bg-violet-700 text-white' },
     Guru: { roleBg: 'bg-sidebar-accent border border-sidebar-border', roleText: 'text-sidebar-accent-foreground', roleDot: 'bg-sidebar-ring', icon: 'person', avatarBg: 'bg-primary text-primary-foreground' },
-    'Petugas Presensi': { roleBg: 'bg-teal-950/80 border border-teal-800/60', roleText: 'text-teal-300', roleDot: 'bg-teal-400', icon: 'qr_code_scanner', avatarBg: 'bg-teal-700 text-white' },
+    'Petugas Presensi': { roleBg: 'bg-teal-500/15 border border-teal-500/25', roleText: 'text-teal-700 dark:text-teal-300', roleDot: 'bg-teal-500 dark:bg-teal-400', icon: 'qr_code_scanner', avatarBg: 'bg-teal-700 text-white' },
   }
   const r = roleMap[currentRole] || roleMap['Kepala Sekolah'] || roleMap.Guru
   const displayName = currentUser?.name || selfStaff?.name || (currentRole === ROLE_SUPERADMIN ? 'Superadmin' : currentRole)
@@ -366,7 +366,7 @@ function SidebarNav({ open = false, onTutup } = {}) {
           {/* Brand header */}
           <div className="h-16 px-4 flex items-center justify-between border-b border-sidebar-border/80 sticky top-0 z-10 bg-sidebar">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-white p-1.5 shadow-2xs border border-sidebar-border/40 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-200/95 p-1.5 shadow-2xs border border-sidebar-border/40 flex items-center justify-center shrink-0">
                 <img src={state?.settings?.logo || '/icons/logo-simpeg.png'} alt="SIMPEG" className="w-full h-full object-contain" />
               </div>
               <div className="flex flex-col">

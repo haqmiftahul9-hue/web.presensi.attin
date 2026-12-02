@@ -60,6 +60,9 @@ function App() {
       <Toaster
         position="top-center"
         reverseOrder={true}
+        toastOptions={{
+          className: '!bg-popover !text-popover-foreground !border !border-border !shadow-lg !text-xs !font-medium !rounded-xl',
+        }}
       />
       <Routes>
         <Route path="/login" element={<GuestOnlyRoute><LoginPage /></GuestOnlyRoute>} />

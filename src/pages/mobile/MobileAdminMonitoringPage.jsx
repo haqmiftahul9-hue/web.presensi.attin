@@ -44,7 +44,7 @@ export default function MobileAdminMonitoringPage() {
 
       let statusCategory = 'belum'
       let statusLabel = 'Belum Hadir'
-      let statusColor = 'bg-slate-100 text-slate-700 border-slate-200'
+      let statusColor = 'bg-muted text-muted-foreground border-border'
 
       if (hasApprovedLeave) {
         statusCategory = 'izin'
@@ -124,7 +124,7 @@ export default function MobileAdminMonitoringPage() {
         <div className="flex items-center gap-2 mb-2">
           <Link
             to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-white border border-primary-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
+            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
           >
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
@@ -142,7 +142,7 @@ export default function MobileAdminMonitoringPage() {
       <div className="px-4 flex flex-col gap-3.5">
         {/* 2. Grid KPI Ringkas */}
         <div className="grid grid-cols-4 gap-2">
-          <div className="rounded-xl bg-white border border-primary-border p-2.5 flex flex-col items-center justify-center shadow-2xs">
+          <div className="rounded-xl bg-card border border-border p-2.5 flex flex-col items-center justify-center shadow-2xs">
             <span className="font-label-sm text-[11px] text-primary-muted font-medium">Total</span>
             <span className="font-display-lg text-[20px] font-bold text-sp-ink leading-tight">{kpi.total}</span>
           </div>
@@ -154,22 +154,22 @@ export default function MobileAdminMonitoringPage() {
             <span className="font-label-sm text-[11px] text-status-warning-text font-medium">Telat</span>
             <span className="font-display-lg text-[20px] font-bold text-status-warning-bright leading-tight">{kpi.terlambat}</span>
           </div>
-          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 flex flex-col items-center justify-center shadow-2xs">
-            <span className="font-label-sm text-[11px] text-slate-600 font-medium">Belum</span>
-            <span className="font-display-lg text-[20px] font-bold text-slate-800 leading-tight">{kpi.belum}</span>
+          <div className="rounded-xl bg-sp-surface-sunken border border-border p-2.5 flex flex-col items-center justify-center shadow-2xs">
+            <span className="font-label-sm text-[11px] text-muted-foreground font-medium">Belum</span>
+            <span className="font-display-lg text-[20px] font-bold text-foreground leading-tight">{kpi.belum}</span>
           </div>
         </div>
 
         {/* 3. Search & Filter Bar */}
         <div className="flex flex-col gap-2">
           <div className="relative">
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]" />
+            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px]" />
             <input
               type="text"
               placeholder="Cari nama guru / NIY…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-white border border-primary-border text-xs text-sp-ink placeholder:text-slate-400 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all"
+              className="w-full h-10 pl-9 pr-3 rounded-xl bg-card border border-border text-xs text-sp-ink placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all"
             />
           </div>
 
@@ -188,7 +188,7 @@ export default function MobileAdminMonitoringPage() {
                 className={`px-3 py-1.5 rounded-full font-label-sm text-xs font-semibold whitespace-nowrap transition-colors ${
                   activeFilter === tab.id
                     ? 'bg-primary text-white shadow-2xs'
-                    : 'bg-white text-primary-muted border border-primary-border hover:bg-slate-50'
+                    : 'bg-card text-primary-muted border border-border hover:bg-accent'
                 }`}
               >
                 {tab.label}
@@ -200,23 +200,23 @@ export default function MobileAdminMonitoringPage() {
         {/* 4. Daftar Staf */}
         <div className="flex flex-col gap-2">
           {filteredList.length === 0 ? (
-            <div className="rounded-2xl bg-white border border-primary-border p-8 text-center flex flex-col items-center justify-center gap-2">
-              <Icon name="person_search" className="text-slate-300 text-[32px]" />
-              <p className="font-label-md text-slate-600 font-semibold">Tidak ada data pegawai</p>
-              <p className="text-xs text-slate-400">Tidak ada pegawai yang cocok dengan filter atau kata kunci ini.</p>
+            <div className="rounded-2xl bg-card border border-border p-8 text-center flex flex-col items-center justify-center gap-2">
+              <Icon name="person_search" className="text-muted-foreground/50 text-[32px]" />
+              <p className="font-label-md text-foreground font-semibold">Tidak ada data pegawai</p>
+              <p className="text-xs text-muted-foreground">Tidak ada pegawai yang cocok dengan filter atau kata kunci ini.</p>
             </div>
           ) : (
             filteredList.map((s) => (
               <div
                 key={s.id}
-                className="rounded-2xl bg-white border border-primary-border p-3 flex items-center justify-between gap-3 shadow-2xs"
+                className="rounded-2xl bg-card border border-border p-3 flex items-center justify-between gap-3 shadow-2xs"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <StaffAvatar
                     staff={s}
                     size="w-10 h-10"
                     textClass="font-label-sm text-xs font-bold"
-                    ring="ring-1 ring-slate-200"
+                    ring="ring-1 ring-border"
                   />
                   <div className="flex flex-col min-w-0 flex-1">
                     <span className="font-label-md text-xs font-bold text-sp-ink truncate">
@@ -232,7 +232,7 @@ export default function MobileAdminMonitoringPage() {
                   <span className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold border ${s.statusColor}`}>
                     {s.statusLabel}
                   </span>
-                  <span className="text-[11px] font-medium text-slate-600 tabular-nums">
+                  <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
                     {s.masuk ? `Masuk: ${s.masuk}` : 'Belum absen'}
                   </span>
                 </div>

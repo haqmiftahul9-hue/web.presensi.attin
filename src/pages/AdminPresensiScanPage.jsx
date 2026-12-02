@@ -315,12 +315,12 @@ function AdminPresensiScanPage() {
         </div>
 
         {/* Pemilih verifikasi: QR atau Face */}
-        <div className="flex gap-1 p-1 bg-slate-100/80 rounded-xl mb-2">
+        <div className="flex gap-1 p-1 bg-muted rounded-xl mb-2 border border-border/60">
           <button
             type="button"
             onClick={() => setVerifikasiMode('qr')}
             className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-              verifikasiMode === 'qr' ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-800'
+              verifikasiMode === 'qr' ? 'bg-card text-primary shadow-sm border border-border/60' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             QR / Barcode
@@ -329,7 +329,7 @@ function AdminPresensiScanPage() {
             type="button"
             onClick={() => setVerifikasiMode('face')}
             className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-              verifikasiMode === 'face' ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-800'
+              verifikasiMode === 'face' ? 'bg-card text-primary shadow-sm border border-border/60' : 'text-muted-foreground hover:text-foreground'
             }`}
           >
             Wajah
@@ -356,13 +356,13 @@ function AdminPresensiScanPage() {
           </p>
         )}
         {verifikasiMode === 'face' && facePhotoUrl && (
-          <p className="text-[11px] text-emerald-700 bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 px-2 py-1 rounded border border-emerald-200 dark:border-emerald-500/30">
             Foto bukti presensi tercatat
             {faceConfidence ? ` (kecocokan wajah ${faceConfidence}%)` : ''}
           </p>
         )}
         {verifikasiMode === 'face' && !modelSiap && (
-          <p className="text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded border border-amber-200">
+          <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 px-2 py-1 rounded border border-amber-200 dark:border-amber-500/30">
             Memuat model pengenalan wajah... verifikasi biometrik belum bisa dilakukan.
           </p>
         )}
@@ -394,7 +394,7 @@ function AdminPresensiScanPage() {
 
       {pesan && (
         <div className={`px-3.5 py-2 border border-border rounded-lg text-xs ${
-          pesan.startsWith('Gagal') || pesan.includes('tidak disimpan') ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-muted/40 text-foreground border-border'
+          pesan.startsWith('Gagal') || pesan.includes('tidak disimpan') ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-500/30' : 'bg-muted/40 text-foreground border-border'
         }`}>
           {pesan}
         </div>

@@ -978,9 +978,9 @@ function MobilePresensiPage() {
         </div>
       </section>
 
-      {/* 2. JAM DIGITAL + STATUS PRESENSI (navy, fokus utama). */}
+      {/* 2. JAM DIGITAL + STATUS PRESENSI (focal card tema, fokus utama). */}
       <section className="sp-page-container pb-1">
-        <div className="sp-card p-3.5 flex flex-col gap-3 border border-primary-strong rounded-2xl" style={{ backgroundColor: 'var(--primary)' }}>
+        <div className="sp-hero-card p-3.5 flex flex-col gap-3 rounded-2xl">
           <div className="flex items-end justify-between gap-3">
             <div className="flex flex-col">
               <span className="font-display-lg text-[36px] sm:text-[40px] leading-none text-white font-extrabold tracking-tight tabular-nums drop-shadow-sm">
@@ -993,7 +993,7 @@ function MobilePresensiPage() {
             <span
               className={`px-3 py-1.5 rounded-full border font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shrink-0 ${
                 presensi.sudahMasuk
-                  ? 'bg-status-success border-status-success-border text-slate-900 font-bold'
+                  ? 'bg-status-success border-status-success-border text-white font-bold'
                   : 'bg-white/20 border-white/30 text-white font-semibold'
               }`}
             >
@@ -1095,12 +1095,12 @@ function MobilePresensiPage() {
           {null}
 
           {/* Pemilih mode presensi: wajah (biometrik) atau QR/barcode (manual). */}
-          <div className="flex gap-1 p-1 bg-slate-100/80 rounded-xl">
+          <div className="flex gap-1 p-1 bg-muted border border-border rounded-xl">
             <button
               type="button"
               onClick={() => setMode('face')}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'face' ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                mode === 'face' ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               Wajah
@@ -1109,7 +1109,7 @@ function MobilePresensiPage() {
               type="button"
               onClick={() => setMode('barcode')}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'barcode' ? 'bg-white text-primary shadow-sm' : 'text-slate-600 hover:text-slate-800'
+                mode === 'barcode' ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               QR / Barcode
@@ -1163,7 +1163,7 @@ function MobilePresensiPage() {
               className={`sp-btn w-full py-2.5 px-4 font-label-md text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] ${
                 isModelLoaded
                   ? 'bg-primary hover:bg-primary-strong text-white cursor-pointer'
-                  : 'bg-slate-200 text-slate-500 cursor-not-allowed opacity-80'
+                  : 'bg-muted text-muted-foreground cursor-not-allowed opacity-80'
               }`}
             >
               <Icon
@@ -1202,8 +1202,8 @@ function MobilePresensiPage() {
                 disabled={!isModelLoaded}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-all ${
                   isModelLoaded
-                    ? 'text-status-success-bright bg-white/80 border border-status-success-border hover:bg-status-success-soft cursor-pointer'
-                    : 'text-slate-400 bg-slate-100 border border-slate-200 cursor-not-allowed opacity-75'
+                    ? 'text-status-success-bright bg-card border border-status-success-border hover:bg-status-success-soft cursor-pointer'
+                    : 'text-muted-foreground bg-muted border border-border cursor-not-allowed opacity-75'
                 }`}
               >
                 {isModelLoaded ? 'Perbarui' : 'Memuat AI...'}
@@ -1228,7 +1228,7 @@ function MobilePresensiPage() {
                 placeholder="NIY"
                 inputMode="numeric"
                 aria-label="Kode kartu ID"
-                className="sp-field flex-1 py-2.5 bg-slate-50 border border-slate-200/80 rounded-xl font-body-md text-body-md text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                className="sp-field flex-1 py-2.5 bg-sp-surface-sunken border border-border rounded-xl font-body-md text-body-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
               <button
                 type="submit"

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   useSimPres, addActivityLog, selectActiveUnitId, selectUnitName,
   selectFilteredCardStaff, selectCardRows, selectCardSummary, selectScopedStaff,
-  selectCurrentUser, selectCanSwitchUnit, markCardsPrinted, setCardsValidity, ALL_UNITS,
+  selectCurrentUser, selectCanSwitchUnit, markCardsPrinted, ALL_UNITS,
   selectSearchTerm,
 } from '../store/simPresStore.jsx'
-import { DEFAULT_VALIDITY_YEARS, printLayoutByValue, CARD_SIZE_MM } from '../data/employeeCard.js'
+import { printLayoutByValue, CARD_SIZE_MM } from '../data/employeeCard.js'
 import { exportCardsToPdf } from '../utils/cardPrint.js'
+import { useAppearanceOptional } from '../context/AppearanceContext.jsx'
 import CardBreadcrumbHeader from '../components/cards/CardBreadcrumbHeader.jsx'
 import CardToolbar from '../components/cards/CardToolbar.jsx'
 import CardPrintSheet from '../components/cards/CardPrintSheet.jsx'
@@ -31,6 +32,9 @@ function CetakKartuIdPage() {
   const { state, dispatch } = useSimPres()
   const currentUser = selectCurrentUser(state)
   const canSwitchUnit = selectCanSwitchUnit(state)
+  // Tema warna aktif supaya PDF yang diunduh memakai warna kartu yang sama
+  // dengan pratinjau di layar.
+  const { colorTheme } = useAppearanceOptional()
   // Unit terpilih dibaca dari store utama (sama dengan halaman Data
   // Guru/Pegawai), sehingga sidebar dan toolbox tidak pernah berbeda pendapat.
   const unitFilter = selectActiveUnitId(state)
@@ -39,7 +43,6 @@ function CetakKartuIdPage() {
   const [statusPegawai, setStatusPegawai] = useState('all')
   const [status, setStatus] = useState('all')
   const [layout, setLayout] = useState('cr80')
-  const [validityYears, setValidityYears] = useState(DEFAULT_VALIDITY_YEARS)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [currentPage, setCurrentPage] = useState(1)
   const [toast, setToast] = useState(null)
@@ -173,17 +176,6 @@ function CetakKartuIdPage() {
 
   const selectedIdsList = useMemo(() => selectedRows.map((row) => row.staff.id), [selectedRows])
 
-  const handleApplyValidity = useCallback(() => {
-    if (selectedIdsList.length === 0) return
-    setCardsValidity(dispatch, selectedIdsList, { validityYears })
-    addActivityLog(
-      dispatch, state, 'Ubah', 'Kartu ID Pegawai',
-      `Perbarui masa berlaku ${validityYears} tahun untuk ${selectedIdsList.length} kartu terpilih`,
-      null, null, currentUser?.unitId,
-    )
-    setToast(`Masa berlaku kartu diperbarui menjadi ${validityYears} tahun.`)
-  }, [dispatch, state, currentUser, selectedIdsList, validityYears])
-
   const handlePrint = useCallback(() => {
     if (selectedRows.length === 0) return
     setBusy('print')
@@ -226,6 +218,7 @@ function CetakKartuIdPage() {
         settings: state.settings,
         units: state.units,
         layout,
+        themeId: colorTheme,
       })
       if (result.ok) {
         markCardsPrinted(dispatch, selectedIdsList)
@@ -243,7 +236,7 @@ function CetakKartuIdPage() {
     } finally {
       setBusy(null)
     }
-  }, [dispatch, state, currentUser, layout, selectedIdsList, selectedRows])
+  }, [dispatch, state, currentUser, layout, colorTheme, selectedIdsList, selectedRows])
 
   const allUnitLabel = canSwitchUnit && unitFilter === ALL_UNITS
     ? 'semua unit'
@@ -253,31 +246,28 @@ function CetakKartuIdPage() {
     <div className="p-4 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6 w-full min-w-0">
       <CardBreadcrumbHeader summary={summary} selectedCount={selectedIds.size} />
 
-      <CardToolbar
-        onUnitFilterChange={handleUnitFilterChange}
-        searchTerm={searchTerm}
-        onSearchTermChange={(v) => {
-          setCurrentPage(1)
-          dispatch({ type: 'SET_SEARCH_TERM', payload: v })
-        }}
-        statusPegawai={statusPegawai}
-        onStatusPegawaiChange={resetPage(setStatusPegawai)}
-        status={status}
-        onStatusChange={resetPage(setStatus)}
-        layout={layout}
-        onLayoutChange={setLayout}
-        validityYears={validityYears}
-        onValidityYearsChange={setValidityYears}
-        onApplyValidity={handleApplyValidity}
-        allSelected={allSelected}
-        onToggleSelectAll={handleToggleSelectAll}
-        filteredCount={cardRows.length}
-        selectedCount={selectedIds.size}
-        onReset={handleResetFilters}
-        onPrint={handlePrint}
-        onDownload={handleDownload}
-        busy={busy}
-      />
+        <CardToolbar
+          onUnitFilterChange={handleUnitFilterChange}
+          searchTerm={searchTerm}
+          onSearchTermChange={(v) => {
+            setCurrentPage(1)
+            dispatch({ type: 'SET_SEARCH_TERM', payload: v })
+          }}
+          statusPegawai={statusPegawai}
+          onStatusPegawaiChange={resetPage(setStatusPegawai)}
+          status={status}
+          onStatusChange={resetPage(setStatus)}
+          layout={layout}
+          onLayoutChange={setLayout}
+          allSelected={allSelected}
+          onToggleSelectAll={handleToggleSelectAll}
+          filteredCount={cardRows.length}
+          selectedCount={selectedIds.size}
+          onReset={handleResetFilters}
+          onPrint={handlePrint}
+          onDownload={handleDownload}
+          busy={busy}
+        />
 
       {toast && (
         <div className="px-4 py-3 bg-card text-emerald-700 dark:text-emerald-400 text-xs flex items-center gap-2 rounded-xl border border-emerald-500/30 shadow-md">
@@ -376,7 +366,7 @@ function CetakKartuIdPage() {
         </div>
       </div>
 
-      {/* Petunjuk teknis cetak — sesuai layout CR80 yang dipilih */}
+      {/* Petunjuk teknis cetak — sesuai layout potrait yang dipilih */}
       <div className="p-4 rounded-xl bg-muted/40 border border-border/60 flex items-start gap-3">
         <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
           <span className="material-symbols-outlined text-[18px]">info</span>
@@ -384,16 +374,18 @@ function CetakKartuIdPage() {
         <div className="flex flex-col gap-0.5 min-w-0">
           <span className="text-xs font-bold text-foreground">Pedoman Percetakan Kartu ID:</span>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Gunakan kertas PVC Card standar ID-1 (85.60 &times; 53.98 mm) untuk printer kartu direct-to-card. Untuk
+            Kartu berukuran CR80 potrait (53.98 &times; 85.60 mm) — kartu PVC yang sama, dicetak tegak.
             {' '}
-            layout lembar A4, atur skala pencetakan ke
+            Untuk printer kartu direct-to-card, cetak <strong>muka depan</strong> lalu balik kartu dan cetak{' '}
+            <strong>muka belakang</strong> (2 halaman per kartu). Untuk lembar A4, aktifkan cetak dua sisi
+            (duplex) dengan pelipatan <strong>sisi panjang</strong>: halaman pertama berisi semua muka depan,
+            halaman kedua berisi semua muka belakang dan otomatis tersusun terbalik kolomnya sehingga pas
+            saat kertas dibalik. Atur skala pencetakan ke
             {' '}
             <span className="font-mono text-foreground font-semibold">100% (Actual Size)</span> dengan margin
             {' '}
             <span className="font-mono text-foreground font-semibold">0 mm</span> agar barcode dan QR Code dapat
-            dipindai oleh sensor kiosk presensi unit. Cetak dengan orientasi
-            {' '}
-            <span className="font-mono text-foreground font-semibold">landscape</span> untuk kartu CR80.
+            dipindai oleh sensor kiosk presensi unit.
           </p>
         </div>
       </div>

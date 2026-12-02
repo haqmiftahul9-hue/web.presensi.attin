@@ -105,4 +105,23 @@ export function useAppearance() {
   return context
 }
 
+/**
+ * Versi yang tidak melempar error kalau provider tidak ada.
+ *
+ * Dipakai komponen yang juga di-render di luar aplikasi (uji SSR lewat
+ * `renderToString` tanpa provider) — kartu ID harus tetap bisa dirender,
+ * hanya saja warna Falling back ke tema biru.
+ */
+export function useAppearanceOptional() {
+  const context = useContext(AppearanceContext)
+  return context || {
+    colorTheme: 'blue',
+    fontTheme: 'inter',
+    setColorTheme: () => {},
+    setFontTheme: () => {},
+    COLOR_THEMES,
+    FONT_THEMES,
+  }
+}
+
 export default AppearanceContext

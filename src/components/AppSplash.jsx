@@ -43,9 +43,13 @@ export default function AppSplash({ show, onDone, duration = 1600 }) {
           justify-content: center;
           flex-direction: column;
           gap: 18px;
-          background-color: #323d8f;
-          background: radial-gradient(ellipse at 50% 30%, #3b469e 0%, #323d8f 45%, #1c2254 100%);
+          background-color: var(--primary-solid, #323d8f);
+          background: radial-gradient(ellipse at 50% 30%, var(--primary, #3b469e) 0%, var(--primary-solid, #323d8f) 45%, var(--primary-strong, #1c2254) 100%);
           transition: opacity .42s cubic-bezier(.4,0,.2,1), transform .42s cubic-bezier(.4,0,.2,1);
+        }
+        .dark .sp-app-splash {
+          background-color: #090c12;
+          background: radial-gradient(640px 380px at 50% 30%, color-mix(in srgb, var(--primary-solid, #3b49b8) 22%, #0e131e) 0%, #090c12 65%, #05070c 100%);
         }
         .sp-app-splash-leave {
           opacity: 0;

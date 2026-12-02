@@ -172,8 +172,8 @@ function AttendanceApprovalsPage() {
         </div>
       ) : approvals.length === 0 ? (
         <div className="bg-card p-12 rounded-xl border border-border text-center">
-          <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
-            <span className="text-emerald-600">✓</span>
+          <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-500/15 flex items-center justify-center mx-auto mb-4">
+            <span className="text-emerald-600 dark:text-emerald-400">✓</span>
           </div>
           <h3 className="text-lg font-medium text-foreground">Tidak ada permintaan persetujuan</h3>
           <p className="text-muted-foreground">Semua presensi manual sudah diproses.</p>

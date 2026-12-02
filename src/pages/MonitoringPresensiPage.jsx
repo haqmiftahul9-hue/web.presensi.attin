@@ -76,10 +76,10 @@ function MonitoringPresensiPage() {
 
   const filterTabs = [
     { id: 'semua', label: 'Semua', count: tabCounts.semua, color: 'bg-primary-container text-white' },
-    { id: 'tepat', label: 'Tepat Waktu', count: tabCounts.tepat, color: 'bg-emerald-100 text-emerald-800' },
-    { id: 'terlambat', label: 'Terlambat', count: tabCounts.terlambat, color: 'bg-amber-100 text-amber-800' },
-    { id: 'face', label: 'Face Recognition', count: tabCounts.face, color: 'bg-blue-100 text-blue-800' },
-    { id: 'qr', label: 'QR / Mobile', count: tabCounts.qr, color: 'bg-purple-100 text-purple-800' },
+    { id: 'tepat', label: 'Tepat Waktu', count: tabCounts.tepat, color: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300' },
+    { id: 'terlambat', label: 'Terlambat', count: tabCounts.terlambat, color: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' },
+    { id: 'face', label: 'Face Recognition', count: tabCounts.face, color: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300' },
+    { id: 'qr', label: 'QR / Mobile', count: tabCounts.qr, color: 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300' },
   ]
 
   // Filter activity data based on active tab and selected unit
@@ -110,11 +110,11 @@ function MonitoringPresensiPage() {
       percentage: hadir > 0 && totalPegawai > 0 ? ((hadir / totalPegawai) * 100).toFixed(1) : '0.0',
       subtitle: 'Kehadiran tercatat',
       subtitleHighlight: '+4 vs kemarin',
-      iconBg: 'bg-emerald-100',
-      iconColor: 'text-emerald-600',
+      iconBg: 'bg-emerald-100 dark:bg-emerald-500/15',
+      iconColor: 'text-emerald-600 dark:text-emerald-400',
       icon: 'check_circle',
       accent: 'bg-emerald-500',
-      borderColor: 'border-emerald-200',
+      borderColor: 'border-emerald-200 dark:border-emerald-500/30',
     },
     {
       id: 'belum',
@@ -124,11 +124,11 @@ function MonitoringPresensiPage() {
       percentage: belum > 0 && totalPegawai > 0 ? ((belum / totalPegawai) * 100).toFixed(1) : '0.0',
       subtitle: 'belum check-in / tapping',
       subtitleHighlight: `Batas ${jamKerjaRules(new Date()).jamMasuk}`,
-      iconBg: 'bg-amber-100',
-      iconColor: 'text-amber-600',
+      iconBg: 'bg-amber-100 dark:bg-amber-500/15',
+      iconColor: 'text-amber-600 dark:text-amber-400',
       icon: 'person_off',
       accent: 'bg-amber-500',
-      borderColor: 'border-amber-200',
+      borderColor: 'border-amber-200 dark:border-amber-500/30',
     },
     {
       id: 'terlambat',
@@ -138,11 +138,11 @@ function MonitoringPresensiPage() {
       percentage: terlambat > 0 ? ((terlambat / hadir) * 100).toFixed(1) : '0.0',
       subtitle: `Melebihi batas jam masuk ${jamKerjaRules(new Date()).jamMasuk}`,
       subtitleHighlight: '+2 vs kemarin',
-      iconBg: 'bg-red-100',
-      iconColor: 'text-red-600',
+      iconBg: 'bg-red-100 dark:bg-red-500/15',
+      iconColor: 'text-red-600 dark:text-red-400',
       icon: 'warning',
       accent: 'bg-red-500',
-      borderColor: 'border-red-200',
+      borderColor: 'border-red-200 dark:border-red-500/30',
     },
   ]
 
@@ -330,12 +330,12 @@ function MonitoringPresensiPage() {
               </div>
 
               {/* Feed List Items */}
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-border/60">
                 {syncError && (
-                  <div className="p-3.5 bg-rose-50 border-l-4 border-rose-500 flex items-center gap-2.5 text-xs text-rose-800">
-                    <span className="material-symbols-outlined text-[18px] text-rose-600">sync_problem</span>
+                  <div className="p-3.5 bg-rose-50 dark:bg-rose-500/15 border-l-4 border-rose-500 flex items-center gap-2.5 text-xs text-rose-800 dark:text-rose-200">
+                    <span className="material-symbols-outlined text-[18px] text-rose-600 dark:text-rose-400">sync_problem</span>
                     <span>Sinkronisasi gagal: {syncError}. Mencoba lagi...</span>
-                    <button onClick={() => setSyncError(null)} className="ml-auto text-rose-600 hover:underline font-semibold cursor-pointer">Tutup</button>
+                    <button onClick={() => setSyncError(null)} className="ml-auto text-rose-600 dark:text-rose-300 hover:underline font-semibold cursor-pointer">Tutup</button>
                   </div>
                 )}
 

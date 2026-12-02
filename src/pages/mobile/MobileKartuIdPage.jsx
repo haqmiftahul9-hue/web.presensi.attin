@@ -7,6 +7,7 @@ import {
 import { EmployeeIdCardPrint } from '../../components/cards/EmployeeIdCard.jsx'
 import { employeeQrInfo, formatDateID } from '../../data/employeeCard.js'
 import { exportCardsToPdf } from '../../utils/cardPrint.js'
+import { useAppearanceOptional } from '../../context/AppearanceContext.jsx'
 import { getEmployeeGreeting } from '../../data/sapaanPegawai.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
@@ -16,11 +17,12 @@ import { ErrorState, LoadingState, Spinner } from '../../components/mobile/Feedb
  * Kartu ID Pegawai versi mobile.
  *
  * Kartu yang ditampilkan BUKAN gambar QR yang disederhanakan, melainkan wajah
- * kartu PVC CR80 yang sama persis dengan halaman Cetak Kartu ID Superadmin:
- * komponen `EmployeeIdCardPrint` dipakai ulang, begitu juga baris datanya
- * (`selectCardRows`) dan utilitas unduhnya (`exportCardsToPdf`). Jadi foto,
- * nama, gelar, jabatan, NIY, unit, logo yayasan, barcode, dan QR di sini
- * dijamin sama dengan yang dicetak Superadmin — bukan tiruan.
+ * kartu PVC CR80 potrait yang sama persis dengan halaman Cetak Kartu ID
+ * Superadmin: komponen `EmployeeIdCardPrint` dipakai ulang (muka depan dan
+ * muka belakang), begitu juga baris datanya (`selectCardRows`) dan utilitas
+ * unduhnya (`exportCardsToPdf`). Jadi foto, nama, gelar, jabatan, NIY, unit,
+ * logo yayasan, barcode, dan QR di sini dijamin sama dengan yang dicetak
+ * Superadmin — bukan tiruan.
  *
  * QR-nya pun sama: kartu ini memakai `employeeQrInfo().value`, yang juga
  * menjadi isi QR pada halaman "QR Presensi".
@@ -38,6 +40,9 @@ function MobileKartuIdPage() {
   // Sumber yang sama dengan halaman Cetak Kartu ID Superadmin (state.settings),
   // berisi nama dan logo yayasan.
   const settings = state?.settings ?? null
+  // Tema warna aktif supaya PDF yang diunduh memakai warna kartu yang sama
+  // dengan yang tampil di layar.
+  const { colorTheme } = useAppearanceOptional()
 
   // Baris kartu yang sama persis dengan yang dipakai Superadmin: kartu +
   // data pegawai terkini digabung di satu tempat.
@@ -66,9 +71,10 @@ function MobileKartuIdPage() {
   }
 
   /**
-   * Unduh kartu sebagai PDF sized CR80 (85.60 x 53.98 mm). Memakai utilitas
-   * yang sama dengan Superadmin, sehingga vektor QR dan barcode tetap tajam
-   * dan printer direct-to-card bisa langsung mencetak tanpa penskalaan.
+   * Unduh kartu sebagai PDF sized CR80 potrait (53.98 x 85.60 mm), dua
+   * halaman: muka depan lalu muka belakang. Memakai utilitas yang sama dengan
+   * Superadmin, sehingga vektor QR dan barcode tetap tajam dan printer
+   * direct-to-card bisa langsung mencetak tanpa penskalaan.
    */
   async function unduhKartu() {
     if (sibuk) return
@@ -79,6 +85,7 @@ function MobileKartuIdPage() {
         settings,
         units: state.units,
         layout: 'cr80',
+        themeId: colorTheme,
         fileName: `Kartu_ID_${(qr.identitas || 'pegawai').replace(/[^\w-]/g, '_')}.pdf`,
       })
       if (hasil.ok) setStatus(`Kartu ID berhasil diunduh (${hasil.fileName}).`)
@@ -118,23 +125,36 @@ function MobileKartuIdPage() {
       </section>
 
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
-        {/* Pratinjau kartu digital: kartu CR80 asli (85.60 x 53.98 mm) dengan
-            rasio yang persis, duduk di atas bayangan lembut supaya terbaca
-            seperti kartu fisik di tangan. */}
+        {/* Pratinjau kartu digital: kartu CR80 potrait asli (53.98 x 85.60 mm)
+            dengan rasio yang persis, duduk berdampingan — muka depan di kiri,
+            muka belakang (QR + barcode) di kanan. */}
         <section className="sp-card p-4 flex flex-col gap-3.5 sp-rise border border-primary-border rounded-2xl bg-card shadow-xs">
           <SectionTitle
             ikon="contact_page"
             judul="Pratinjau Kartu"
-            aksi={<span className="font-mono font-label-sm text-label-sm text-primary-muted shrink-0">CR80 85.6 × 53.98 mm</span>}
+            aksi={<span className="font-mono font-label-sm text-label-sm text-primary-muted shrink-0">CR80 53.98 × 85.6 mm</span>}
           />
 
-          <div className="w-full aspect-[85.6/53.98] rounded-xl overflow-hidden shadow-[0_12px_28px_-12px_rgba(50,61,143,0.35)] ring-1 ring-primary-border">
-            <EmployeeIdCardPrint row={baris} settings={settings} units={state.units} />
+          <div className="flex w-full items-stretch gap-2">
+            {['front', 'back'].map((side) => (
+              <div
+                key={side}
+                className="min-w-0 flex-1 overflow-hidden rounded-xl shadow-[0_12px_28px_-12px_rgba(50,61,143,0.35)] ring-1 ring-primary-border"
+                style={{ aspectRatio: '53.98 / 85.6' }}
+              >
+                <EmployeeIdCardPrint
+                  row={baris}
+                  settings={settings}
+                  units={state.units}
+                  side={side}
+                  width="100%"
+                />
+              </div>
+            ))}
           </div>
 
           <div className="flex flex-col">
             <Baris label="Nomor kartu" nilai={baris.card.id} mono />
-            <Baris label="Berlaku s.d." nilai={formatDateID(baris.card.expired_date)} />
             <Baris label="Terbit" nilai={formatDateID(baris.card.issued_date)} />
             <Baris label="Dicetak" nilai={`${baris.card.printed_count ?? 0} kali`} />
             <Baris label="Barcode" nilai={baris.barcode} mono />
@@ -153,7 +173,7 @@ function MobileKartuIdPage() {
         </button>
 
         <p className="text-center font-label-sm text-label-sm text-primary-muted leading-snug">
-          Berkas PDF sized CR80 — siap dicetak pada printer kartu PVC tanpa penskalaan.
+          Berkas PDF sized CR80 potrait (53.98 × 85.60 mm) — dua halaman: muka depan &amp; muka belakang.
         </p>
 
         {status && (

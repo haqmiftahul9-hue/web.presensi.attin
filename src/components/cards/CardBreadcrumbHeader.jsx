@@ -34,8 +34,8 @@ function CardBreadcrumbHeader({ summary, selectedCount }) {
         </div>
         <p className="text-xs sm:text-sm text-muted-foreground mt-1">
           {isSuperadmin
-            ? 'Terbitkan kartu identitas CR80 ber-QR Code untuk seluruh pegawai yayasan'
-            : 'Terbitkan kartu identitas CR80 ber-QR Code untuk pegawai unit Anda'}
+            ? 'Terbitkan kartu identitas CR80 potrait ber-QR Code untuk seluruh pegawai yayasan'
+            : 'Terbitkan kartu identitas CR80 potrait ber-QR Code untuk pegawai unit Anda'}
         </p>
       </div>
 

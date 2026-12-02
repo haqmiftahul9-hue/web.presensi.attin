@@ -18,7 +18,8 @@ import { readFileSync } from 'node:fs'
 import { createTestServer, loadRender } from './_test-server.mjs'
 import {
   employeeQrPayload, employeeQrInfo, cardQrValue, cardBarcodeValue,
-  CARD_QR_PREFIX, CARD_QR_PREFIX_LABEL, CARD_SIZE_MM, PRINT_LAYOUTS, printLayoutByValue,
+  CARD_QR_PREFIX, CARD_QR_PREFIX_LABEL, CARD_SIZE_MM, CARD_ORIENTATION,
+  PRINT_LAYOUTS, printLayoutByValue,
 } from '../src/data/employeeCard.js'
 
 let lulus = 0
@@ -75,12 +76,16 @@ uji('Barcode = NIP saat NIY kosong', cardBarcodeValue(CONTOH[2]), '1980030320010
 ujiBenar('Identitas QR sama dengan barcode', employeeQrInfo(CONTOH[0]).identitas === cardBarcodeValue(CONTOH[0]))
 
 // ============================================================================
-// 2. UKURAN KARTU CR80
+// 2. UKURAN KARTU CR80 — POTRAIT (kartu PVC yang sama, dicetak tegak)
 // ============================================================================
-uji('Lebar kartu CR80 (mm)', CARD_SIZE_MM.width, 85.6)
-uji('Tinggi kartu CR80 (mm)', CARD_SIZE_MM.height, 53.98)
+// CR80 tetap 85.60 x 53.98 mm; orientasi potrait membalik lebar/tinggi.
+// Kartu fisik dan printer direct-to-card tidak berubah.
+uji('Lebar kartu CR80 potrait (mm)', CARD_SIZE_MM.width, 53.98)
+uji('Tinggi kartu CR80 potrait (mm)', CARD_SIZE_MM.height, 85.6)
+uji('Orientasi kartu', CARD_ORIENTATION, 'portrait')
 uji('Layout CR80 tersedia', printLayoutByValue('cr80').pageFormat, 'card')
 uji('Layout CR80 satu kartu per halaman', printLayoutByValue('cr80').columns * printLayoutByValue('cr80').rows, 1)
+uji('Layout CR80 berlabel potrait', /53\.98 x 85\.60 mm/.test(printLayoutByValue('cr80').label), true)
 uji('Jumlah layout cetak', PRINT_LAYOUTS.length, 3)
 
 // ============================================================================
@@ -131,8 +136,8 @@ const htmlQr = renderToString(h(MemoryRouter, { initialEntries: ['/mobile/qr'] }
 
 ujiBenar('Halaman Kartu ID: judul kartu', htmlKartu.includes('Kartu ID Pegawai'))
 ujiBenar('Halaman Kartu ID: ada pratinjau', htmlKartu.includes('Pratinjau Kartu'))
-ujiBenar('Halaman Kartu ID: rasio CR80', htmlKartu.includes('85.6'))
-ujiBenar('Halaman Kartu ID: ukuran CR80 tertulis', htmlKartu.includes('85.6 × 53.98 mm'))
+ujiBenar('Halaman Kartu ID: rasio CR80 potrait', htmlKartu.includes('53.98 / 85.6'))
+ujiBenar('Halaman Kartu ID: ukuran CR80 potrait tertulis', htmlKartu.includes('53.98 × 85.6 mm') || htmlKartu.includes('53.98 &times; 85.6 mm'))
 ujiBenar('Halaman Kartu ID: tombol Download', htmlKartu.includes('Download Kartu ID'))
 ujiBenar('Halaman Kartu ID: tombol ke QR Presensi', htmlKartu.includes('QR Presensi'))
 
@@ -175,34 +180,57 @@ const baris = selectCardRows(state, [staff])[0]
 uji('Baris kartu: QR dari fungsi yang sama', baris.qr, employeeQrPayload(staff))
 uji('Baris kartu: barcode dari fungsi yang sama', baris.barcode, cardBarcodeValue(staff))
 ujiBenar('Baris kartu punya data terisi', Boolean(baris.card?.id))
-ujiBenar('Baris kartu: masa berlaku ada', Boolean(baris.card?.expired_date))
 
 // Wajah kartu yang sama dipakai preview, cetak, dan ekspor PDF.
-const htmlWajah = renderToString(
-  h(EmployeeIdCardPrint, { row: baris, settings: state.settings, units: state.units }),
+//
+// Kartu berdua muka: muka depan (foto + identitas) dan muka belakang
+// (QR + barcode). Default EmployeeIdCardPrint adalah muka depan, jadi isi
+// kartu yang diperiksa harus diambil dari muka yang tepat.
+const htmlDepan = renderToString(
+  h(EmployeeIdCardPrint, { row: baris, settings: state.settings, units: state.units, side: 'front' }),
+)
+const htmlBelakang = renderToString(
+  h(EmployeeIdCardPrint, { row: baris, settings: state.settings, units: state.units, side: 'back' }),
 )
 const htmlWajahLayar = renderToString(
   h(EmployeeIdCard, { row: baris, settings: state.settings, units: state.units, selected: false, onToggle: () => {}, selectable: false }),
 )
-uji('QR pada wajah kartu = payload yang sama', nilaiQrDalamMarkup(htmlWajah), employeeQrPayload(staff))
-uji('QR pada wajah kartu (mode layar) sama', nilaiQrDalamMarkup(htmlWajahLayar), employeeQrPayload(staff))
 
-// Data yang harus muncul di kartu.
+uji('QR pada muka belakang = payload yang sama', nilaiQrDalamMarkup(htmlBelakang), employeeQrPayload(staff))
+uji('QR pada pratinjau layar sama', nilaiQrDalamMarkup(htmlWajahLayar), employeeQrPayload(staff))
+
+// Pemisahan isi muka adalah syarat desain: QR + barcode hanya di belakang,
+// foto + nama + jabatan hanya di depan (seperti dua gambar referensi).
+ujiBenar('Muka depan TIDAK memuat QR', nilaiQrDalamMarkup(htmlDepan) === null)
+// BarcodeSvg merender SVG ber-class sp-barcode, sedangkan teks NIY di muka
+// depan adalah <dd>. Jadi yang diperiksa adalah komponen barcode-nya.
+ujiBenar('Muka depan TIDAK memuat elemen barcode', !/sp-barcode|BarcodeSvg/.test(htmlDepan))
+ujiBenar('Muka belakang memuat barcode', htmlBelakang.includes(baris.barcode), baris.barcode)
+ujiBenar('Muka belakang memuat nomor kartu', htmlBelakang.includes(baris.card.id), baris.card.id)
+ujiBenar('Muka belakang TIDAK memuat foto', !/alt="Foto /.test(htmlBelakang))
+
+// Data yang harus muncul di muka depan.
 for (const [label, needle] of [
   ['nama resmi', staff.name],
   ['NIY', staff.niy],
-  ['barcode', baris.barcode],
   ['nama yayasan', state.settings?.namaYayasan || 'Yayasan Pendidikan'],
-  ['nama unit', baris.unit],
 ]) {
-  ujiBenar(`Kartu memuat ${label}`, htmlWajah.includes(needle), needle)
+  ujiBenar(`Muka depan memuat ${label}`, htmlDepan.includes(needle), needle)
 }
 // NIP hanya tampil bila ada; untuk pegawai ini NIP terisi.
-if (staff.nip) ujiBenar('Kartu memuat NIP', htmlWajah.includes(staff.nip), staff.nip)
+if (staff.nip) ujiBenar('Muka depan memuat NIP', htmlDepan.includes(staff.nip), staff.nip)
 // Sapaan tidak lagi tampil di kartu ID; hanya nama resmi.
-ujiBenar('Kartu tidak memakai sapaan', !htmlWajah.includes('Ustadz Erianto'))
-// Jabatan tampil terpisah.
-ujiBenar('Kartu memuat jabatan', htmlWajah.includes(staff.role), staff.role)
+ujiBenar('Muka depan tidak memakai sapaan', !htmlDepan.includes('Ustadz Erianto'))
+// Jabatan tampil terpisah (dan juga sebagai teks vertikal di tepi kiri).
+ujiBenar('Muka depan memuat jabatan', htmlDepan.includes(staff.role), staff.role)
+// Nomor kartu tampil di muka belakang (area barcode); footer muka depan tidak
+// lagi memuat "Nomor Kartu/CARD-x" dan tidak menampilkan masa berlaku/status.
+ujiBenar('Muka depan TIDAK memuat nomor kartu', !htmlDepan.includes(baris.card.id))
+ujiBenar('Muka depan TIDAK memuat label Nomor Kartu', !htmlDepan.includes('Nomor Kartu'))
+ujiBenar('Muka depan TIDAK memuat status kepegawaian', !htmlDepan.includes('>Tetap<') && !htmlDepan.includes('>Kontrak<') && !htmlDepan.includes('>Magang<') && !htmlDepan.includes('>Honorer<'))
+ujiBenar('Muka depan TIDAK memuat masa berlaku', !htmlDepan.includes('Berlaku s/d') && !htmlDepan.includes('BERLAKU S/D'))
+// Unit tetap tampil (logo unit di header); nama unit panjang dipersingkat di kartu.
+ujiBenar('Kartu memuat kode unit atau nama unit', htmlDepan.includes(baris.unit) || htmlDepan.includes(String(state.units?.[0]?.kode || '')), baris.unit)
 
 // ============================================================================
 // 6. TIDAK ADA PAYLOAD QR YANG DIBUAT ULANG DI HALAMAN
@@ -254,6 +282,46 @@ const cardPrintSrc = readFileSync('src/utils/cardPrint.js', 'utf8')
 ujiBenar('cardPrint mengekspor CardsToPdf', cardPrintSrc.includes('export async function exportCardsToPdf'))
 ujiBenar('Halaman Kartu ID memakai exportCardsToPdf', kartuSrc.includes('exportCardsToPdf'))
 ujiBenar('Halaman Kartu ID memakai layout cr80', kartuSrc.includes("layout: 'cr80'"))
+
+// ============================================================================
+// 8. PDF VEKTOR: DUA MUKA TIDAK MELEMPAR ERROR
+// ============================================================================
+// Regresi bug lama: drawCard memakai `logo`/`logoY` yang tidak dideklarasikan,
+// sehingga ekspor PDF gagal (ReferenceError) padahal layar baik-baik saja.
+// Sekarang drawCardFront & drawCardBack diuji langsung: keduanya harus
+// menghasilkan tinggi muka = tinggi kartu CR80 potrait.
+const { drawCardFront, drawCardBack } = await serverImportCardPrint()
+const { jsPDF } = await import('jspdf')
+
+function serverImportCardPrint() {
+  // cardPrint.js mengimpor './download.js' yang menyentuh DOM saat dipanggil;
+  // pengujian hanya memanggil dua fungsi gambar, jadi modul dimuat apa adanya.
+  return import('../src/utils/cardPrint.js')
+}
+
+const docUji = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [CARD_SIZE_MM.width, CARD_SIZE_MM.height] })
+const { cardPalette } = await import('../src/data/cardPalette.js')
+const paletUji = cardPalette('blue')
+const unitUji = state.units.find((u) => u.id === staff.unitId)
+
+let tinggiDepan = null
+let tinggiBelakang = null
+let galatPdf = null
+try {
+  tinggiDepan = drawCardFront(docUji, baris, state.settings, unitUji, {
+    x: 0, y: 0, width: CARD_SIZE_MM.width, photoDataUrl: null, palette: paletUji,
+  })
+  tinggiBelakang = drawCardBack(docUji, baris, state.settings, {
+    x: 0, y: 0, width: CARD_SIZE_MM.width, palette: paletUji,
+  })
+} catch (error) {
+  galatPdf = error?.message || String(error)
+}
+
+ujiBenar('PDF muka depan tidak melempar error', galatPdf === null, galatPdf || '')
+ujiBenar('PDF muka belakang tidak melempar error', galatPdf === null, galatPdf || '')
+uji('Tinggi muka depan PDF = tinggi kartu', tinggiDepan, CARD_SIZE_MM.height)
+uji('Tinggi muka belakang PDF = tinggi kartu', tinggiBelakang, CARD_SIZE_MM.height)
 
 console.log('UJI KARTU ID + QR PRESENSI (MOBILE)')
 console.log('='.repeat(116))

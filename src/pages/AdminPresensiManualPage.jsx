@@ -136,9 +136,9 @@ function AdminPresensiManualPage() {
 
   const statusBadge = (status) => {
     switch (status) {
-      case 'approved': return 'bg-emerald-100 text-emerald-700'
-      case 'rejected': return 'bg-rose-100 text-rose-700'
-      default: return 'bg-amber-100 text-amber-700'
+      case 'approved': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
+      case 'rejected': return 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+      default: return 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
     }
   }
   const statusLabel = (status) => {
@@ -320,9 +320,9 @@ function AdminPresensiManualPage() {
               <li>Jika disetujui, data presensi akan tersimpan otomatis dan muncul di Rekap</li>
             </ol>
           </div>
-          <div className="bg-amber-50 p-4 rounded-xl border border-amber-200">
-            <h3 className="font-bold text-amber-900 mb-2">Peringatan Keamanan</h3>
-            <p className="text-sm text-amber-800">
+          <div className="bg-amber-50 dark:bg-amber-500/10 p-4 rounded-xl border border-amber-200 dark:border-amber-500/30">
+            <h3 className="font-bold text-amber-900 dark:text-amber-200 mb-2">Peringatan Keamanan</h3>
+            <p className="text-sm text-amber-800 dark:text-amber-300">
               Semua presensi manual memerlukan persetujuan Superadmin untuk mencegah penyalahgunaan dan kecurangan data kehadiran.
             </p>
           </div>

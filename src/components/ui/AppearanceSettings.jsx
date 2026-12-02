@@ -37,7 +37,7 @@ export function AppearanceSettings({ size = 'md', className = '' }) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-border bg-card p-3.5 shadow-xl z-[60] backdrop-blur-md">
+        <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl border border-border bg-popover p-3.5 shadow-xl z-[60] backdrop-blur-md">
           <div className="flex items-center justify-between mb-2">
             <p className="text-xs font-bold text-foreground tracking-tight">Warna Tema</p>
             <span className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">

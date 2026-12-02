@@ -47,10 +47,23 @@ export function ThemeProvider({ children }) {
       root.style.colorScheme = 'light'
     }
 
+    const metaColorScheme = document.querySelector('meta[name="color-scheme"]')
+    if (metaColorScheme) {
+      let hasManual = false
+      try {
+        const s = localStorage.getItem(STORAGE_THEME_KEY)
+        hasManual = s === 'dark' || s === 'light'
+      } catch {
+        hasManual = false
+      }
+      metaColorScheme.setAttribute('content', hasManual ? currentTheme : 'light dark')
+    }
+
     // Perbarui meta theme-color untuk mobile browser
     const metaThemeColor = document.querySelector('meta[name="theme-color"]')
     if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', currentTheme === 'dark' ? '#181f2c' : 'var(--primary)')
+      const primaryColor = getComputedStyle(root).getPropertyValue('--primary-solid').trim() || '#323d8f'
+      metaThemeColor.setAttribute('content', currentTheme === 'dark' ? '#090c12' : primaryColor)
     }
   }, [])
 
@@ -74,6 +87,26 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     applyThemeToDOM(theme)
   }, [theme, applyThemeToDOM])
+
+  // Dengarkan perubahan preferensi OS bila pengguna belum menyimpan pilihan manual
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+    const handleOsChange = (e) => {
+      try {
+        const saved = localStorage.getItem(STORAGE_THEME_KEY)
+        const legacy = localStorage.getItem(STORAGE_LEGACY_KEY)
+        if (saved === 'dark' || saved === 'light' || legacy === '1' || legacy === '0') return
+      } catch {
+        // ignore storage error
+      }
+      const next = e.matches ? 'dark' : 'light'
+      setThemeState(next)
+      applyThemeToDOM(next)
+    }
+    mediaQuery.addEventListener?.('change', handleOsChange)
+    return () => mediaQuery.removeEventListener?.('change', handleOsChange)
+  }, [applyThemeToDOM])
 
   // Dengarkan perubahan antartab (storage event)
   useEffect(() => {
