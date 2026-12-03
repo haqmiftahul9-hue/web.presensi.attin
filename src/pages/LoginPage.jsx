@@ -156,10 +156,10 @@ function LoginStyles() {
   return (
     <style>{`
       .sp-login-root {
-        background: radial-gradient(ellipse at 50% 35%, var(--primary) 0%, var(--primary-strong) 62%, #111633 100%);
+        background: radial-gradient(ellipse at 50% 35%, var(--primary) 0%, var(--primary-strong) 62%, #050a29 100%);
       }
       .dark .sp-login-root {
-        background: radial-gradient(720px 440px at 50% 25%, color-mix(in srgb, var(--primary-solid) 20%, #0d121f) 0%, #070a10 68%, #05070c 100%);
+        background: radial-gradient(720px 440px at 50% 25%, color-mix(in srgb, var(--primary-solid) 24%, #0b1126) 0%, #070a14 68%, #05070c 100%);
       }
       .sp-login-desktop-card {
         background: linear-gradient(145deg, var(--primary) 0%, var(--primary-strong) 100%);
@@ -171,7 +171,7 @@ function LoginStyles() {
         background: linear-gradient(145deg, var(--primary) 0%, var(--primary-strong) 100%);
       }
       .dark .sp-login-mobile-hero {
-        background: linear-gradient(155deg, color-mix(in srgb, var(--primary-solid) 24%, #11151f) 0%, #0b0f18 100%);
+        background: linear-gradient(155deg, color-mix(in srgb, var(--primary-solid) 28%, #11151f) 0%, #0b0f18 100%);
       }
 
       @keyframes simpeg-scan-line {
@@ -274,22 +274,28 @@ function DesktopVisualShowcase() {
           </div>
 
           {/* Biometric Viewfinder Area */}
-          <div className="relative w-full h-[120px] rounded-xl bg-slate-900 dark:bg-[#0b101b] overflow-hidden flex items-center justify-center border border-slate-800 dark:border-slate-700/70">
+          <div className="relative w-full h-[120px] rounded-xl bg-[#081038] dark:bg-[#0b101b] overflow-hidden flex items-center justify-center border border-[#1a2c85]/60 dark:border-slate-700/70">
             {/* Viewfinder Target Frame */}
-              <div className="absolute inset-2.5 border border-primary/30 rounded-lg pointer-events-none">
-                <div className="absolute -top-0.5 -left-0.5 w-2.5 h-2.5 border-t-2 border-l-2 border-primary" />
-                <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 border-t-2 border-r-2 border-primary" />
-                <div className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 border-b-2 border-l-2 border-primary" />
-                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 border-b-2 border-r-2 border-primary" />
+            <div className="absolute inset-2.5 border border-white/20 rounded-lg pointer-events-none">
+              <div className="absolute -top-0.5 -left-0.5 w-2.5 h-2.5 border-t-2 border-l-2 border-[#7e92f2]" />
+              <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 border-t-2 border-r-2 border-[#7e92f2]" />
+              <div className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 border-b-2 border-l-2 border-[#7e92f2]" />
+              <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 border-b-2 border-r-2 border-[#7e92f2]" />
             </div>
 
             {/* Scanning Beam */}
-            <div className="absolute left-2.5 right-2.5 top-2.5 h-[2px] bg-gradient-to-r from-transparent via-primary to-transparent anim-simpeg-scan shadow-[0_0_8px_var(--primary)]" />
+            <div
+              className="absolute left-2.5 right-2.5 top-2.5 h-[2px] anim-simpeg-scan"
+              style={{
+                background: 'linear-gradient(90deg, transparent, color-mix(in oklab, var(--primary) 42%, #ffffff), transparent)',
+                boxShadow: '0 0 10px color-mix(in oklab, var(--primary) 50%, #ffffff)',
+              }}
+            />
 
             {/* Silhouette & Biometric Face Landmarks */}
             <div className="relative flex flex-col items-center">
-              <div className="w-12 h-12 rounded-full border border-primary/40 bg-primary/25 flex items-center justify-center">
-                <span className="material-symbols-outlined text-primary text-[24px]">
+              <div className="w-12 h-12 rounded-full border border-[#7e92f2]/50 bg-[#101f6a]/85 flex items-center justify-center">
+                <span className="material-symbols-outlined text-white text-[24px]">
                   face
                 </span>
               </div>
@@ -788,7 +794,7 @@ function LoginPage() {
       <div
         className={[
           'hidden lg:flex relative w-full max-w-[860px] min-h-[490px] rounded-[28px]',
-          'sp-login-desktop-card shadow-2xl shadow-[#0c1236]/70 dark:shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] overflow-hidden',
+          'sp-login-desktop-card shadow-2xl shadow-[#060c2e]/70 dark:shadow-[0_28px_80px_-20px_rgba(0,0,0,0.85)] overflow-hidden',
           'border border-white/15 dark:border-slate-800/90 anim-simpeg-appear',
         ].join(' ')}
       >
@@ -834,7 +840,7 @@ function LoginPage() {
           <div className="relative sp-login-mobile-hero pt-7 pb-9 px-6 text-center overflow-hidden transition-colors">
             {/* Latar Belakang Lengkungan Organik Abstrak Sesuai Referensi 2 */}
             <div className="absolute -top-10 -left-10 w-36 h-36 rounded-full bg-white/10 dark:bg-primary/10 blur-xl pointer-events-none" />
-            <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-primary/40 dark:bg-primary/10 blur-lg pointer-events-none" />
+            <div className="absolute -bottom-8 -right-8 w-32 h-32 rounded-full bg-[#1e349e]/45 dark:bg-primary/10 blur-lg pointer-events-none" />
             <div className="absolute top-2 right-4 w-20 h-20 rounded-full bg-white/5 pointer-events-none" />
             <div className="absolute -bottom-6 left-1/4 w-24 h-24 rounded-full bg-primary-soft/10 pointer-events-none" />
 

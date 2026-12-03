@@ -6,10 +6,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="description" content="SIMPEG — sistem presensi dan kepegawaian digital sekolah. Modul Kepegawaian untuk Guru dan Pegawai dapat dipasang sebagai aplikasi." />
 
-  <!-- PWA: manifest + warna tema biru SIMPEG superadmin (#323d8f) -->
+  <!-- PWA: manifest + warna tema biru SIMPEG (#101f6a) -->
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#323d8f" />
+  <meta name="theme-color" content="#101f6a" />
 
   <!-- Cache-Control agar peramban mobile dan WebAPK tidak menahan index.html usang -->
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -36,7 +36,7 @@
         document.documentElement.classList.remove("dark");
         document.documentElement.classList.add("light");
         document.documentElement.style.colorScheme = "light";
-        if (metaTc) metaTc.setAttribute("content", "#323d8f");
+        if (metaTc) metaTc.setAttribute("content", "#101f6a");
       }
       var c = localStorage.getItem("simpres.colorTheme.v2") || localStorage.getItem("simpres.colorTheme") || "blue";
       var f = localStorage.getItem("simpres.fontTheme") || "inter";
@@ -44,7 +44,7 @@
       document.documentElement.setAttribute("data-font-theme", f);
     } catch (e) {}
   </script>
-  <meta name="background-color" content="#f3f5fc" />
+  <meta name="background-color" content="#f5f7fc" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self';" />
 
   <!-- Mode standalone untuk iOS -->

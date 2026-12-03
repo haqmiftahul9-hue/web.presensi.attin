@@ -64,7 +64,7 @@ function PoseGauge({ pose, aktif }) {
 function SmileIndicator({ smile, siap }) {
   const score = Math.round((smile?.score || 0) * 100)
   const isSmiling = smile?.smiling
-  const message = smile?.message || 'Silakan tersenyum ke kamera 😊'
+  const message = smile?.message || 'Silakan tersenyum ke kamera'
 
   return (
     <div className="w-full flex flex-col items-center gap-1.5 max-w-[280px]">
@@ -513,26 +513,26 @@ export function FaceEnrollmentModal({
   if (!terbuka) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-sp-fade">
-      <div className="bg-card text-foreground rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col max-h-[92vh] border border-border">
-        {/* Header Modal */}
-        <div className="p-4 bg-gradient-to-r from-primary-strong to-primary-solid text-white flex items-center justify-between">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0f172a]/70 backdrop-blur-sm animate-sp-fade">
+      <div className="bg-white dark:bg-card text-foreground rounded-[28px] w-full max-w-sm overflow-hidden shadow-[0_20px_50px_rgba(16,31,106,0.28)] flex flex-col max-h-[92dvh] border border-[var(--sp-min-line)]">
+        {/* Header Modal Biru (#101f6a) Minimalis */}
+        <div className="px-5 py-4 bg-[var(--sp-min-navy)] text-white flex items-center justify-between">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-9 h-9 rounded-full bg-white/15 flex items-center justify-center shrink-0">
               <Icon name="scan_face" className="text-white text-[18px]" />
             </span>
             <div className="flex flex-col min-w-0">
-              <span className="font-headline-sm text-sm font-bold truncate">Pendaftaran Scan Wajah</span>
-              <span className="font-label-sm text-xs text-white/70 truncate">{staff?.name} ({staff?.niy})</span>
+              <span className="font-headline-sm text-[15px] font-bold leading-[1.3] truncate">Pendaftaran Scan Wajah</span>
+              <span className="font-label-sm text-[11px] text-white/80 leading-[1.3] truncate">{staff?.name} ({staff?.niy})</span>
             </div>
           </div>
           <button
             type="button"
             onClick={onTutup}
-            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0 transition-colors cursor-pointer"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white shrink-0 transition-colors cursor-pointer"
             aria-label="Tutup modal"
           >
-            <Icon name="close" className="text-[18px]" />
+            <Icon name="close" className="text-[17px]" />
           </button>
         </div>
 
@@ -583,38 +583,38 @@ export function FaceEnrollmentModal({
           ) : (
             <>
               {/* Indikator Langkah 1/3, 2/3, 3/3 */}
-              <div className="grid grid-cols-3 gap-1.5 w-full max-w-[280px]">
-                <div className={`py-1.5 px-2 rounded-xl text-center text-[10px] font-bold border transition-all ${
+              <div className="grid grid-cols-3 gap-1.5 w-full max-w-[290px]">
+                <div className={`py-1.5 px-2 rounded-full text-center text-[10px] font-semibold border transition-all ${
                   livenessStep > 1
-                    ? 'bg-status-success text-white border-status-success'
+                    ? 'bg-status-success-soft text-status-success-text border-status-success-border'
                     : livenessStep === 1
-                      ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-muted text-muted-foreground border-border'
+                      ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
+                      : 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
                 }`}>
-                  1. Hadap Depan {livenessStep > 1 && '✓'}
+                  1. Depan {livenessStep > 1 && '✓'}
                 </div>
-                <div className={`py-1.5 px-2 rounded-xl text-center text-[10px] font-bold border transition-all ${
+                <div className={`py-1.5 px-2 rounded-full text-center text-[10px] font-semibold border transition-all ${
                   livenessStep > 2
-                    ? 'bg-status-success text-white border-status-success'
+                    ? 'bg-status-success-soft text-status-success-text border-status-success-border'
                     : livenessStep === 2
-                      ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-muted text-muted-foreground border-border'
+                      ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
+                      : 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
                 }`}>
-                  2. Hadap Samping {livenessStep > 2 && '✓'}
+                  2. Samping {livenessStep > 2 && '✓'}
                 </div>
-                <div className={`py-1.5 px-2 rounded-xl text-center text-[10px] font-bold border transition-all ${
+                <div className={`py-1.5 px-2 rounded-full text-center text-[10px] font-semibold border transition-all ${
                   livenessPassed
-                    ? 'bg-status-success text-white border-status-success'
+                    ? 'bg-status-success-soft text-status-success-text border-status-success-border'
                     : livenessStep === 3
-                      ? 'bg-primary text-white border-primary shadow-xs'
-                      : 'bg-muted text-muted-foreground border-border'
+                      ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
+                      : 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
                 }`}>
-                  3. Tersenyum {livenessPassed && '✓'}
+                  3. Senyum {livenessPassed && '✓'}
                 </div>
               </div>
 
               {/* Bingkai Kamera Wajah Instan */}
-              <div className="relative w-52 h-52 rounded-full p-2 bg-gradient-to-b from-primary-strong to-primary shadow-inner flex items-center justify-center">
+              <div className="relative w-52 h-52 rounded-full p-1.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-center">
                 <div className={`relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-slate-900 ring-2 transition-all duration-300 ${
                   cameraStage === 'focusing'
                     ? 'ring-status-warning-border shadow-status-warning/40'
@@ -800,8 +800,10 @@ export function FaceEnrollmentModal({
                     (!stream && !localStream && !cameraAktif) ||
                     !livenessPassed
                   }
-                  className={`sp-btn w-full py-3 bg-gradient-to-r from-primary-strong to-primary hover:from-primary-strong hover:to-primary-strong text-white font-headline-sm text-sm rounded-xl flex items-center justify-center gap-2 shadow-md disabled:opacity-50 active:scale-[0.99] transition-all cursor-pointer ${
-                    livenessPassed ? 'from-status-success to-teal-700 hover:from-emerald-700 hover:to-teal-800 shadow-emerald-500/30' : ''
+                  className={`sp-btn w-full py-3.5 text-white font-headline-sm text-sm rounded-full flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.99] transition-all cursor-pointer ${
+                    livenessPassed
+                      ? 'bg-status-success hover:bg-status-success'
+                      : 'bg-[var(--sp-min-navy)] hover:opacity-95'
                   }`}
                 >
                   <Icon name={processing ? 'progress_activity' : livenessPassed ? 'task_alt' : 'camera_alt'} className={`text-[18px] ${processing ? 'animate-spin' : ''}`} />

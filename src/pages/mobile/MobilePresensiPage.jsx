@@ -43,86 +43,86 @@ function langkahSiaga() {
 function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
   const { masuk, pulang, statusMasuk, rules, batasMasuk, method, lateMinutes, hari } = presensi
 
-  // Baris label:nilai. `py-2.5` memberi napas vertikal, dan jarak ke sisi card
-  // datang dari padding horizontal kartu — jadi value boleh rata kanan tanpa
-  // pernah menyentuh border.
   const baris = (label, waktu, badgeClass, badgeIcon, badgeLabel) => (
     <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="flex flex-col min-w-0">
-        <span className="font-body-md-medium text-body-md-medium text-on-surface">{label}</span>
+        <span className="font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400">{label}</span>
         {waktu ? (
-          <span className="font-display-lg-mobile text-[18px] font-bold text-on-surface leading-tight tabular-nums">
-            {jamPendek(waktu)} <span className="font-body-sm text-body-sm font-normal text-on-surface-variant">{zonaWaktu}</span>
+          <span className="font-display-lg-mobile text-[18px] font-bold text-sp-ink dark:text-white leading-tight tabular-nums mt-0.5">
+            {jamPendek(waktu)} <span className="font-body-sm text-[12px] font-normal text-slate-500">{zonaWaktu}</span>
           </span>
         ) : (
-          <span className="font-body-md text-body-md text-on-surface-variant italic">Belum presensi</span>
+          <span className="font-body-md text-[13px] text-slate-400 dark:text-slate-500 mt-0.5">Belum presensi</span>
         )}
       </div>
-      <span className={`px-3 py-1.5 rounded-full font-label-md text-label-md flex items-center gap-1 shrink-0 ${badgeClass}`}>
-        <Icon name={badgeIcon} className="text-[14px] shrink-0" />
+      <span className={`px-3 py-1 rounded-full font-label-sm text-[11px] flex items-center gap-1 shrink-0 ${badgeClass}`}>
+        <Icon name={badgeIcon} className="text-[13px] shrink-0" />
         <span>{badgeLabel}</span>
       </span>
     </div>
   )
 
   return (
-    <section className="sp-card p-4 flex flex-col gap-3.5 border border-primary-border shadow-xs">
+    <section className="sp-card p-4 flex flex-col gap-3">
       <div className="sp-card-head">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-8 h-8 rounded-xl bg-primary-soft border border-primary/15 flex items-center justify-center shrink-0 shadow-2xs">
-            <Icon name="history_toggle_off" className="text-primary text-[18px]" />
-          </span>
-          <span className="font-headline-sm text-headline-sm text-sp-ink font-bold tracking-tight truncate">Presensi Hari Ini</span>
-        </div>
-        <span className="font-label-sm text-label-sm text-primary-muted font-medium shrink-0">{tanggalPendek(tanggal)}</span>
+        <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
+          Presensi Hari Ini
+        </span>
+        <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
+          {tanggalPendek(tanggal)}
+        </span>
       </div>
 
       {baris(
         'Jam Masuk',
         masuk,
-        masuk ? (lateMinutes > 0 ? 'bg-status-warning-soft text-status-warning-bright border border-status-warning-border/80 font-semibold' : 'bg-status-success-soft text-status-success-text border border-status-success-border/80 font-semibold') : 'bg-sp-surface-sunken text-primary-muted border border-primary-border',
+        masuk
+          ? (lateMinutes > 0
+            ? 'bg-status-warning-soft text-status-warning-bright border border-status-warning-border font-semibold'
+            : 'bg-status-success-soft text-status-success-text border border-status-success-border font-semibold')
+          : 'bg-[var(--sp-min-muted)] text-slate-500 border border-[var(--sp-min-line)]',
         masuk ? (lateMinutes > 0 ? 'schedule' : 'task_alt') : 'hourglass_empty',
         masuk ? statusMasuk : 'Belum Masuk',
       )}
 
-      {/* Divider mengikuti lebar area konten kartu */}
       <div className="sp-divider" />
 
       {baris(
         'Jam Pulang',
         pulang,
-        pulang ? 'bg-status-success-soft text-status-success-text border border-status-success-border/80 font-semibold' : 'bg-sp-surface-sunken text-primary-muted border border-primary-border',
+        pulang
+          ? 'bg-status-success-soft text-status-success-text border border-status-success-border font-semibold'
+          : 'bg-[var(--sp-min-muted)] text-slate-500 border border-[var(--sp-min-line)]',
         pulang ? 'task_alt' : 'hourglass_empty',
         pulang ? 'Sudah Absen' : (rules.pulangBebas ? 'Bebas' : `Menunggu ${rules.jamPulang}`),
       )}
 
-      {/* Informasi hari kerja */}
       <div className="grid grid-cols-2 gap-2.5">
-        <div className="p-3 rounded-xl bg-sp-surface-sunken border border-primary-border flex flex-col gap-1 min-w-0">
-          <span className="font-label-sm text-label-sm text-primary-muted font-medium">Hari kerja</span>
-          <span className="font-body-md-medium text-body-md-medium text-sp-ink font-semibold truncate">{hari}</span>
+        <div className="sp-subtle-tile p-3 flex flex-col gap-0.5 min-w-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Hari kerja</span>
+          <span className="text-[13px] text-sp-ink dark:text-white font-semibold truncate">{hari}</span>
         </div>
-        <div className="p-3 rounded-xl bg-sp-surface-sunken border border-primary-border flex flex-col gap-1 min-w-0">
-          <span className="font-label-sm text-label-sm text-primary-muted font-medium">Jam kerja</span>
-          <span className="font-body-md-medium text-body-md-medium text-primary font-semibold tabular-nums truncate">
+        <div className="sp-subtle-tile p-3 flex flex-col gap-0.5 min-w-0">
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Jam kerja</span>
+          <span className="text-[13px] text-sp-ink dark:text-white font-semibold tabular-nums truncate">
             {rules.jamKerja}
           </span>
         </div>
       </div>
 
-      <div className="p-3.5 rounded-2xl bg-status-warning-soft/70 border border-status-warning-border/70 flex items-start gap-2.5 text-status-warning-bright">
-        <Icon name="info" className="text-[17px] text-status-warning-text shrink-0 mt-0.5" />
+      <div className="p-3 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-start gap-2.5 text-[var(--sp-min-navy)] dark:text-blue-200">
+        <Icon name="info" className="text-[16px] shrink-0 mt-0.5" />
         <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="font-body-sm-medium text-body-sm-medium font-bold text-status-warning-bright">
+          <span className="text-[12px] font-semibold leading-[1.3]">
             Batas presensi: {batasMasuk} {zonaWaktu}
           </span>
-          <span className="font-body-sm text-body-sm text-status-warning-bright/90 leading-snug">
+          <span className="text-[11.5px] opacity-85 leading-[1.4]">
             Masuk tepat pada batas atau sebelumnya berstatus Tepat Waktu; setelahnya Terlambat.
           </span>
         </div>
       </div>
 
-      <p className="font-label-sm text-label-sm text-primary-muted leading-snug">
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
         Jam kerja {rules.hari} {rules.jamKerja} {zonaWaktu}
         {method ? ` • metode ${method}` : ''}
       </p>
@@ -966,76 +966,68 @@ function MobilePresensiPage() {
   const onTombolAksi = belumMasuk ? jalankanPresensi : jalankanPresensiPulang
 
   return (
-    <div className="sp-page">
-      {/* 1. HEADER SEDERHANA: judul + tanggal. Identitas pengguna sudah
-          ditampilkan di Beranda, jadi tidak diulang di sini. */}
-      <section className="sp-page-container pt-3.5 pb-1">
+    <div className="sp-page pb-2">
+      {/* 1. HEADER MINIMALIS */}
+      <section className="sp-page-container pt-3 pb-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-col min-w-0">
-            <h1 className="font-headline-sm text-headline-sm text-sp-ink font-bold tracking-tight">Presensi</h1>
-            <span className="font-label-sm text-label-sm text-primary-muted font-medium truncate">{tanggalPanjang(now)}</span>
+            <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.25]">Presensi</h1>
+            <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate">{tanggalPanjang(now)}</span>
           </div>
+          <span className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-semibold text-[var(--sp-min-navy)] dark:text-blue-200 tabular-nums shrink-0">
+            {rules.jamKerja} {zonaWaktu}
+          </span>
         </div>
       </section>
 
-      {/* 2. JAM DIGITAL + STATUS PRESENSI (focal card tema, fokus utama). */}
-      <section className="sp-page-container pb-1">
-        <div className="sp-hero-card p-3.5 flex flex-col gap-3 rounded-2xl">
-          <div className="flex items-end justify-between gap-3">
-            <div className="flex flex-col">
-              <span className="font-display-lg text-[36px] sm:text-[40px] leading-none text-white font-extrabold tracking-tight tabular-nums drop-shadow-sm">
-                {jamDetik(now)}
-              </span>
-              <span className="font-label-sm text-label-sm text-white/90 mt-1.5 font-medium">
-                {tanggalPanjang(now)} · {zonaWaktu}
+      <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
+        {/* 2. JAM DIGITAL + STATUS PRESENSI (Biru #101F6A + Putih #FFFFFF Focal Card) */}
+        <section className="sp-hero-card sp-rise">
+          <div className="relative z-[1] flex flex-col gap-3">
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-col">
+                <span className="text-[11.5px] text-white/80 font-medium leading-[1.3]">Waktu sekarang</span>
+                <span className="font-display-lg text-[38px] leading-[1.05] text-white font-bold tracking-tight tabular-nums mt-1">
+                  {jamDetik(now)}
+                </span>
+              </div>
+              <span
+                className={`px-3 py-1.5 rounded-full text-[11.5px] leading-[1.2] font-semibold flex items-center gap-1.5 shrink-0 ${
+                  presensi.sudahMasuk
+                    ? 'bg-status-success-soft text-status-success-text'
+                    : 'bg-white/15 text-white border border-white/20'
+                }`}
+              >
+                <Icon name={presensi.sudahMasuk ? (presensi.lateMinutes > 0 ? 'schedule' : 'task_alt') : 'hourglass_empty'} className="text-[14px]" />
+                {presensi.sudahMasuk ? presensi.statusMasuk : `Batas ${presensi.batasMasuk}`}
               </span>
             </div>
-            <span
-              className={`px-3 py-1.5 rounded-full border font-label-sm text-label-sm font-semibold flex items-center gap-1.5 shrink-0 ${
-                presensi.sudahMasuk
-                  ? 'bg-status-success border-status-success-border text-white font-bold'
-                  : 'bg-white/20 border-white/30 text-white font-semibold'
-              }`}
-            >
-              <Icon name={presensi.sudahMasuk ? (presensi.lateMinutes > 0 ? 'schedule' : 'task_alt') : 'hourglass_empty'} className="text-[15px]" />
-              {presensi.sudahMasuk ? presensi.statusMasuk : `Batas ${presensi.batasMasuk}`}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 rounded-xl bg-white/15 border border-white/20 px-3 py-2 min-w-0">
-            <Icon name="schedule" className="text-[15px] text-white/80 shrink-0" />
-            <span className="font-label-sm text-label-sm text-white font-medium truncate">
-              Jam Kerja {rules.hari}: <span className="font-semibold">{rules.jamKerja}</span>
-            </span>
-          </div>
-        </div>
-      </section>
-
-      {/* Indikator antrian offline */}
-      {offlineQueueCount > 0 && (
-        <section className="sp-page-container pb-2">
-          <div className="sp-card p-3 flex flex-col gap-2 border border-status-warning-border bg-status-warning-soft rounded-xl">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-status-warning text-white flex items-center justify-center shrink-0 text-[12px] font-bold">
-                {offlineQueueCount}
+            <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/12 border border-white/15 px-3.5 py-2.5 min-w-0">
+              <span className="flex items-center gap-2 text-[12px] leading-[1.3] text-white/90 font-medium truncate">
+                <Icon name="schedule" className="text-[14px] text-white/85 shrink-0" />
+                <span>Jam Kerja {rules.hari}</span>
               </span>
-              <span className="font-label-sm text-label-sm text-status-warning-bright font-medium">
-                Ada {offlineQueueCount} presensi menunggu sinkronisasi
-              </span>
-              <span className="ml-auto text-[10px] text-status-warning-text font-medium">
-                Akan tersinkron otomatis saat online
-              </span>
+              <span className="text-[12px] leading-[1.3] font-semibold text-white tabular-nums shrink-0">{rules.jamKerja}</span>
             </div>
           </div>
         </section>
-      )}
 
-      <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
-        {/* 2. STATUS SENSOR di atas: lokasi, waktu, dan kamera. Tiga kotak
-            sensor memakai padding 12px + radius 16px, dipisah gap 10px, dan
-            semuanya berada di dalam padding kartu. */}
-        <section className="sp-card p-4 flex flex-col gap-3.5 sp-rise">
+        {/* Indikator antrian offline */}
+        {offlineQueueCount > 0 && (
+          <div className="sp-card p-3.5 flex items-center gap-2.5 bg-status-warning-soft border-status-warning-border">
+            <span className="w-6 h-6 rounded-full bg-status-warning text-white flex items-center justify-center shrink-0 text-[11px] font-bold">
+              {offlineQueueCount}
+            </span>
+            <span className="text-[12px] text-status-warning-bright font-semibold flex-1">
+              {offlineQueueCount} presensi menunggu sinkronisasi online
+            </span>
+          </div>
+        )}
+
+        {/* 3. STATUS SENSOR (Soft Ice-Blue Bento) */}
+        <section className="sp-card sp-bento-ice p-4 flex flex-col gap-3 sp-rise">
           <SectionTitle ikon="sensors" judul="Status Sensor" />
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             <Sensor
               ikon="gps_fixed"
               label="Lokasi"
@@ -1067,7 +1059,7 @@ function MobilePresensiPage() {
           </div>
         </section>
 
-        {/* 3. Geofencing: jarak dari koordinat unit vs radius Pengaturan Global. */}
+        {/* 4. Geofencing */}
         <div className="sp-rise sp-rise-1">
           <GeofenceCard
             geofence={geofence}
@@ -1076,13 +1068,8 @@ function MobilePresensiPage() {
           />
         </div>
 
-        {/* 4. PILIHAN MODE + AREA KAMERA.
-            Tab mode berdiri sendiri sebagai segmented control (bukan kartu di
-            dalam kartu), lalu bingkai kamera jadi satu kartu tersendiri. Jadi
-            setiap kartu punya tepat satu lapis padding — tidak ada ruang yang
-            terhitung dua kali. */}
-        <div className="flex flex-col gap-2.5 sp-rise sp-rise-2">
-          {/* Error state kamera: izin ditolak atau perangkat tidak punya kamera. */}
+        {/* 5. PILIHAN MODE + AREA KAMERA */}
+        <div className="flex flex-col gap-3 sp-rise sp-rise-2">
           {kamera.status === 'ditolak' && (
             <ErrorState
               ikon="no_photography"
@@ -1092,15 +1079,15 @@ function MobilePresensiPage() {
             />
           )}
 
-          {null}
-
-          {/* Pemilih mode presensi: wajah (biometrik) atau QR/barcode (manual). */}
-          <div className="flex gap-1 p-1 bg-muted border border-border rounded-xl">
+          {/* Segmented control pil minimalis */}
+          <div className="flex gap-1 p-1 bg-[var(--sp-min-ice)] dark:bg-slate-800/80 border border-[var(--sp-min-ice-border)] rounded-full">
             <button
               type="button"
               onClick={() => setMode('face')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'face' ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              className={`flex-1 py-2 px-3 rounded-full text-xs leading-[1.2] font-semibold transition-all ${
+                mode === 'face'
+                  ? 'bg-white dark:bg-card text-[var(--sp-min-navy)] dark:text-white shadow-[0_2px_8px_rgba(16,31,106,0.12)] font-bold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-sp-ink'
               }`}
             >
               Wajah
@@ -1108,15 +1095,16 @@ function MobilePresensiPage() {
             <button
               type="button"
               onClick={() => setMode('barcode')}
-              className={`flex-1 py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
-                mode === 'barcode' ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              className={`flex-1 py-2 px-3 rounded-full text-xs leading-[1.2] font-semibold transition-all ${
+                mode === 'barcode'
+                  ? 'bg-white dark:bg-card text-[var(--sp-min-navy)] dark:text-white shadow-[0_2px_8px_rgba(16,31,106,0.12)] font-bold'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-sp-ink'
               }`}
             >
               QR / Barcode
             </button>
           </div>
 
-          {/* Area kamera: bingkai wajah atau scanner QR kartu ID. */}
           <div className="flex justify-center">
             <div className="w-full max-w-[320px]">
               <ScanFrame
@@ -1142,17 +1130,17 @@ function MobilePresensiPage() {
           </div>
         </div>
 
-        {/* Banner Status Pendaftaran Wajah & Simulasi AI Face Recognition */}
+        {/* Banner Pendaftaran Wajah */}
         {mode === 'face' && !registeredFace && (
-          <div className="sp-card p-4 flex flex-col gap-3 bg-status-warning-soft/70 border border-status-warning-border/80">
+          <div className="sp-card p-4 flex flex-col gap-3 bg-status-warning-soft border-status-warning-border">
             <div className="flex items-start gap-2.5">
-              <span className="w-8 h-8 rounded-xl bg-status-warning/20 text-status-warning-bright flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white/80 dark:bg-card text-status-warning-text flex items-center justify-center shrink-0">
                 <Icon name="scan_face" className="text-[18px]" />
               </span>
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="font-headline-sm text-sm font-bold text-status-warning-bright">Wajah Belum Terdaftar</span>
-                <span className="font-body-sm text-xs text-status-warning-bright/80 leading-relaxed mt-0.5">
-                  Untuk presensi biometrik Face Recognition, silakan daftarkan wajah Anda terlebih dahulu. Sistem akan mengekstrak vektor biometrik untuk pencocokan.
+                <span className="font-headline-sm text-[14px] font-bold text-status-warning-bright">Wajah Belum Terdaftar</span>
+                <span className="font-body-sm text-[12px] text-status-warning-bright/85 leading-relaxed mt-0.5">
+                  Daftarkan wajah Anda terlebih dahulu untuk verifikasi biometrik saat presensi.
                 </span>
               </div>
             </div>
@@ -1160,10 +1148,10 @@ function MobilePresensiPage() {
               type="button"
               onClick={() => setModalDaftarWajah(true)}
               disabled={!isModelLoaded}
-              className={`sp-btn w-full py-2.5 px-4 font-label-md text-xs rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] ${
+              className={`sp-btn w-full py-3 px-4 font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
                 isModelLoaded
-                  ? 'bg-primary hover:bg-primary-strong text-white cursor-pointer'
-                  : 'bg-muted text-muted-foreground cursor-not-allowed opacity-80'
+                  ? 'bg-[var(--sp-min-navy)] text-white cursor-pointer'
+                  : 'bg-[var(--sp-min-muted)] text-slate-400 cursor-not-allowed'
               }`}
             >
               <Icon
@@ -1176,71 +1164,67 @@ function MobilePresensiPage() {
         )}
 
         {mode === 'face' && registeredFace && (
-          <div className="sp-card p-3.5 flex flex-col gap-2.5 bg-status-success-soft/60 border border-status-success-border/80">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {registeredFace.photo ? (
-                  <img src={registeredFace.photo} alt="Wajah" className="w-9 h-9 rounded-full object-cover ring-2 ring-status-success shrink-0" />
-                ) : (
-                  <span className="w-9 h-9 rounded-full bg-status-success text-white flex items-center justify-center shrink-0">
-                    <Icon name="face" className="text-[20px]" />
-                  </span>
-                )}
-                <div className="flex flex-col min-w-0">
-                  <span className="font-label-md text-xs font-bold text-status-success-bright flex items-center gap-1">
-                    <Icon name="verified" className="text-status-success-text text-[15px]" />
-                    Wajah Terdaftar (AI Active)
-                  </span>
-                  <span className="font-label-sm text-[11px] text-status-success-bright truncate">
-                    Biometrik 128-d siap dicocokkan
-                  </span>
-                </div>
+          <div className="sp-card p-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {registeredFace.photo ? (
+                <img src={registeredFace.photo} alt="Wajah" className="w-10 h-10 rounded-full object-cover border border-black/10 shrink-0" />
+              ) : (
+                <span className="w-10 h-10 rounded-full bg-status-success-soft text-status-success-text flex items-center justify-center shrink-0">
+                  <Icon name="face" className="text-[20px]" />
+                </span>
+              )}
+              <div className="flex flex-col min-w-0">
+                <span className="font-label-md text-[12.5px] font-bold text-sp-ink dark:text-white flex items-center gap-1">
+                  <Icon name="verified" className="text-status-success-text text-[14px]" />
+                  Wajah Terdaftar
+                </span>
+                <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  Biometrik 128-d siap dicocokkan
+                </span>
               </div>
-              <button
-                type="button"
-                onClick={() => setModalDaftarWajah(true)}
-                disabled={!isModelLoaded}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold shrink-0 transition-all ${
-                  isModelLoaded
-                    ? 'text-status-success-bright bg-card border border-status-success-border hover:bg-status-success-soft cursor-pointer'
-                    : 'text-muted-foreground bg-muted border border-border cursor-not-allowed opacity-75'
-                }`}
-              >
-                {isModelLoaded ? 'Perbarui' : 'Memuat AI...'}
-              </button>
             </div>
-
+            <button
+              type="button"
+              onClick={() => setModalDaftarWajah(true)}
+              disabled={!isModelLoaded}
+              className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0 transition-all border ${
+                isModelLoaded
+                  ? 'text-sp-ink dark:text-white bg-[var(--sp-min-muted)] border-[var(--sp-min-line)] cursor-pointer'
+                  : 'text-slate-400 bg-[var(--sp-min-muted)] border-[var(--sp-min-line)] cursor-not-allowed opacity-75'
+              }`}
+            >
+              {isModelLoaded ? 'Perbarui' : 'Memuat AI...'}
+            </button>
           </div>
         )}
 
-        {/* Fallback ketika kamera atau pembacaan QR tidak tersedia: kode kartu
-            ID diketik manual dan dicocokkan dengan QR pada kartu. */}
+        {/* Fallback input manual barcode */}
         {mode === 'barcode' && !qrValid && (
           <form onSubmit={verifikasiKodeManual} className="sp-card p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-headline-sm text-headline-sm text-on-surface">Kode Kartu ID</span>
-              <span className="font-label-sm text-label-sm text-on-surface-variant shrink-0">{CARD_QR_PREFIX}</span>
+              <span className="font-headline-sm text-[14.5px] font-bold text-sp-ink dark:text-white">Kode Kartu ID</span>
+              <span className="font-mono text-[11px] text-slate-500 shrink-0">{CARD_QR_PREFIX}</span>
             </div>
-            <div className="flex gap-2.5">
+            <div className="flex gap-2">
               <input
                 value={kodeManual}
                 onChange={(e) => setKodeManual(e.target.value)}
                 placeholder="NIY"
                 inputMode="numeric"
                 aria-label="Kode kartu ID"
-                className="sp-field flex-1 py-2.5 bg-sp-surface-sunken border border-border rounded-xl font-body-md text-body-md text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                className="sp-field flex-1 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-full font-body-md text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)]"
               />
               <button
                 type="submit"
-                className="sp-btn shrink-0 px-4 py-2.5 bg-primary text-white font-label-md text-label-md shadow-sm active:scale-[0.98] transition-transform hover:bg-primary-strong"
+                className="sp-btn shrink-0 px-5 py-2.5 bg-[var(--sp-min-navy)] text-white rounded-full font-label-md text-[13px] font-semibold active:scale-[0.98] transition-transform"
               >
                 Verifikasi
               </button>
             </div>
             {pesanKode ? (
-              <p className="font-label-sm text-label-sm text-on-error-container leading-snug">{pesanKode}</p>
+              <p className="font-label-sm text-[11.5px] text-status-danger-text leading-snug">{pesanKode}</p>
             ) : (
-              <p className="font-label-sm text-label-sm text-on-surface-variant leading-snug">
+              <p className="font-label-sm text-[11.5px] text-slate-500 leading-snug">
                 Dipakai saat kamera tidak dapat membaca QR. Kode di atas bisa disalin dari kartu ID fisik.
               </p>
             )}
@@ -1248,7 +1232,7 @@ function MobilePresensiPage() {
         )}
 
         {mode === 'barcode' && qrMilikOrangLain && (
-          <p className="rounded-2xl bg-error-container text-on-error-container px-3.5 py-3 font-body-sm text-body-sm flex items-start gap-2 leading-snug">
+          <p className="rounded-2xl bg-status-danger-soft text-status-danger-bright border border-status-danger-border px-3.5 py-3 font-body-sm text-[12px] flex items-start gap-2 leading-snug">
             <Icon name="error" className="text-[16px] mt-0.5 shrink-0" />
             <span>
               QR yang terbaca ({qrTerbaca}) bukan kartu ID Anda ({CARD_QR_PREFIX}
@@ -1257,34 +1241,40 @@ function MobilePresensiPage() {
           </p>
         )}
 
-        {/* 6. Tombol presensi: validasi lokasi -> waktu -> biometrik -> simpan. */}
+        {/* 6. Tombol aksi presensi utama — Pil Biru (#101F6A) + Putih (#FFFFFF) */}
         <div className="flex flex-col gap-2">
           {!belumTerdaftarWajah && (
             <button
               type="button"
               onClick={onTombolAksi}
               disabled={tombolAksiDisabled}
-              className={`sp-btn w-full py-4 font-headline-sm text-headline-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-[0.99] disabled:opacity-60 disabled:active:scale-100 ${
-                belumMasuk
-                  ? 'bg-primary hover:bg-primary-strong text-white'
-                  : belumPulang
-                    ? 'bg-primary-strong hover:bg-primary-strong text-white'
-                    : 'bg-status-success hover:bg-status-success text-white'
+              className={`sp-btn w-full py-3.5 px-5 rounded-full font-headline-sm text-[14px] font-bold flex items-center justify-between gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:active:scale-100 ${
+                !belumMasuk && !belumPulang
+                  ? 'bg-status-success text-white'
+                  : 'bg-[var(--sp-min-navy)] text-white shadow-[0_10px_24px_-6px_rgba(16,31,106,0.4)]'
               }`}
             >
-              <Icon name={busy ? 'progress_activity' : belumMasuk ? 'check_circle' : belumPulang ? 'logout' : 'task_alt'} className={`text-[20px] shrink-0 ${busy ? 'animate-spin' : ''}`} />
-              <span>{labelTombolAksi}</span>
+              <span className="flex items-center gap-2.5 min-w-0">
+                <Icon
+                  name={busy ? 'progress_activity' : belumMasuk ? 'check_circle' : belumPulang ? 'logout' : 'task_alt'}
+                  className={`text-[19px] shrink-0 ${busy ? 'animate-spin' : ''}`}
+                />
+                <span className="truncate leading-[1.2]">{labelTombolAksi}</span>
+              </span>
+              <span className="w-7 h-7 rounded-full bg-white text-[var(--sp-min-navy)] dark:text-[#101f6a] flex items-center justify-center shrink-0">
+                <Icon name="chevron_right" className="text-[16px]" />
+              </span>
             </button>
           )}
-            {!geofenceOk && (
-            <p className="text-center font-body-sm text-body-sm text-on-error-container leading-snug px-1">
+          {!geofenceOk && (
+            <p className="text-center font-body-sm text-[12px] text-status-danger-text leading-snug px-1">
               {rules.lokasiAktif
                 ? 'Presensi hanya bisa diambil di dalam radius titik lokasi sekolah.'
                 : 'Presensi sedang dinonaktifkan oleh administrator unit.'}
             </p>
           )}
           {belumMasuk && geofenceOk && !busy && (
-            <p className="text-center font-body-sm text-body-sm text-on-surface-variant leading-snug px-1">
+            <p className="text-center font-body-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug px-1">
               Hari kerja {rules.hari}: batas presensi masuk {rules.jamMasuk} {zonaWaktu}, jam pulang {rules.jamKerja.split(' - ')[1]} {zonaWaktu}.
             </p>
           )}

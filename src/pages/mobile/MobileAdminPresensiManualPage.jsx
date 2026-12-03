@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
-  useSimPresOptional, selectScopedStaff, selectSelfStaff, addActivityLog,
+  useSimPresOptional, selectSelfStaff, addActivityLog,
   selectCurrentUserRole, ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
 import { jamMenitDariDate, isoHariIni } from '../../data/presensiMobile.js'
@@ -10,11 +10,6 @@ import { buildPengajuan } from '../../data/jenisIzinCuti.js'
 import { jamKerjaRules, calculateAttendanceStatus } from '../../data/jamKerja.js'
 import { LoadingState } from '../../components/mobile/Feedback.jsx'
 
-/**
- * Status kehadiran di form ini dipetakan ke jenis pengajuan yang dipakai
- * modul izin/cuti. Pakai daftar terpusat, bukan string bebas, supaya hari
- * izin/cuti ini ikut terhitung di Riwayat, Slip, dan Rekap.
- */
 const JENIS_DARI_STATUS = {
   'Izin': 'Izin Pribadi',
   'Sakit': 'Cuti Sakit',
@@ -80,10 +75,6 @@ export default function MobileAdminPresensiManualPage() {
       const jamMasukTerpakai = jamMasuk || staff.masuk || '07:15'
       const jamPulangTerpakai = jamPulang || staff.pulang || null
 
-      // 1. Status izin/cuti/sakit/dinas dicatat sebagai pengajuan yang sudah
-      //    disetujui admin, dengan tanggal mulai & selesai yang benar. Tanpa
-      //    kedua field itu, hari tersebut tidak terbaca sebagai izin di
-      //    Riwayat, Slip, dan Rekap.
       if (jenisIzin) {
         const pengajuan = buildPengajuan({
           id: Date.now(),
@@ -103,8 +94,6 @@ export default function MobileAdminPresensiManualPage() {
         })
       }
 
-      // 2. Baris riwayat presensi untuk tanggal yang dipilih. Tanpa ini,
-      //    catatan manual tidak pernah muncul di Riwayat pegawai maupun Rekap.
       const rules = jamKerjaRules(new Date(tanggal), staff.unitId, state.settings)
       const hasil = calculateAttendanceStatus(new Date(tanggal), jenisIzin ? null : jamMasukTerpakai)
       dispatch({
@@ -131,9 +120,6 @@ export default function MobileAdminPresensiManualPage() {
         },
       })
 
-      // 3. Jam masuk/pulang pada data pegawai hanya relevan untuk HARI INI.
-      //    Untuk tanggal lain, menulisi kolom itu membuat presensi hari ini
-      //    milik pegawai ikut berubah.
       if (tanggal === hariIni && !jenisIzin) {
         dispatch({
           type: 'UPDATE_STAFF',
@@ -172,22 +158,20 @@ export default function MobileAdminPresensiManualPage() {
     }
   }
 
+  const FIELD = 'w-full min-h-[48px] px-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-[var(--sp-min-navy)] transition-all'
+
   return (
     <div className="sp-page pb-12">
-      {/* 1. Header Bar */}
-      <section className="sp-hero sp-page-container pt-3.5 pb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Link
-            to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
-          >
+      <section className="sp-hero sp-page-container pt-3 pb-3">
+        <div className="flex items-center gap-3">
+          <Link to="/mobile/home" className="sp-icon-btn shrink-0" aria-label="Kembali">
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
-            <h1 className="font-headline-sm text-headline-sm text-sp-ink font-bold tracking-tight truncate">
+            <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
               Input Presensi Manual
             </h1>
-            <span className="font-label-sm text-label-sm text-primary-muted truncate">
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
               Catat presensi staf yang berhalangan menggunakan HP
             </span>
           </div>
@@ -195,10 +179,10 @@ export default function MobileAdminPresensiManualPage() {
       </section>
 
       <div className="px-4">
-        <form onSubmit={handleSubmit} className="rounded-2xl bg-card border border-border p-4 shadow-sm flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="sp-card p-5 flex flex-col gap-4">
           {pesan && (
             <div
-              className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+              className={`p-3.5 rounded-2xl border text-xs font-medium flex items-center gap-2 ${
                 pesanTipe === 'success'
                   ? 'bg-status-success-soft text-status-success-bright border-status-success-border'
                   : 'bg-status-danger-soft text-status-danger-bright border-status-danger-border'
@@ -209,15 +193,14 @@ export default function MobileAdminPresensiManualPage() {
             </div>
           )}
 
-          {/* 1. Pilih Pegawai */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-sp-ink">
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Pilih Guru / Pegawai <span className="text-status-danger-text">*</span>
             </label>
             <select
               value={selectedStaffId}
               onChange={(e) => setSelectedStaffId(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-sp-surface-sunken border border-primary-border text-xs text-sp-ink focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-2xs"
+              className={FIELD}
               required
             >
               <option value="">-- Pilih Pegawai --</option>
@@ -229,24 +212,22 @@ export default function MobileAdminPresensiManualPage() {
             </select>
           </div>
 
-          {/* 2. Tanggal */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-sp-ink">Tanggal</label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal</label>
             <input
               type="date"
               value={tanggal}
               onChange={(e) => setTanggal(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-sp-surface-sunken border border-primary-border text-xs text-sp-ink focus:outline-none focus:border-primary shadow-2xs"
+              className={FIELD}
             />
           </div>
 
-          {/* 3. Status Kehadiran */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-sp-ink">Status Presensi</label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Status Presensi</label>
             <select
               value={statusKehadiran}
               onChange={(e) => setStatusKehadiran(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-sp-surface-sunken border border-primary-border text-xs text-sp-ink focus:outline-none focus:border-primary shadow-2xs"
+              className={FIELD}
             >
               <option value="Hadir">Hadir (Tepat Waktu)</option>
               <option value="Terlambat">Hadir Terlambat</option>
@@ -257,49 +238,46 @@ export default function MobileAdminPresensiManualPage() {
             </select>
           </div>
 
-          {/* 4. Jam Masuk & Jam Pulang */}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-sp-ink">Jam Masuk</label>
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Jam Masuk</label>
               <input
                 type="text"
                 placeholder="07:15"
                 value={jamMasuk}
                 onChange={(e) => setJamMasuk(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-sp-surface-sunken border border-primary-border text-xs text-sp-ink focus:outline-none focus:border-primary shadow-2xs"
+                className={FIELD}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-sp-ink">Jam Pulang</label>
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Jam Pulang</label>
               <input
                 type="text"
                 placeholder="16:00 (opsional)"
                 value={jamPulang}
                 onChange={(e) => setJamPulang(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-sp-surface-sunken border border-primary-border text-xs text-sp-ink focus:outline-none focus:border-primary shadow-2xs"
+                className={FIELD}
               />
             </div>
           </div>
 
-          {/* 5. Catatan / Alasan */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-bold text-sp-ink">Keterangan / Alasan</label>
+            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Keterangan / Alasan</label>
             <textarea
               rows={2}
               placeholder="Contoh: Terkendala sinyal GPS / handphone rusak"
               value={keterangan}
               onChange={(e) => setKeterangan(e.target.value)}
-              className="w-full p-2.5 rounded-xl bg-sp-surface-sunken border border-primary-border text-xs text-sp-ink focus:outline-none focus:border-primary shadow-2xs resize-none"
+              className="w-full p-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-[var(--sp-min-navy)] resize-none"
             />
           </div>
 
-          {/* Tombol Simpan */}
           <button
             type="submit"
             disabled={busy}
-            className="w-full mt-2 py-3 rounded-xl bg-primary hover:bg-primary-strong text-white font-label-md text-xs font-bold flex items-center justify-center gap-2 shadow-md active:scale-98 transition-all"
+            className="sp-btn w-full mt-2 py-3.5 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
           >
-            <Icon name="save" className="text-[18px]" />
+            <Icon name="save" className="text-[17px]" />
             <span>{busy ? 'Menyimpan…' : 'Simpan Presensi Manual'}</span>
           </button>
         </form>

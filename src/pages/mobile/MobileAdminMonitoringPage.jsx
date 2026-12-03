@@ -2,12 +2,12 @@ import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
-  useSimPresOptional, selectScopedStaff, selectUnitById, selectSelfStaff,
-  selectCurrentUserRole, ROLE_SUPERADMIN, ALL_UNITS,
+  useSimPresOptional, selectUnitById, selectSelfStaff,
+  selectCurrentUserRole, ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
 import { tanggalPanjang, jamPendek } from '../../data/presensiMobile.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
-import { LoadingState } from '../../components/mobile/Feedback.jsx'
+import { EmptyState, LoadingState } from '../../components/mobile/Feedback.jsx'
 
 export default function MobileAdminMonitoringPage() {
   const ctx = useSimPresOptional()
@@ -17,39 +17,36 @@ export default function MobileAdminMonitoringPage() {
   const isSuperadmin = currentUserRole === ROLE_SUPERADMIN
 
   const [searchTerm, setSearchTerm] = useState('')
-  const [activeFilter, setActiveFilter] = useState('all') // 'all' | 'hadir' | 'terlambat' | 'izin' | 'belum'
+  const [activeFilter, setActiveFilter] = useState('all')
 
   const userUnitId = selfStaff?.unitId || state?.currentUser?.unitId || (state?.units?.[0]?.id ?? 'sd')
   const unit = state ? selectUnitById(state, userUnitId) : null
 
-  // Pegawai dalam cakupan unit (atau semua unit jika superadmin)
   const scopedStaff = useMemo(() => {
     if (!state) return []
     if (isSuperadmin) return state.staff || []
     return (state.staff || []).filter((s) => s.unitId === userUnitId && s.status === 'Aktif')
   }, [state, isSuperadmin, userUnitId])
 
-  // Evaluasi status kehadiran hari ini per pegawai
   const enrichedStaff = useMemo(() => {
     return scopedStaff.map((s) => {
       const masuk = s.masuk ? jamPendek(s.masuk) : null
       const pulang = s.pulang ? jamPendek(s.pulang) : null
       const isLate = Number(s.lateMinutes || 0) > 0
       const isAlpha = Boolean(s.alpha)
-      
-      // Cek apakah ada izin/cuti disetujui hari ini
+
       const hasApprovedLeave = (state?.leaves || []).some(
         (l) => l.staffId === s.id && l.status === 'Disetujui'
       )
 
       let statusCategory = 'belum'
       let statusLabel = 'Belum Hadir'
-      let statusColor = 'bg-muted text-muted-foreground border-border'
+      let statusColor = 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
 
       if (hasApprovedLeave) {
         statusCategory = 'izin'
         statusLabel = 'Izin / Cuti'
-        statusColor = 'bg-status-info-soft text-status-info-text border-status-info-border'
+        statusColor = 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border-[var(--sp-min-ice-border)]'
       } else if (masuk) {
         if (isLate) {
           statusCategory = 'terlambat'
@@ -58,7 +55,7 @@ export default function MobileAdminMonitoringPage() {
         } else {
           statusCategory = 'hadir'
           statusLabel = 'Tepat Waktu'
-          statusColor = 'bg-status-success-soft text-status-success-bright border-status-success-border'
+          statusColor = 'bg-status-success-soft text-status-success-text border-status-success-border'
         }
       } else if (isAlpha) {
         statusCategory = 'belum'
@@ -78,7 +75,6 @@ export default function MobileAdminMonitoringPage() {
     })
   }, [scopedStaff, state?.leaves])
 
-  // Statistik KPI ringkas
   const kpi = useMemo(() => {
     const total = enrichedStaff.length
     const hadir = enrichedStaff.filter((s) => s.statusCategory === 'hadir').length
@@ -88,14 +84,13 @@ export default function MobileAdminMonitoringPage() {
     return { total, hadir, terlambat, izin, belum }
   }, [enrichedStaff])
 
-  // Filter daftar staf
   const filteredList = useMemo(() => {
     return enrichedStaff.filter((s) => {
       const matchSearch =
         searchTerm.trim() === '' ||
         s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         String(s.niy || '').toLowerCase().includes(searchTerm.toLowerCase())
-      
+
       const matchFilter =
         activeFilter === 'all' ||
         (activeFilter === 'hadir' && (s.statusCategory === 'hadir' || s.statusCategory === 'terlambat')) ||
@@ -119,61 +114,58 @@ export default function MobileAdminMonitoringPage() {
 
   return (
     <div className="sp-page pb-8">
-      {/* 1. Header Bar */}
-      <section className="sp-hero sp-page-container pt-3.5 pb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Link
-            to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
-          >
+      <section className="sp-hero sp-page-container pt-3 pb-3">
+        <div className="flex items-center gap-3">
+          <Link to="/mobile/home" className="sp-icon-btn shrink-0" aria-label="Kembali">
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
-            <h1 className="font-headline-sm text-headline-sm text-sp-ink font-bold tracking-tight truncate">
+            <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
               Monitoring Kehadiran
             </h1>
-            <span className="font-label-sm text-label-sm text-primary-muted truncate">
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
               {unit?.nama || 'Unit Sekolah'} • {tanggalPanjang(hariIni)}
             </span>
           </div>
         </div>
       </section>
 
-      <div className="px-4 flex flex-col gap-3.5">
-        {/* 2. Grid KPI Ringkas */}
-        <div className="grid grid-cols-4 gap-2">
-          <div className="rounded-xl bg-card border border-border p-2.5 flex flex-col items-center justify-center shadow-2xs">
-            <span className="font-label-sm text-[11px] text-primary-muted font-medium">Total</span>
-            <span className="font-display-lg text-[20px] font-bold text-sp-ink leading-tight">{kpi.total}</span>
+      <div className="px-4 flex flex-col gap-4">
+        {/* KPI Bento Soft Ice-Blue */}
+        <section className="sp-card sp-bento-ice p-3.5">
+          <div className="grid grid-cols-4 gap-2">
+            {[
+              { label: 'Total', nilai: kpi.total, tone: 'text-sp-ink dark:text-white' },
+              { label: 'Hadir', nilai: kpi.hadir, tone: 'text-status-success-text' },
+              { label: 'Telat', nilai: kpi.terlambat, tone: 'text-status-warning-text' },
+              { label: 'Belum', nilai: kpi.belum, tone: 'text-slate-500 dark:text-slate-300' },
+            ].map((item) => (
+              <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col items-center justify-center">
+                <span className={`font-display-lg text-[19px] font-bold leading-tight tabular-nums ${item.tone}`}>
+                  {item.nilai}
+                </span>
+                <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+                  {item.label}
+                </span>
+              </div>
+            ))}
           </div>
-          <div className="rounded-xl bg-status-success-soft border border-status-success-border/80 p-2.5 flex flex-col items-center justify-center shadow-2xs">
-            <span className="font-label-sm text-[11px] text-status-success-text font-medium">Hadir</span>
-            <span className="font-display-lg text-[20px] font-bold text-status-success-bright leading-tight">{kpi.hadir}</span>
-          </div>
-          <div className="rounded-xl bg-status-warning-soft border border-status-warning-border/80 p-2.5 flex flex-col items-center justify-center shadow-2xs">
-            <span className="font-label-sm text-[11px] text-status-warning-text font-medium">Telat</span>
-            <span className="font-display-lg text-[20px] font-bold text-status-warning-bright leading-tight">{kpi.terlambat}</span>
-          </div>
-          <div className="rounded-xl bg-sp-surface-sunken border border-border p-2.5 flex flex-col items-center justify-center shadow-2xs">
-            <span className="font-label-sm text-[11px] text-muted-foreground font-medium">Belum</span>
-            <span className="font-display-lg text-[20px] font-bold text-foreground leading-tight">{kpi.belum}</span>
-          </div>
-        </div>
+        </section>
 
-        {/* 3. Search & Filter Bar */}
-        <div className="flex flex-col gap-2">
+        {/* Search Pill & Filter Bar */}
+        <div className="flex flex-col gap-2.5">
           <div className="relative">
-            <Icon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px]" />
+            <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[17px]" />
             <input
               type="text"
               placeholder="Cari nama guru / NIY…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-10 pl-9 pr-3 rounded-xl bg-card border border-border text-xs text-sp-ink placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 shadow-2xs transition-all"
+              className="w-full h-11 pl-11 pr-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[var(--sp-min-navy)] transition-all"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sp-x-scroll text-xs">
             {[
               { id: 'all', label: `Semua (${kpi.total})` },
               { id: 'hadir', label: `Hadir (${kpi.hadir + kpi.terlambat})` },
@@ -185,10 +177,10 @@ export default function MobileAdminMonitoringPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-full font-label-sm text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`px-3.5 py-2 rounded-full font-label-sm text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
                   activeFilter === tab.id
-                    ? 'bg-primary text-white shadow-2xs'
-                    : 'bg-card text-primary-muted border border-border hover:bg-accent'
+                    ? 'bg-[var(--sp-min-navy)] text-white'
+                    : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
                 }`}
               >
                 {tab.label}
@@ -197,42 +189,42 @@ export default function MobileAdminMonitoringPage() {
           </div>
         </div>
 
-        {/* 4. Daftar Staf */}
-        <div className="flex flex-col gap-2">
+        {/* Daftar Staf */}
+        <div className="flex flex-col gap-2.5">
           {filteredList.length === 0 ? (
-            <div className="rounded-2xl bg-card border border-border p-8 text-center flex flex-col items-center justify-center gap-2">
-              <Icon name="person_search" className="text-muted-foreground/50 text-[32px]" />
-              <p className="font-label-md text-foreground font-semibold">Tidak ada data pegawai</p>
-              <p className="text-xs text-muted-foreground">Tidak ada pegawai yang cocok dengan filter atau kata kunci ini.</p>
-            </div>
+            <EmptyState
+              ikon="person_search"
+              judul="Tidak ada data pegawai"
+              detail="Tidak ada pegawai yang cocok dengan filter atau kata kunci ini."
+            />
           ) : (
             filteredList.map((s) => (
               <div
                 key={s.id}
-                className="rounded-2xl bg-card border border-border p-3 flex items-center justify-between gap-3 shadow-2xs"
+                className="sp-list-card flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <StaffAvatar
                     staff={s}
                     size="w-10 h-10"
                     textClass="font-label-sm text-xs font-bold"
-                    ring="ring-1 ring-border"
+                    ring="ring-1 ring-[var(--sp-min-line)]"
                   />
                   <div className="flex flex-col min-w-0 flex-1">
-                    <span className="font-label-md text-xs font-bold text-sp-ink truncate">
+                    <span className="font-label-md text-[13px] font-bold text-sp-ink dark:text-white truncate">
                       {s.name}
                     </span>
-                    <span className="font-label-sm text-[11px] text-primary-muted truncate">
+                    <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       {s.role || 'Guru/Pegawai'} • NIY {s.niy}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex flex-col items-end shrink-0 gap-1">
-                  <span className={`px-2 py-0.5 rounded-full font-label-sm text-[10px] font-bold border ${s.statusColor}`}>
+                  <span className={`px-2.5 py-0.5 rounded-full font-label-sm text-[10.5px] font-semibold border ${s.statusColor}`}>
                     {s.statusLabel}
                   </span>
-                  <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                     {s.masuk ? `Masuk: ${s.masuk}` : 'Belum absen'}
                   </span>
                 </div>

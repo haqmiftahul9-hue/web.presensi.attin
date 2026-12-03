@@ -293,14 +293,14 @@ export function getMockDocumentSvg(leave = {}) {
     <!-- Kop Surat Yayasan / Sekolah -->
     <g transform="translate(60, 60)">
       <!-- Logo Mark -->
-      <circle cx="45" cy="45" r="40" fill="#323d8f"/>
+      <circle cx="45" cy="45" r="40" fill="#101f6a"/>
       <path d="M45 20 L65 65 L25 65 Z" fill="#ffffff" opacity="0.9"/>
       <circle cx="45" cy="48" r="8" fill="#f59e0b"/>
 
       <text x="105" y="35" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="800" fill="#1e293b" letter-spacing="1">YAYASAN AT-TIN SUMBAR</text>
-      <text x="105" y="58" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#3b82f6">${escapeXml(unit.toUpperCase())}</text>
+      <text x="105" y="58" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#101f6a">${escapeXml(unit.toUpperCase())}</text>
       <text x="105" y="78" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#64748b">Jl. Cendekia No. 41-47, Padang, Sumatera Barat • Telp: (0751) 890123</text>
-      <line x1="0" y1="105" x2="680" y2="105" stroke="#323d8f" stroke-width="3"/>
+      <line x1="0" y1="105" x2="680" y2="105" stroke="#101f6a" stroke-width="3"/>
       <line x1="0" y1="110" x2="680" y2="110" stroke="#cbd5e1" stroke-width="1"/>
     </g>
 

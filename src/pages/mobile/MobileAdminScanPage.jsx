@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
-  useSimPresOptional, selectUnitById, selectSelfStaff, addActivityLog,
+  useSimPresOptional, selectUnitById, addActivityLog,
 } from '../../store/simPresStore.jsx'
 import { cardQrValue, CARD_QR_PREFIX } from '../../data/employeeCard.js'
 import { jamDetik } from '../../data/presensiMobile.js'
@@ -35,7 +35,7 @@ export default function MobileAdminScanPage() {
   const [code, setCode] = useState('')
   const [staff, setStaff] = useState(null)
   const [pesan, setPesan] = useState('')
-  const [pesanTipe, setPesanTipe] = useState('info') // 'info' | 'success' | 'error'
+  const [pesanTipe, setPesanTipe] = useState('info')
   const [busy, setBusy] = useState(false)
   const [facing, setFacing] = useState('environment')
 
@@ -117,10 +117,6 @@ export default function MobileAdminScanPage() {
         setPesan(`Presensi masuk ${staff.name} berhasil dicatat pukul ${jam}.`)
         setPesanTipe('success')
       } else {
-        // Absen pulang hanya sah kalau presensi masuk hari ini sudah tercatat
-        // (aturan yang sama dipakai store). Tanpa pengecekan ini, store
-        // menolak aksi ini tanpa efek, tapi layar tetap menampilkan
-        // "berhasil dicatat" — padahal tidak ada yang tersimpan.
         if (!staff.masuk) {
           setPesan(`Presensi masuk ${staff.name} belum tercatat hari ini. Catat presensi masuk terlebih dahulu sebelum presensi pulang.`)
           setPesanTipe('error')
@@ -180,37 +176,33 @@ export default function MobileAdminScanPage() {
 
   return (
     <div className="sp-page pb-10">
-      {/* 1. Header Bar */}
-      <section className="sp-hero sp-page-container pt-3.5 pb-2">
-        <div className="flex items-center gap-2 mb-2">
-          <Link
-            to="/mobile/home"
-            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
-          >
+      <section className="sp-hero sp-page-container pt-3 pb-3">
+        <div className="flex items-center gap-3">
+          <Link to="/mobile/home" className="sp-icon-btn shrink-0" aria-label="Kembali">
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
-            <h1 className="font-headline-sm text-headline-sm text-sp-ink font-bold tracking-tight truncate">
+            <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
               Scan QR Presensi Pegawai
             </h1>
-            <span className="font-label-sm text-label-sm text-primary-muted truncate">
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
               Arahkan kamera ke QR/Barcode Kartu ID
             </span>
           </div>
           <button
             type="button"
             onClick={() => setFacing((f) => (f === 'environment' ? 'user' : 'environment'))}
-            className="w-8 h-8 rounded-xl bg-card border border-border flex items-center justify-center text-primary shadow-2xs active:scale-95"
+            className="sp-icon-btn w-10 h-10 rounded-full shrink-0 cursor-pointer"
             title="Ganti Kamera"
+            aria-label="Ganti Kamera"
           >
             <Icon name="flip_camera_ios" className="text-[18px]" />
           </button>
         </div>
       </section>
 
-      <div className="px-4 flex flex-col gap-3.5">
-        {/* 2. Jendela Kamera Scanner */}
-        <div className="relative aspect-4/3 w-full bg-black rounded-2xl overflow-hidden shadow-md flex items-center justify-center">
+      <div className="px-4 flex flex-col gap-4">
+        <div className="relative aspect-4/3 w-full bg-[#0f172a] rounded-[24px] overflow-hidden border border-[var(--sp-min-line)] flex items-center justify-center">
           <video
             ref={kamera.videoRef}
             playsInline
@@ -218,44 +210,41 @@ export default function MobileAdminScanPage() {
             className="w-full h-full object-cover"
           />
 
-          {/* Frame pembidik QR */}
           <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
-            <div className="w-48 h-48 border-2 border-dashed border-white/80 rounded-2xl relative shadow-2xl flex items-center justify-center">
-              <span className="w-full h-0.5 bg-status-success absolute shadow-sm animate-pulse" />
+            <div className="w-48 h-48 border-2 border-dashed border-white/75 rounded-2xl relative flex items-center justify-center">
+              <span className="w-full h-0.5 bg-white/80 absolute animate-pulse" />
             </div>
           </div>
 
-          <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 backdrop-blur-xs text-white text-[11px] font-medium pointer-events-none">
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[var(--sp-min-navy)]/85 backdrop-blur-xs text-white text-[11px] font-medium pointer-events-none">
             {facing === 'environment' ? 'Kamera Belakang' : 'Kamera Depan'}
           </span>
         </div>
 
-        {/* Input Manual Kode / NIY */}
         <form onSubmit={handleCariManual} className="flex gap-2">
           <input
             type="text"
             placeholder="Atau ketik NIY pegawai…"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="flex-1 h-10 px-3 rounded-xl bg-card border border-border text-xs text-sp-ink placeholder:text-muted-foreground focus:outline-none focus:border-primary shadow-2xs"
+            className="flex-1 h-11 px-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[var(--sp-min-navy)]"
           />
           <button
             type="submit"
-            className="h-10 px-4 py-2 rounded-xl bg-primary text-white font-label-md text-xs font-semibold shadow-2xs active:scale-95 transition-all"
+            className="sp-btn h-11 px-5 py-2 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-xs font-semibold active:scale-95 transition-all"
           >
             Cari
           </button>
         </form>
 
-        {/* Pesan status */}
         {pesan && (
           <div
-            className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+            className={`p-3.5 rounded-2xl border text-xs font-medium flex items-center gap-2 ${
               pesanTipe === 'success'
                 ? 'bg-status-success-soft text-status-success-bright border-status-success-border'
                 : pesanTipe === 'error'
                 ? 'bg-status-danger-soft text-status-danger-bright border-status-danger-border'
-                : 'bg-status-info-soft text-status-info-bright border-status-info-border'
+                : 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border-[var(--sp-min-ice-border)]'
             }`}
           >
             <Icon
@@ -266,37 +255,36 @@ export default function MobileAdminScanPage() {
           </div>
         )}
 
-        {/* 3. Kartu Hasil Deteksi Staf & Tombol Aksi */}
         {staff && (
-          <div className="rounded-2xl bg-card border border-border p-4 shadow-sm flex flex-col gap-3.5">
+          <div className="sp-card p-4 flex flex-col gap-3.5">
             <div className="flex items-center gap-3">
               <StaffAvatar
                 staff={staff}
                 size="w-12 h-12"
                 textClass="font-headline-sm text-sm font-bold"
-                ring="ring-2 ring-primary-soft"
+                ring="ring-1 ring-[var(--sp-min-line)]"
               />
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="font-headline-sm text-sm font-bold text-sp-ink truncate">
+                <span className="font-headline-sm text-[14.5px] font-bold leading-[1.3] text-sp-ink dark:text-white truncate">
                   {staff.name}
                 </span>
-                <span className="font-label-sm text-xs text-primary-muted truncate">
+                <span className="font-label-sm text-xs text-slate-500 dark:text-slate-400 leading-[1.35] truncate">
                   {staff.role || 'Guru/Pegawai'} • NIY {staff.niy}
                 </span>
-                <span className="font-label-sm text-[11px] text-primary font-medium">
+                <span className="font-label-sm text-[11px] text-[var(--sp-min-navy)] dark:text-blue-300 font-semibold leading-[1.3]">
                   {selectUnitById(state, staff.unitId)?.nama || '-'}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border text-xs">
-              <div className="p-2 rounded-xl bg-sp-surface-sunken border border-border flex flex-col">
-                <span className="text-[10px] text-muted-foreground">Jam Masuk</span>
-                <span className="font-bold text-sp-ink">{staff.masuk || '--:--'}</span>
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--sp-min-line)] text-xs">
+              <div className="sp-subtle-tile p-2.5 flex flex-col">
+                <span className="text-[10.5px] text-slate-500 dark:text-slate-400">Jam Masuk</span>
+                <span className="font-bold text-sp-ink dark:text-white tabular-nums mt-0.5">{staff.masuk || '--:--'}</span>
               </div>
-              <div className="p-2 rounded-xl bg-sp-surface-sunken border border-border flex flex-col">
-                <span className="text-[10px] text-muted-foreground">Jam Pulang</span>
-                <span className="font-bold text-sp-ink">{staff.pulang || '--:--'}</span>
+              <div className="sp-subtle-tile p-2.5 flex flex-col">
+                <span className="text-[10.5px] text-slate-500 dark:text-slate-400">Jam Pulang</span>
+                <span className="font-bold text-sp-ink dark:text-white tabular-nums mt-0.5">{staff.pulang || '--:--'}</span>
               </div>
             </div>
 
@@ -305,13 +293,13 @@ export default function MobileAdminScanPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => handlePresensi('masuk')}
-                className={`flex-1 py-2.5 rounded-xl font-label-md text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all ${
+                className={`sp-btn flex-1 py-2.5 rounded-full font-label-md text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
                   sudahMasuk
-                    ? 'bg-status-success-soft text-status-success-bright border border-status-success-border'
-                    : 'bg-status-success hover:bg-status-success text-white'
+                    ? 'bg-status-success-soft text-status-success-text border border-status-success-border'
+                    : 'bg-status-success text-white'
                 }`}
               >
-                <Icon name="login" className="text-[16px]" />
+                <Icon name="login" className="text-[15px]" />
                 <span>{sudahMasuk ? 'Update Masuk' : 'Presensi Masuk'}</span>
               </button>
 
@@ -319,13 +307,13 @@ export default function MobileAdminScanPage() {
                 type="button"
                 disabled={busy}
                 onClick={() => handlePresensi('pulang')}
-                className={`flex-1 py-2.5 rounded-xl font-label-md text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all ${
+                className={`sp-btn flex-1 py-2.5 rounded-full font-label-md text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
                   sudahPulang
-                    ? 'bg-primary-soft text-primary border border-primary-border'
-                    : 'bg-primary hover:bg-primary-strong text-white'
+                    ? 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border border-[var(--sp-min-ice-border)]'
+                    : 'bg-[var(--sp-min-navy)] text-white'
                 }`}
               >
-                <Icon name="logout" className="text-[16px]" />
+                <Icon name="logout" className="text-[15px]" />
                 <span>{sudahPulang ? 'Update Pulang' : 'Presensi Pulang'}</span>
               </button>
             </div>

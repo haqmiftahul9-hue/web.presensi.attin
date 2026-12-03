@@ -33,17 +33,17 @@
  */
 export const CARD_PALETTES = {
   blue: {
-    primary: '#2f3a8c',
-    primaryDeep: '#161c4a',
-    primaryStrong: '#0e1338',
-    accent: '#4f6ef7',
-    accentSoft: 'rgba(111, 139, 255, 0.42)',
-    soft: '#eef0fc',
-    border: '#d2dcfa',
-    muted: '#52608a',
+    primary: '#101f6a',
+    primaryDeep: '#091242',
+    primaryStrong: '#060c2e',
+    accent: '#3b5bdb',
+    accentSoft: 'rgba(59, 91, 219, 0.42)',
+    soft: '#edf0fb',
+    border: '#ced6f2',
+    muted: '#4a5682',
     ink: '#20243a',
     onPrimary: '#ffffff',
-    wave: '#24307e',
+    wave: '#0c1752',
     light: '#ffffff',
   },
   green: {

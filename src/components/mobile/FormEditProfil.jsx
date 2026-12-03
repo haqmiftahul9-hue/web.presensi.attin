@@ -11,43 +11,27 @@ import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageS
 import { useSimPresOptional } from '../../store/simPresStore.jsx'
 
 const FIELD =
-  'sp-field px-3.5 py-2.5 bg-card border border-input rounded-xl text-body-md text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all'
-const LABEL = 'font-label-sm text-label-sm text-on-surface-variant mb-2 block'
+  'sp-field px-3.5 py-2.5 bg-white dark:bg-card border border-[var(--sp-min-line)] rounded-2xl text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] focus:ring-2 focus:ring-[#101f6a]/15 transition-all'
+const LABEL = 'font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 block'
 
-/**
- * Form ubah data pribadi Guru/Pegawai.
- *
- * Yang bisa diubah: foto, nama lengkap, nomor HP, email, alamat, tempat lahir,
- * dan tanggal lahir. Sisanya (NIY, jabatan, unit, status kepegawaian)
- * ditampilkan terkunci — hanya Superadmin yang boleh mengubahnya.
- *
- * Pengiriman memakai aksi `UPDATE_STAFF_PROFILE`, yang kembali membuang field
- * terkunci di lapis store. Jadi menyembunyikan field di form ini bukan satu-
- * satunya pagar: aksi yang dikirim langsung tetap tidak bisa mengubah NIY.
- *
- * Perubahan ditulis ke data master `state.staff` yang sama dengan yang dibaca
- * Superadmin, jadi tidak ada salinan profil terpisah.
- */
 export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
   const ctx = useSimPresOptional()
   const dispatch = ctx?.dispatch
   const [isian, setIsian] = useState(() => isianAwalProfil(staff))
   const [foto, setFoto] = useState(staff?.[FIELD_FOTO.key] || '')
-  const [fotoDiubah, setFotoDiubah] = useState(false)
+  const [, setFotoDiubah] = useState(false)
   const [galat, setGalat] = useState({})
   const [pesan, setPesan] = useState('')
   const [sibuk, setSibuk] = useState(false)
   const [uploadingFoto, setUploadingFoto] = useState(false)
   const inputFoto = useRef(null)
 
-  // Selaraskan foto saat data staff berubah di store
   useEffect(() => {
     if (staff?.foto !== undefined) {
       setFoto(staff.foto || '')
     }
   }, [staff?.foto])
 
-  /** Pratinjau perubahan sebelum disimpan, supaya jelas apa yang akan berubah. */
   const ringkasan = ringkasPerubahanProfil(
     ambilPerubahanProfil(staff, { ...isian, foto }).perubahan,
   )
@@ -149,22 +133,18 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
   }
 
   return (
-    // Padding horizontal 16px dipegang oleh pembungkus menu di halaman Profil,
-    // supaya form ini sejajar dengan baris menu lain dan tidak menambah lapis
-    // padding kedua.
     <form onSubmit={simpan} className="pb-4 -mt-1 animate-sp-rise" noValidate>
-      <div className="rounded-2xl bg-surface-container-low p-4 flex flex-col gap-4">
-        {/* Foto */}
+      <div className="rounded-[20px] bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] p-4 flex flex-col gap-4">
         <div className="flex flex-col items-center gap-3">
           {foto ? (
             <img
               src={foto}
               alt={`Foto ${staff?.name || ''}`}
-              className="w-28 h-28 rounded-2xl object-cover border border-outline-variant/40 shadow-sm"
+              className="w-24 h-24 rounded-full object-cover border border-black/10 dark:border-white/10"
             />
           ) : (
-            <div className="w-28 h-28 rounded-2xl bg-surface-container flex items-center justify-center">
-              <Icon name="person" className="text-[40px] text-outline" />
+            <div className="w-24 h-24 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] flex items-center justify-center">
+              <Icon name="person" className="text-[36px] text-slate-400" />
             </div>
           )}
           <div className="flex flex-col items-center gap-2">
@@ -173,11 +153,11 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
                 type="button"
                 onClick={() => inputFoto.current?.click()}
                 disabled={uploadingFoto || sibuk}
-                className="sp-press sp-btn px-4 py-2.5 bg-primary hover:bg-primary-strong text-white rounded-xl shadow-xs font-label-md text-label-md flex items-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                className="sp-press sp-btn px-4 py-2 bg-[var(--sp-min-navy)] text-white rounded-full font-label-md text-xs font-semibold flex items-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
               >
                 <Icon
                   name={uploadingFoto ? 'hourglass_top' : 'photo_camera'}
-                  className={`text-[18px] shrink-0 ${uploadingFoto ? 'animate-spin' : ''}`}
+                  className={`text-[16px] shrink-0 ${uploadingFoto ? 'animate-spin' : ''}`}
                 />
                 <span>{uploadingFoto ? 'Menyimpan...' : (foto ? 'Ganti foto' : 'Unggah foto')}</span>
               </button>
@@ -186,9 +166,9 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
                   type="button"
                   onClick={hapusFoto}
                   disabled={uploadingFoto || sibuk}
-                  className="sp-press sp-btn px-4 py-2.5 bg-status-danger hover:bg-status-danger text-white rounded-xl shadow-xs font-label-md text-label-md flex items-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                  className="sp-press sp-btn px-4 py-2 bg-status-danger-soft text-status-danger-text border border-status-danger-border rounded-full font-label-md text-xs font-semibold flex items-center gap-1.5 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
                 >
-                  <Icon name="delete" className="text-[18px] shrink-0" />
+                  <Icon name="delete" className="text-[16px] shrink-0" />
                   <span>Hapus foto</span>
                 </button>
               )}
@@ -200,14 +180,13 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
               onChange={pilihFoto}
               className="sr-only"
             />
-            <span className="font-label-sm text-label-sm text-on-surface-variant text-center">
+            <span className="font-label-sm text-[11px] text-slate-500 text-center">
               JPG/PNG/WebP, maksimal {Math.round(MAKS_FOTO_BYTES / (1024 * 1024))} MB
             </span>
-            {galat.foto && <span className="font-label-sm text-label-sm text-status-danger-text">{galat.foto}</span>}
+            {galat.foto && <span className="font-label-sm text-[11px] text-status-danger-text">{galat.foto}</span>}
           </div>
         </div>
 
-        {/* Field yang boleh diubah */}
         {FIELD_PROFIL.map((field) => (
           <div key={field.key}>
             <label className={LABEL} htmlFor={`profil-${field.key}`}>
@@ -236,39 +215,37 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
               />
             )}
             {galat[field.key] && (
-              <span className="font-label-sm text-label-sm text-status-danger-text mt-1 block">{galat[field.key]}</span>
+              <span className="font-label-sm text-[11px] text-status-danger-text mt-1 block">{galat[field.key]}</span>
             )}
           </div>
         ))}
 
-        {/* Field terkunci: hanya Superadmin. */}
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-surface-container p-4">
-          <span className="flex items-center gap-1.5 font-label-md text-label-md text-on-surface-variant">
-            <Icon name="lock" className="text-[16px] shrink-0" />
+        <div className="flex flex-col gap-2.5 rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] p-3.5">
+          <span className="flex items-center gap-1.5 font-label-md text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <Icon name="lock" className="text-[15px] shrink-0" />
             Hanya Superadmin yang dapat mengubah
           </span>
           {FIELD_TERKUNCI.map((f) => (
             <div key={f.key} className="flex items-center justify-between gap-3">
-              <span className="font-label-sm text-label-sm text-on-surface-variant">{f.label}</span>
-              <span className="font-body-sm text-body-sm text-on-surface-variant text-right min-w-0 truncate">
+              <span className="font-label-sm text-[11px] text-slate-500">{f.label}</span>
+              <span className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-medium text-right min-w-0 truncate">
                 {nilaiTerkunci(staff, unit, f.key)}
               </span>
             </div>
           ))}
         </div>
 
-        {/* Pratinjau perubahan */}
-        <div className="rounded-2xl bg-surface-container p-4 flex flex-col gap-1">
-          <span className="font-label-sm text-label-sm text-on-surface-variant">Yang akan berubah</span>
-          <p className="font-body-sm text-body-sm text-on-surface leading-snug">{ringkasan}</p>
+        <div className="rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] p-3.5 flex flex-col gap-1">
+          <span className="font-label-sm text-[11px] text-slate-500">Yang akan berubah</span>
+          <p className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 leading-snug">{ringkasan}</p>
         </div>
 
         {pesan && (
           <p
             role="status"
-            className="rounded-2xl bg-surface-container-lowest border border-outline-variant/40 px-3.5 py-3 font-body-sm text-body-sm text-on-surface flex items-start gap-2 leading-snug"
+            className="rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] px-3.5 py-3 font-body-sm text-[12px] text-sp-ink dark:text-slate-200 flex items-start gap-2 leading-snug"
           >
-            <Icon name="info" className="text-[16px] mt-0.5 shrink-0 text-secondary" />
+            <Icon name="info" className="text-[15px] mt-0.5 shrink-0 text-[var(--sp-min-navy)] dark:text-blue-300" />
             <span>{pesan}</span>
           </p>
         )}
@@ -277,21 +254,21 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
           <button
             type="button"
             onClick={onBatal}
-            className="sp-btn flex-1 py-3 bg-muted hover:bg-accent text-foreground font-label-md text-label-md font-semibold rounded-xl border border-border active:scale-[0.98] transition-all"
+            className="sp-btn flex-1 py-3 bg-white dark:bg-card text-sp-ink dark:text-white font-label-md text-[13px] font-semibold rounded-full border border-[var(--sp-min-line)] active:scale-[0.98] transition-all"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={sibuk}
-            className="sp-btn flex-1 py-3 bg-primary hover:bg-primary-strong text-white font-label-md text-label-md font-semibold rounded-xl shadow-md flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60"
+            className="sp-btn flex-1 py-3 bg-[var(--sp-min-navy)] text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60"
           >
-            {sibuk ? <Spinner /> : <Icon name="save" className="text-[18px] shrink-0" />}
+            {sibuk ? <Spinner /> : <Icon name="save" className="text-[17px] shrink-0" />}
             {sibuk ? 'Menyimpan...' : 'Simpan'}
           </button>
         </div>
 
-        <p className="text-center font-label-sm text-label-sm text-on-surface-variant leading-snug">
+        <p className="text-center font-label-sm text-[11px] text-slate-500 leading-snug">
           Perubahan untuk {getEmployeeGreeting(staff, { unit })} langsung terlihat di portal Superadmin.
         </p>
       </div>

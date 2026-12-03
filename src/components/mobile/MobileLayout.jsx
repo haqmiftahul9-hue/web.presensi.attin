@@ -1,25 +1,17 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect } from 'react'
 import { NavLink, Outlet, Navigate, useLocation } from 'react-router-dom'
 import Icon from '../Icon.jsx'
 import ChangePasswordGate from '../ChangePasswordGate.jsx'
 import {
   useSimPres, selectSelfStaff, selectAppMode, selectAppHomePath, MODE_MOBILE,
   selectCurrentUserRole, selectMustChangePassword, hasPermission,
-  ROUTE_MENU_KEYS, normalisasiRole,
-  ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI, ROLE_GURU,
+  normalisasiRole, ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
 import MobileErrorBoundary from './MobileErrorBoundary.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
 import { GlassTopBar, MobileAppShell } from './AppShell.jsx'
 import { prewarmGeolocation } from '../../hooks/useGeofence.js'
 
-// Navigasi bottom modul mobile mengunci 5 menu utama yang ergonomis dan konsisten
-// untuk seluruh pengguna mobile (baik Guru/Pegawai maupun yang diberi tugas tambahan
-// sebagai Kepala Sekolah atau Admin Unit):
-// Beranda, Riwayat, Presensi (FAB tengah), Izin/Cuti, Profil.
-//
-// Tambahan fitur khusus pimpinan / operasional admin (Kepala Sekolah & Admin Unit)
-// disajikan secara elegan berupa Card khusus di halaman Beranda tepat di atas Menu Cepat.
 const MOBILE_NAV_ITEMS = [
   { to: '/mobile/home', label: 'Beranda', icon: 'home', end: true },
   { to: '/mobile/riwayat', label: 'Riwayat', icon: 'calendar_month' },
@@ -28,24 +20,6 @@ const MOBILE_NAV_ITEMS = [
   { to: '/mobile/profil', label: 'Profil', icon: 'person' },
 ]
 
-function buildNavItems() {
-  return MOBILE_NAV_ITEMS
-}
-
-/**
- * Kerangka aplikasi mobile untuk role Guru/Pegawai: device shell, bar atas
- * melayang di dalam hero, konten yang bisa digulir, dan bottom navigation
- * berupa kartu putih melayang.
- *
- * Seluruh modul dibungkus `MobileAppShell` sehingga lebarnya berhenti di
- * 430px: di desktop ia tampil sebagai pratinjau perangkat di tengah layar,
- * sedangkan di HP (<=430px) shell melar mengikuti layar. Karena itu bottom
- * navigation memakai `position: absolute` terhadap kolom aplikasi — kalau
- * `fixed`, ia akan melebar mengikuti viewport laptop dan keluar dari shell.
- *
- * Role portal yang membuka path /mobile/* dialihkan ke beranda desktop-nya di
- * sini, jadi tidak mungkin ada dua bentuk aplikasi yang tampil bersamaan.
- */
 function MobileLayout() {
   const { state } = useSimPres()
   const location = useLocation()
@@ -54,12 +28,9 @@ function MobileLayout() {
 
   const navItems = MOBILE_NAV_ITEMS
 
-  // Mengunci scroll dokumen luar agar pengguliran terpusat 100% pada kontainer mobile
-  // tanpa konflik scroll atau jitter address bar di smartphone.
   useEffect(() => {
     document.documentElement.classList.add('sp-mobile-active')
     document.body.classList.add('sp-mobile-active')
-    // Prapemanasan satelit GPS di latar belakang agar presensi berlangsung instan
     prewarmGeolocation()
     return () => {
       document.documentElement.classList.remove('sp-mobile-active')
@@ -67,7 +38,6 @@ function MobileLayout() {
     }
   }, [])
 
-  // Terapkan preferensi tampilan (ukuran font) yang tersimpan (dark mode dikelola oleh ThemeProvider).
   useEffect(() => {
     try {
       const scale = localStorage.getItem('simpres.fontScale')
@@ -77,8 +47,6 @@ function MobileLayout() {
     }
   }, [])
 
-  // Setiap kali berpindah tab, halaman dimulai dari atas — perilaku yang
-  // familier di aplikasi native, bukan menyisakan posisi scroll lama.
   useEffect(() => {
     const isi = document.querySelector('[data-mobile-scroll]')
     if (isi) isi.scrollTo({ top: 0, behavior: 'instant' })
@@ -91,23 +59,11 @@ function MobileLayout() {
 
   return (
     <MobileAppShell>
-      {/* Kolom aplikasi: mengisi tinggi shell, jadi bottom navigation dan
-          bar atas selalu terlihat tanpa keluar dari bingkai perangkat. */}
       <div className="sp-mobile-column text-body-md text-on-surface">
-        {/* Bar atas melayang di atas konten (bukan ikut flow), jadi konten
-            menyisakan ruang lewat `pt-16` pada `main` di bawah. Transparan-glass
-            karena hero setiap halaman berwarna gelap, jadi kontrasnya selalu aman. */}
         <header className="sp-mobile-header sp-hide-print pt-safe">
           <GlassTopBar staff={selectSelfStaff(state)} />
         </header>
 
-        {/* Konten: satu-satunya wadah scroll di dalam shell.
-            - `pt-16`: ruang untuk bar atas yang melayang (64px), ditambah
-              tinggi notch/status bar yang ditambahkan `.sp-mobile-main` dari CSS.
-            - `padding-bottom` safe-area handled CSS.
-            - Spacer `sp-nav-space` di akhir konten menyisakan ruang agar kartu
-              navigasi tidak menutupi baris terakhir dan halaman tetap bisa
-              digulir sampai paling bawah. */}
         <main data-mobile-scroll className="sp-mobile-main pt-16">
           <MobileErrorBoundary resetKey={location.pathname}>
             <Outlet />
@@ -116,9 +72,6 @@ function MobileLayout() {
           <div className="sp-nav-space" aria-hidden="true" />
         </main>
 
-        {/* Navigasi bawah: mengambang 16px dari tepi shell, tinggi 76px,
-            radius 26px. Isinya satu baris horizontal (sp-nav-row) berisi
-            lima menu dengan tombol presensi menonjol di tengah. */}
         <nav className="sp-mobile-nav sp-hide-print sp-nav-float" aria-label="Navigasi utama">
           <div className="sp-nav-row">
             {navItems.map((item) => (
@@ -127,7 +80,7 @@ function MobileLayout() {
                 to={item.to}
                 end={item.end}
                 data-path={item.to}
-                className={({ isActive }) =>
+                className={() =>
                   `sp-nav-float-item ${item.isCenter ? 'sp-nav-center' : ''}`
                 }
               >
@@ -137,12 +90,12 @@ function MobileLayout() {
                       <span className={`sp-nav-center-btn ${isActive ? 'sp-nav-center-active' : ''}`}>
                         <Icon
                           name={item.icon}
-                          className="text-white text-[26px]"
+                          className="text-white text-[24px]"
                         />
                       </span>
                       <span
-                        className={`font-label-sm text-[10px] sm:text-[11px] font-bold ${
-                          isActive ? 'text-primary' : 'text-primary-muted dark:text-slate-400'
+                        className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight ${
+                          isActive ? 'text-[var(--sp-min-navy)] dark:text-blue-200 font-bold' : 'text-slate-500 dark:text-slate-400 font-medium'
                         }`}
                       >
                         {item.label}
@@ -153,17 +106,17 @@ function MobileLayout() {
                       <span className="relative flex items-center justify-center">
                         <Icon
                           name={item.icon}
-                          className={`text-[21px] ${isActive ? 'text-white' : 'text-primary-muted dark:text-slate-400'}`}
+                          className={`text-[20px] ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`}
                         />
                         {Boolean(item.badge && item.badge > 0) && (
-                          <span className="absolute -top-1.5 -right-2 bg-status-danger text-white text-[9px] font-bold min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center shadow-xs">
+                          <span className="absolute -top-1.5 -right-2 bg-status-danger text-white text-[9px] font-bold min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center">
                             {item.badge > 99 ? '99+' : item.badge}
                           </span>
                         )}
                       </span>
                       <span
-                        className={`font-label-sm text-[10.5px] sm:text-[11.5px] leading-tight truncate max-w-full px-0.5 ${
-                          isActive ? 'text-white font-semibold' : 'text-primary-muted dark:text-slate-400'
+                        className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight truncate max-w-full px-0.5 ${
+                          isActive ? 'text-white font-semibold' : 'text-slate-500 dark:text-slate-400 font-medium'
                         }`}
                       >
                         {item.label}
@@ -176,8 +129,6 @@ function MobileLayout() {
           </div>
         </nav>
 
-        {/* Ajakan pasang aplikasi. Hanya di modul mobile, jadi dashboard admin
-            tetap web murni. */}
         <InstallPrompt />
       </div>
     </MobileAppShell>

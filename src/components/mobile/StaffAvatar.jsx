@@ -23,20 +23,23 @@ function StaffAvatar({
     setGagalMuat(false)
   }, [foto])
 
+  // Normalisasi class size untuk mencegah layout blowout
+  const safeSize = size || 'w-12 h-12'
+
   if (foto && !gagalMuat) {
     return (
       <img
         src={foto}
         alt={nama}
         onError={() => setGagalMuat(true)}
-        className={`${size} ${ring} rounded-full object-cover bg-surface-container shrink-0 ${className}`}
+        className={`${safeSize} ${ring} rounded-full object-cover bg-surface-container shrink-0 aspect-square max-w-full ${className}`}
       />
     )
   }
 
   return (
     <div
-      className={`${size} ${ring} rounded-full bg-primary flex items-center justify-center text-on-primary shrink-0 ${textClass} ${className}`}
+      className={`${size} ${ring} rounded-full bg-[var(--sp-min-navy)] flex items-center justify-center text-white shrink-0 ${textClass} ${className}`}
       title={nama}
     >
       {initialsOf(nama)}

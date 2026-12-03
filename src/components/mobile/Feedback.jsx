@@ -1,9 +1,5 @@
 import Icon from '../Icon.jsx'
-// Status tampilan bersama untuk modul mobile: memuat, kosong, dan gagal.
-// Semuanya berupa kartu penuh dengan aksi pemulihan, supaya tidak pernah ada
-// halaman yang hanya menampilkan teks kecil atau layar putih kosong.
 
-/** Indikator kerja kecil untuk dipakai di dalam kartu atau tombol. */
 function Spinner({ className = 'w-4 h-4' }) {
   return (
     <Icon
@@ -15,14 +11,13 @@ function Spinner({ className = 'w-4 h-4' }) {
   )
 }
 
-/** Placeholder kartu selagi data arrives — bentuknya mengikuti kartu asli. */
 function Skeleton({ className = 'h-4 w-full', lines = 1 }) {
   return (
-    <div className="flex flex-col gap-2" aria-hidden="true">
+    <div className="flex flex-col gap-2.5" aria-hidden="true">
       {Array.from({ length: lines }).map((_, i) => (
         <div
           key={i}
-          className={`${className} rounded-lg bg-surface-container animate-sp-pulse`}
+          className={`${className} rounded-xl bg-[var(--sp-min-muted)] sp-pulse`}
           style={i > 0 ? { opacity: 1 - i * 0.18 } : undefined}
         />
       ))}
@@ -30,15 +25,14 @@ function Skeleton({ className = 'h-4 w-full', lines = 1 }) {
   )
 }
 
-/** Layar memuat: judul singkat + skeleton, dipakai selagi izin kamera/GPS. */
 function LoadingState({ judul = 'Memuat data…', detail, lines = 3 }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 text-secondary">
+      <div className="flex items-center gap-2 text-sp-ink dark:text-slate-100">
         <Spinner />
-        <span className="font-body-md-medium text-body-md-medium text-on-surface">{judul}</span>
+        <span className="font-body-md-medium text-body-md-medium font-semibold">{judul}</span>
       </div>
-      {detail && <span className="font-body-sm text-body-sm text-on-surface-variant">{detail}</span>}
+      {detail && <span className="font-body-sm text-body-sm text-slate-500 dark:text-slate-400">{detail}</span>}
       <div className="sp-card p-4">
         <Skeleton lines={lines} />
       </div>
@@ -46,34 +40,32 @@ function LoadingState({ judul = 'Memuat data…', detail, lines = 3 }) {
   )
 }
 
-/** Layar kosong: tidak ada data, tapi sistem sehat. */
 function EmptyState({ ikon = 'inbox', judul, detail, aksi }) {
   return (
-    <div className="sp-card p-6 flex flex-col items-center text-center gap-2">
-      <span className="w-12 h-12 rounded-full bg-surface-container flex items-center justify-center">
-        <Icon name={ikon} className="text-[24px] text-on-surface-variant" />
+    <div className="sp-card p-6 flex flex-col items-center text-center gap-2.5">
+      <span className="w-12 h-12 rounded-full bg-[var(--sp-min-muted)] flex items-center justify-center">
+        <Icon name={ikon} className="text-[22px] text-slate-500 dark:text-slate-400" />
       </span>
-      <span className="font-body-md-medium text-body-md-medium text-on-surface">{judul}</span>
-      {detail && <span className="font-body-sm text-body-sm text-on-surface-variant leading-snug">{detail}</span>}
+      <span className="font-headline-sm text-[15px] font-bold text-sp-ink dark:text-white">{judul}</span>
+      {detail && <span className="font-body-sm text-body-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">{detail}</span>}
       {aksi}
     </div>
   )
 }
 
-/** Layar gagal: ada yang salah, selalu ada jalan keluar (aksi pemulihan). */
 function ErrorState({ ikon = 'error_outline', judul = 'Terjadi kesalahan', detail, onCoba }) {
   return (
-    <div className="sp-card p-5 flex flex-col items-center text-center gap-2.5 border-error/30">
-      <span className="w-12 h-12 rounded-full bg-error-container flex items-center justify-center">
-        <Icon name={ikon} className="text-[24px] text-on-error-container" />
+    <div className="sp-card p-5 flex flex-col items-center text-center gap-2.5">
+      <span className="w-12 h-12 rounded-full bg-status-danger-soft flex items-center justify-center">
+        <Icon name={ikon} className="text-[22px] text-status-danger-text" />
       </span>
-      <span className="font-body-md-medium text-body-md-medium text-on-surface">{judul}</span>
-      {detail && <span className="font-body-sm text-body-sm text-on-surface-variant leading-snug">{detail}</span>}
+      <span className="font-headline-sm text-[15px] font-bold text-sp-ink dark:text-white">{judul}</span>
+      {detail && <span className="font-body-sm text-body-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs">{detail}</span>}
       {onCoba && (
         <button
           type="button"
           onClick={onCoba}
-          className="sp-press sp-btn mt-1 px-4 py-2.5 bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-1.5"
+          className="sp-press sp-btn mt-1 px-5 py-2.5 bg-[var(--sp-min-navy)] text-white rounded-full font-label-md text-label-md font-semibold flex items-center justify-center gap-1.5"
         >
           <Icon name="refresh" className="text-[16px]" />
           Coba lagi

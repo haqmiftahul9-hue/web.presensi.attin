@@ -4,8 +4,8 @@
 
 @layer base {
   :root {
-    --background: #f3f5fc;
-    --background-rgb: 243 245 252;
+    --background: #f5f7fc;
+    --background-rgb: 245 247 252;
     --foreground: #20243a;
     --foreground-rgb: 32 36 58;
     --card: #ffffff;
@@ -14,63 +14,63 @@
     --popover: #ffffff;
     --popover-rgb: 255 255 255;
     --popover-foreground: #20243a;
-    --primary: #323d8f;
-    --primary-rgb: 50 61 143;
-    --primary-solid: #323d8f;
-    --primary-solid-rgb: 50 61 143;
+    --primary: #101f6a;
+    --primary-rgb: 16 31 106;
+    --primary-solid: #101f6a;
+    --primary-solid-rgb: 16 31 106;
     --primary-foreground: #ffffff;
     --primary-foreground-rgb: 255 255 255;
-    --primary-soft: #eef0fc;
-    --primary-soft-rgb: 238 240 252;
-    --primary-border: #d2dcfa;
-    --primary-border-rgb: 210 220 250;
-    --primary-muted: #52608a;
-    --primary-muted-rgb: 82 96 138;
-    --primary-strong: #1c2254;
-    --primary-strong-rgb: 28 34 84;
-    --secondary: #f3f5fc;
-    --secondary-rgb: 243 245 252;
-    --secondary-foreground: #323d8f;
-    --secondary-foreground-rgb: 50 61 143;
-    --muted: #f3f5fc;
-    --muted-rgb: 243 245 252;
+    --primary-soft: #edf0fb;
+    --primary-soft-rgb: 237 240 251;
+    --primary-border: #ced6f2;
+    --primary-border-rgb: 206 214 242;
+    --primary-muted: #4a5682;
+    --primary-muted-rgb: 74 86 130;
+    --primary-strong: #091242;
+    --primary-strong-rgb: 9 18 66;
+    --secondary: #f5f7fc;
+    --secondary-rgb: 245 247 252;
+    --secondary-foreground: #101f6a;
+    --secondary-foreground-rgb: 16 31 106;
+    --muted: #f5f7fc;
+    --muted-rgb: 245 247 252;
     --muted-foreground: #56607a;
     --muted-foreground-rgb: 86 96 122;
-    --accent: #eef0fc;
-    --accent-rgb: 238 240 252;
-    --accent-foreground: #1c2254;
-    --accent-foreground-rgb: 28 34 84;
+    --accent: #edf0fb;
+    --accent-rgb: 237 240 251;
+    --accent-foreground: #091242;
+    --accent-foreground-rgb: 9 18 66;
     --destructive: #dc2626;
     --destructive-rgb: 220 38 38;
     --destructive-foreground: #ffffff;
     --destructive-foreground-rgb: 255 255 255;
-    --border: #d2dcfa;
-    --border-rgb: 210 220 250;
-    --input: #d2dcfa;
-    --input-rgb: 210 220 250;
-    --ring: #323d8f;
-    --ring-rgb: 50 61 143;
-    --chart-1: #323d8f;
-    --chart-2: #4352b8;
-    --chart-3: #283273;
-    --chart-4: #1c2254;
-    --chart-5: #6366f1;
+    --border: #d4dcf4;
+    --border-rgb: 212 220 244;
+    --input: #d4dcf4;
+    --input-rgb: 212 220 244;
+    --ring: #101f6a;
+    --ring-rgb: 16 31 106;
+    --chart-1: #101f6a;
+    --chart-2: #253ba1;
+    --chart-3: #0c1752;
+    --chart-4: #091242;
+    --chart-5: #4f65cc;
     --sidebar: #ffffff;
     --sidebar-rgb: 255 255 255;
     --sidebar-foreground: #20243a;
     --sidebar-foreground-rgb: 32 36 58;
-    --sidebar-primary: #323d8f;
-    --sidebar-primary-rgb: 50 61 143;
+    --sidebar-primary: #101f6a;
+    --sidebar-primary-rgb: 16 31 106;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-primary-foreground-rgb: 255 255 255;
-    --sidebar-accent: #eef0fc;
-    --sidebar-accent-rgb: 238 240 252;
-    --sidebar-accent-foreground: #1c2254;
-    --sidebar-accent-foreground-rgb: 28 34 84;
-    --sidebar-border: #d2dcfa;
-    --sidebar-border-rgb: 210 220 250;
-    --sidebar-ring: #323d8f;
-    --sidebar-ring-rgb: 50 61 143;
+    --sidebar-accent: #edf0fb;
+    --sidebar-accent-rgb: 237 240 251;
+    --sidebar-accent-foreground: #091242;
+    --sidebar-accent-foreground-rgb: 9 18 66;
+    --sidebar-border: #d4dcf4;
+    --sidebar-border-rgb: 212 220 244;
+    --sidebar-ring: #101f6a;
+    --sidebar-ring-rgb: 16 31 106;
     --sp-surface-rgb: 255 255 255;
     --sp-surface-sunken-rgb: 244 246 251;
     --sp-surface-container-rgb: 236 238 241;
@@ -113,20 +113,20 @@
     --popover: #171c28;
     --popover-rgb: 23 28 40;
     --popover-foreground: #f1f5f9;
-    --primary: #818cf8;
-    --primary-rgb: 129 140 248;
-    --primary-solid: #3b49b8;
-    --primary-solid-rgb: 59 73 184;
+    --primary: #7e92f2;
+    --primary-rgb: 126 146 242;
+    --primary-solid: #101f6a;
+    --primary-solid-rgb: 16 31 106;
     --primary-foreground: #ffffff;
     --primary-foreground-rgb: 255 255 255;
-    --primary-soft: #171f38;
-    --primary-soft-rgb: 23 31 56;
-    --primary-border: #26324d;
-    --primary-border-rgb: 38 50 77;
+    --primary-soft: #141c3d;
+    --primary-soft-rgb: 20 28 61;
+    --primary-border: #243166;
+    --primary-border-rgb: 36 49 102;
     --primary-muted: #a5b4fc;
     --primary-muted-rgb: 165 180 252;
-    --primary-strong: #1e2761;
-    --primary-strong-rgb: 30 39 97;
+    --primary-strong: #0b164d;
+    --primary-strong-rgb: 11 22 77;
     --secondary: #171c28;
     --secondary-rgb: 23 28 40;
     --secondary-foreground: #e2e8f0;
@@ -749,7 +749,7 @@ main > :last-child {
   --mobile-line: rgba(197, 198, 206, 0.55);
 }
 
-/* Kartu putih seragam: radius 20px + shadow lembut, sesuai tema SIMPEG.
+/* Kartu putih seragam: radius 24px + bayangan ultra-difus minimalis.
  * Mobile: width 100%, box-sizing border-box.
  *
  * Padding horizontal dimiliki kartu (bukan utility per komponen) supaya tidak
@@ -765,15 +765,81 @@ main > :last-child {
   width: 100%;
   box-sizing: border-box;
   background: var(--sp-surface, #ffffff);
-  border-radius: 20px;
-  box-shadow: 0 4px 20px -8px var(--sp-shadow, rgba(50, 61, 143, 0.08)), 0 1px 3px 0 rgba(0, 0, 0, 0.04);
-  border: 1px solid var(--primary-border, #d2dcfa);
+  border-radius: 24px;
+  box-shadow: 0 4px 20px -6px rgba(16, 31, 106, 0.05), 0 1px 2px 0 rgba(16, 31, 106, 0.03);
+  border: 1px solid var(--sp-min-line, #e4e8f4);
   padding-inline: var(--mobile-card-pad-inline);
 }
 
 .dark .sp-card {
-  background: var(--sp-surface, #18202f);
-  border-color: var(--primary-border, #2d3748);
+  background: var(--sp-surface, #111622);
+  border-color: var(--sp-min-line, #1e2738);
+}
+
+/* Permukaan Bento Soft Royal Ice (harmonisasi #101f6a) */
+.sp-card.sp-bento-ice,
+.sp-bento-ice {
+  background: var(--sp-min-ice, #eaeefa);
+  border-color: var(--sp-min-ice-border, #ced7f3);
+  box-shadow: none;
+}
+
+.dark .sp-card.sp-bento-ice,
+.dark .sp-bento-ice {
+  background: var(--sp-min-ice, #121a3a) !important;
+  border-color: var(--sp-min-ice-border, #223069) !important;
+  box-shadow: none !important;
+}
+
+/* Sub-kotak putih bersih di dalam Bento Ice */
+.sp-bento-tile {
+  background: var(--sp-min-ice-tile, #ffffff);
+  border-radius: 18px;
+  border: 1px solid rgba(206, 215, 243, 0.7);
+}
+
+.dark .sp-bento-tile {
+  background: rgba(15, 22, 38, 0.85);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Sub-kotak netral halus di dalam kartu putih */
+.sp-subtle-tile {
+  background: var(--sp-min-muted, #f1f3fa);
+  border-radius: 16px;
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+}
+
+.dark .sp-subtle-tile {
+  background: #161d2b;
+  border-color: #1f293d;
+}
+
+/* Tombol ikon bulat bersih (acuan lonceng, back, & filter pada referensi) */
+.sp-icon-btn {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: 9999px;
+  background: var(--sp-surface, #ffffff);
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+  color: var(--sp-ink, #0f172a);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px -2px rgba(16, 31, 106, 0.07);
+  transition: transform 0.14s ease-out, background-color 0.14s ease-out;
+}
+
+.sp-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.dark .sp-icon-btn {
+  background: var(--card, #111622);
+  border-color: var(--sp-min-line, #1e2738);
+  color: var(--foreground, #f1f5f9);
 }
 
 /* Kartu yang isinya menempel penuh (baris menu, accordion): padding kartu
@@ -792,7 +858,7 @@ main > :last-child {
   justify-content: space-between;
   gap: var(--mobile-space-2);
   padding-bottom: var(--mobile-space-3);
-  border-bottom: 1px solid var(--mobile-line);
+  border-bottom: 1px solid var(--sp-min-line, #ebeef4);
 }
 
 /* Kepala kartu tanpa divider (judul seksi di dalam kartu). */
@@ -881,21 +947,30 @@ main > :last-child {
    ========================================================================== */
 
 :root {
-  --sp-navy: var(--primary-strong, #181d48);
-  --sp-navy-2: var(--primary, #323d8f);
-  --sp-navy-3: var(--primary-strong, #283273);
-  --sp-navy-light: #4352b8;
-  --sp-accent: var(--primary, #323d8f);
-  --sp-primary-soft: var(--primary-soft, #eef0fc);
-  --sp-bg-main: #f3f5fc;
-  --sp-ink: #20243a;
-  --sp-muted: var(--primary-muted, #77819a);
-  --sp-line: var(--primary-border, #d2dcfa);
-  --sp-shadow: rgba(50, 61, 143, 0.08);
+  --sp-navy: var(--primary-strong, #101f6a);
+  --sp-navy-2: var(--primary, #101f6a);
+  --sp-navy-3: var(--primary-strong, #101f6a);
+  --sp-navy-light: #334155;
+  --sp-accent: var(--primary, #101f6a);
+  --sp-primary-soft: var(--primary-soft, #edf0fb);
+  --sp-bg-main: #f6f7fb;
+  --sp-ink: #0f172a;
+  --sp-muted: #64748b;
+  --sp-line: #e4e8f4;
+  --sp-shadow: rgba(16, 31, 106, 0.06);
   /* Permukaan netral: dipakai kartu, navigasi, dan glass bar supaya
      semuanya memakai putih bersih yang sama dan tidak saling bertabrakan. */
   --sp-surface: #ffffff;
-  --sp-surface-sunken: #f4f6fb;
+  --sp-surface-sunken: #f1f3fa;
+
+  /* Token khusus UI/UX Clean Minimalism (#101f6a + White #FFFFFF) */
+  --sp-min-bg: #f6f7fb;
+  --sp-min-navy: #101f6a;
+  --sp-min-ice: color-mix(in oklab, var(--primary-soft, #eaeefa) 60%, #eaeefa);
+  --sp-min-ice-border: color-mix(in oklab, var(--primary-border, #ced7f3) 55%, #d6dff6);
+  --sp-min-ice-tile: #ffffff;
+  --sp-min-muted: #f1f3fa;
+  --sp-min-line: #e4e8f4;
 
   /* Token status (hadir / terlambat / ditolak / informasi).
      Permukaannya dibuat sangat lembut — hampir netral dengan sedikit
@@ -905,39 +980,70 @@ main > :last-child {
      Nilai disimpan sebagai triplet RGB (tanpa fungsi warna) supaya
      Tailwind bisa menerapkan modifier opasitas, mis.
      `border-status-success-border/80` → `rgb(... / 0.8)`. */
-  --status-success-rgb: 47 107 71;
+  --status-success-rgb: 31 98 63;
   --status-success-solid-rgb: 21 128 61;
-  --status-success-soft-rgb: 241 247 243;
-  --status-success-border-rgb: 207 227 214;
+  --status-success-soft-rgb: 238 247 241;
+  --status-success-border-rgb: 207 229 215;
   --status-success-bright-rgb: 22 101 52;
 
-  --status-warning-rgb: 138 95 28;
+  --status-warning-rgb: 146 84 18;
   --status-warning-solid-rgb: 180 83 9;
-  --status-warning-soft-rgb: 251 246 236;
-  --status-warning-border-rgb: 232 217 188;
+  --status-warning-soft-rgb: 252 246 234;
+  --status-warning-border-rgb: 238 222 192;
   --status-warning-bright-rgb: 146 64 14;
 
-  --status-danger-rgb: 165 56 79;
+  --status-danger-rgb: 159 34 56;
   --status-danger-solid-rgb: 190 18 60;
-  --status-danger-soft-rgb: 253 242 244;
-  --status-danger-border-rgb: 240 208 215;
+  --status-danger-soft-rgb: 253 241 243;
+  --status-danger-border-rgb: 242 211 217;
   --status-danger-bright-rgb: 159 18 57;
 
-  --status-info-rgb: 65 78 140;
-  --status-info-solid-rgb: 50 61 143;
-  --status-info-soft-rgb: 240 242 250;
-  --status-info-border-rgb: 213 220 242;
-  --status-info-bright-rgb: 40 50 115;
+  --status-info-rgb: 16 31 106;
+  --status-info-solid-rgb: 16 31 106;
+  --status-info-soft-rgb: 234 238 250;
+  --status-info-border-rgb: 206 215 243;
+  --status-info-bright-rgb: 9 18 66;
 
-  /* Badge peran (Superadmin, Kepala Sekolah, Admin Unit, Petugas).
-     Badge ini TIDAK memakai warna tetap — kalau memakai indigo/purple/teal,
-     badge akan bertabrakan dengan warna tema yang sedang aktif (mis.
-     badge ungu di tema ungu, badge teal di tema teal). Peran sudah
-     pembeda lewat ikon dan teksnya, jadi badge cukup serasi dengan tema:
-     permission lembut dari warna aksen aktif. */
-  --sp-role-badge: var(--primary-soft);
-  --sp-role-badge-text: var(--primary);
-  --sp-role-badge-border: var(--primary-border);
+  /* Badge peran (Superadmin, Kepala Sekolah, Admin Unit, Petugas). */
+  --sp-role-badge: var(--sp-min-ice);
+  --sp-role-badge-text: var(--sp-min-navy);
+  --sp-role-badge-border: var(--sp-min-ice-border);
+}
+
+:root[data-color-theme='blue'] {
+  --sp-min-navy: #101f6a;
+  --sp-min-ice: #eaeefa;
+  --sp-min-ice-border: #ced7f3;
+}
+
+:root[data-color-theme='green'] {
+  --sp-min-navy: #147838;
+  --sp-min-ice: #edf4ef;
+  --sp-min-ice-border: #cfe0d6;
+}
+
+:root[data-color-theme='rose'] {
+  --sp-min-navy: #be123c;
+  --sp-min-ice: #fdf2f4;
+  --sp-min-ice-border: #f0d4da;
+}
+
+:root[data-color-theme='amber'] {
+  --sp-min-navy: #b45309;
+  --sp-min-ice: #fdf6ec;
+  --sp-min-ice-border: #eddcc0;
+}
+
+:root[data-color-theme='purple'] {
+  --sp-min-navy: #7c3aed;
+  --sp-min-ice: #f3f0fc;
+  --sp-min-ice-border: #ddd5f5;
+}
+
+:root[data-color-theme='teal'] {
+  --sp-min-navy: #0f766e;
+  --sp-min-ice: #eef6f5;
+  --sp-min-ice-border: #cfe5e2;
 }
 
 /* Versi gelap dari token mobile.
@@ -949,18 +1055,20 @@ main > :last-child {
  * menang, kalau tidak kartu mobile tetap putih di mode gelap.
  */
 html.dark {
-  /* Permukaan mengikuti `--card`/`--background` tema aktif, sehingga kartu
-     mobile selalu serasi dengan tema — bukan biru default. */
-  --sp-surface: var(--card, #11151f);
-  --sp-surface-sunken: #0d111a;
+  --sp-surface: var(--card, #111622);
+  --sp-surface-sunken: #151c2a;
   --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-min-bg: #090d16;
+  --sp-min-navy: #101f6a;
+  --sp-min-ice: #121a3a;
+  --sp-min-ice-border: #223069;
+  --sp-min-ice-tile: rgba(15, 22, 38, 0.85);
+  --sp-min-muted: #161e2e;
+  --sp-min-line: #1e2738;
+  --sp-role-badge: #151e45;
+  --sp-role-badge-text: #c7d2fe;
+  --sp-role-badge-border: #2a3a7a;
 
-  /* Token status versi gelap: triplet RGB yang sama, rona dibuat sedikit
-     lebih terang supaya tetap terbaca di atas permukaan gelap.
-
-     Token SOLID sengaja dibuat lebih pekat (bukan terang) karena dipakai
-     sebagai latar tombol berlabel putih — di mode gelap, hijau/teal
-     terang akan membuat teks putih jauh di bawah ambang kontras. */
   --status-success-rgb: 110 231 183;
   --status-success-solid-rgb: 4 120 87;
   --status-success-soft-rgb: 16 40 32;
@@ -980,17 +1088,83 @@ html.dark {
   --status-danger-bright-rgb: 254 205 211;
 
   --status-info-rgb: 165 180 252;
-  --status-info-solid-rgb: 50 61 143;
-  --status-info-soft-rgb: 30 35 60;
-  --status-info-border-rgb: 55 62 102;
+  --status-info-solid-rgb: 16 31 106;
+  --status-info-soft-rgb: 20 28 61;
+  --status-info-border-rgb: 38 52 108;
   --status-info-bright-rgb: 199 210 254;
+}
+
+/* Tipografi & Native Mobile Polish khusus modul mobile */
+.sp-mobile-root {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.sp-mobile-root h1,
+.sp-mobile-root h2,
+.sp-mobile-root h3,
+.sp-mobile-root .font-headline-sm,
+.sp-mobile-root .font-headline-md,
+.sp-mobile-root .font-headline-lg-mobile,
+.sp-mobile-root .font-display-lg,
+.sp-mobile-root .font-display-lg-mobile {
+  font-family: 'Plus Jakarta Sans', var(--font-sans), sans-serif;
+}
+
+.sp-mobile-root .font-display-lg,
+.sp-mobile-root .font-display-lg-mobile {
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-mobile-root h1,
+.sp-mobile-root h2,
+.sp-mobile-root .font-headline-md,
+.sp-mobile-root .font-headline-lg-mobile {
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.sp-mobile-root h3,
+.sp-mobile-root .font-headline-sm {
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.sp-mobile-root .font-label-sm,
+.sp-mobile-root .font-label-md {
+  line-height: 1.35;
+}
+
+.sp-mobile-root .font-body-sm,
+.sp-mobile-root .font-body-md {
+  line-height: 1.5;
+}
+
+.sp-mobile-root h1,
+.sp-mobile-root h2,
+.sp-mobile-root h3 {
+  text-wrap: balance;
+}
+
+.sp-mobile-root button,
+.sp-mobile-root [role='button'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  .sp-mobile-root input,
+  .sp-mobile-root select,
+  .sp-mobile-root textarea {
+    font-size: 16px;
+  }
 }
 
 /* --- 1. SHELL APLIKASI --------------------------------------------------- */
 
-/* Latar modul: netral lembut yang mengikuti tema aktif (biru default
-   memakai #F3F5FC). Aksen radial memakai warna tema dengan intensitas
-   rendah supaya tidak "menang" melawan kartu. */
+/* Latar modul: kanvas sejuk bersih (#F7F8FA) tanpa blob buram atau pola ramai */
 .sp-app-bg {
   position: relative;
   display: flex;
@@ -999,67 +1173,31 @@ html.dark {
   min-height: 0;
   width: 100%;
   overflow: hidden;
-  background:
-    radial-gradient(460px 240px at 50% 0%, var(--primary-soft) 0%, transparent 80%),
-    var(--sp-bg-main, #f3f5fc);
-  background-repeat: no-repeat;
-  background-attachment: scroll;
+  background: var(--sp-min-bg, #f7f8fa);
 }
 
-/* Bentuk abstrak: sangat halus dan transparan pada tema terang. */
-.sp-blob {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 9999px;
-  filter: blur(40px);
-  z-index: 0;
-  transform: translate3d(0, 0, 0);
-  -webkit-transform: translate3d(0, 0, 0);
-  will-change: transform;
-  contain: strict;
-}
-
-.sp-blob-a {
-  width: 240px;
-  height: 240px;
-  top: -60px;
-  right: -80px;
-  background: radial-gradient(circle, var(--sp-shadow, rgba(50, 61, 143, 0.05)) 0%, transparent 70%);
-}
-
-.sp-blob-b {
-  width: 200px;
-  height: 200px;
-  top: 140px;
-  left: -90px;
-  background: radial-gradient(circle, var(--sp-shadow, rgba(50, 61, 143, 0.04)) 0%, transparent 70%);
-}
-
-/* Pola titik tipis soft pada latar belakang. */
+/* Elemen dekoratif lama disembunyikan agar bebas AI slop */
+.sp-blob,
+.sp-blob-a,
+.sp-blob-b,
 .sp-pattern-dots {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(var(--sp-shadow, rgba(50, 61, 143, 0.07)) 1px, transparent 1px);
-  background-size: 18px 18px;
-  opacity: 0.55;
-  contain: strict;
+  display: none;
 }
 
-/* --- 2. TOP BAR KACA PUTIH (logo, notifikasi, profil) ------------------- */
+/* --- 2. TOP BAR MINIMALIS (logo, notifikasi, profil) --------------------- */
 .sp-glass-bar {
-  background: color-mix(in srgb, var(--sp-surface, #ffffff) 95%, transparent);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border-bottom: 1px solid var(--primary-border, #d2dcfa);
-  box-shadow: 0 1px 3px 0 rgba(32, 36, 58, 0.02);
+  background: color-mix(in srgb, var(--sp-min-bg, #f6f8fc) 90%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid color-mix(in srgb, var(--sp-min-line, #e4eaf4) 80%, transparent);
+  box-shadow: none;
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
 }
 
 .dark .sp-glass-bar {
-  background: color-mix(in srgb, var(--sp-surface, #18202f) 95%, transparent);
-  border-bottom: 1px solid var(--primary-border, #2d3748);
+  background: color-mix(in srgb, var(--sp-min-bg, #090d16) 88%, transparent);
+  border-bottom: 1px solid var(--sp-min-line, #1e2738);
 }
 
 /* --- 3. HERO (Light & Clean Minimalist) -------------------------------- */
@@ -1067,62 +1205,62 @@ html.dark {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(180deg, var(--sp-surface, #ffffff) 0%, var(--sp-bg-main, #f3f5fc) 100%);
-  border-bottom: 1px solid var(--primary-border, #d2dcfa);
+  background: transparent;
+  border-bottom: 0;
 }
 
 .dark .sp-hero {
-  background: linear-gradient(180deg, var(--sp-surface, #18202f) 0%, var(--sp-bg-main, #111723) 100%);
-  border-bottom: 1px solid var(--primary-border, #2d3748);
+  background: transparent;
+  border-bottom: 0;
 }
 
-/* Kartu yang "melayang" menutupi batas hero: efek favorit aplikasi mobile. */
+/* Kartu yang "melayang" menutupi batas hero */
 .sp-float-card {
   position: relative;
   z-index: 2;
   margin-top: -34px;
   width: 100%;
   box-sizing: border-box;
-  border-radius: 22px;
+  border-radius: 24px;
   background: var(--sp-surface, #ffffff);
-  border: 1px solid var(--primary-border, #d2dcfa);
-  box-shadow: 0 12px 32px -16px var(--sp-shadow, rgba(50, 61, 143, 0.12));
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+  box-shadow: 0 8px 24px -12px rgba(16, 31, 106, 0.08);
   padding-inline: var(--mobile-card-pad-inline);
 }
 
 .dark .sp-float-card {
-  background: var(--sp-surface, #18202f);
-  border: 1px solid var(--primary-border, #2d3748);
+  background: var(--sp-surface, #111622);
+  border: 1px solid var(--sp-min-line, #1e2738);
 }
 
-/* --- 4. KARTU UTAMA PRESENSI (Solid Royal Blue Focal Card var(--primary)) ------------- */
+/* --- 4. KARTU UTAMA PRESENSI (#101f6a Focal Card) ----------------------- */
 .sp-hero-card {
   position: relative;
   overflow: hidden;
   isolation: isolate;
   width: 100%;
   box-sizing: border-box;
-  border-radius: 22px;
+  border-radius: 24px;
   color: #ffffff;
-  background: var(--primary);
-  border: 1px solid var(--primary-strong);
-  box-shadow: 0 12px 30px -6px var(--sp-shadow, rgba(50, 61, 143, 0.35)), 0 4px 10px -2px rgba(0, 0, 0, 0.08);
-  padding: clamp(16px, 4.5vw, 20px);
+  background: var(--sp-min-navy, #101f6a);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 32px -10px rgba(16, 31, 106, 0.36), 0 4px 12px -4px rgba(16, 31, 106, 0.18);
+  padding: clamp(18px, 4.5vw, 22px);
 }
 
 .sp-hero-card::after {
   content: '';
   position: absolute;
-  right: -60px;
-  bottom: -80px;
-  width: 200px;
-  height: 200px;
+  right: -40px;
+  top: -50px;
+  width: 190px;
+  height: 190px;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
   pointer-events: none;
 }
 
-/* --- 5. GRID SHORTCUT 2x2 ------------------------------------------------ */
+/* --- 5. GRID SHORTCUT (Clean Quick Access & Bento) ----------------------- */
 .sp-shortcut {
   display: flex;
   flex-direction: column;
@@ -1131,34 +1269,35 @@ html.dark {
   gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  padding: clamp(13px, 3.5vw, 16px) clamp(14px, 4vw, 20px);
-  min-height: 96px;
-  border-radius: 20px;
+  padding: clamp(14px, 3.5vw, 18px) clamp(12px, 3.5vw, 16px);
+  min-height: 104px;
+  border-radius: 22px;
   background: var(--sp-surface, #ffffff);
-  border: 1px solid var(--primary-border, #d2dcfa);
-  box-shadow: 0 2px 10px -4px var(--sp-shadow, rgba(50, 61, 143, 0.06)), 0 1px 2px 0 rgba(0, 0, 0, 0.02);
-  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.14s ease-out, border-color 0.14s ease-out;
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+  box-shadow: 0 2px 12px -4px rgba(16, 31, 106, 0.04);
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), border-color 0.14s ease-out, background-color 0.14s ease-out;
 }
 
 .dark .sp-shortcut {
-  background: var(--sp-surface, #18202f);
-  border: 1px solid var(--primary-border, #2d3748);
+  background: var(--sp-surface, #111622);
+  border: 1px solid var(--sp-min-line, #1e2738);
 }
 
-.sp-shortcut:hover {
-  border-color: var(--primary-border, #d2dcfa);
-  box-shadow: 0 6px 20px -4px var(--sp-shadow, rgba(50, 61, 143, 0.12));
+@media (hover: hover) and (pointer: fine) {
+  .sp-shortcut:hover {
+    border-color: color-mix(in srgb, var(--sp-min-navy, #101f6a) 28%, var(--sp-min-line, #e4e8f4));
+    background: color-mix(in srgb, var(--sp-surface, #ffffff) 96%, var(--sp-min-ice, #eaeefa));
+  }
 }
 
 .sp-shortcut:active {
-  transform: scale(0.96);
-  box-shadow: 0 2px 8px -4px rgba(50, 61, 143, 0.12);
+  transform: scale(0.97);
 }
 
 .sp-shortcut-icon {
   width: 46px;
   height: 46px;
-  border-radius: 16px;
+  border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1170,37 +1309,37 @@ html.dark {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 6px;
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 5px;
-  min-height: 84px;
-  border-radius: 16px;
-  background: var(--sp-surface, #ffffff);
-  border: 1px solid var(--primary-border, #d2dcfa);
-  box-shadow: 0 2px 8px -3px var(--sp-shadow, rgba(50, 61, 143, 0.05)), 0 1px 2px 0 rgba(0, 0, 0, 0.02);
-  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), box-shadow 0.14s ease-out, border-color 0.14s ease-out;
+  padding: 12px 6px;
+  min-height: 88px;
+  border-radius: 18px;
+  background: var(--sp-min-muted, #f1f3fa);
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+  box-shadow: none;
+  transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), border-color 0.14s ease-out;
 }
 
 .dark .sp-shortcut-compact {
-  background: var(--sp-surface, #18202f);
-  border: 1px solid var(--primary-border, #2d3748);
+  background: var(--sp-min-muted, #161e2e);
+  border: 1px solid var(--sp-min-line, #1e2738);
 }
 
-.sp-shortcut-compact:hover {
-  border-color: var(--primary-border, #d2dcfa);
-  box-shadow: 0 4px 14px -3px var(--sp-shadow, rgba(50, 61, 143, 0.12));
+@media (hover: hover) and (pointer: fine) {
+  .sp-shortcut-compact:hover {
+    border-color: color-mix(in srgb, var(--sp-min-navy, #101f6a) 28%, var(--sp-min-line, #e4e8f4));
+  }
 }
 
 .sp-shortcut-compact:active {
-  transform: scale(0.95);
-  box-shadow: 0 1px 4px -2px rgba(50, 61, 143, 0.12);
+  transform: scale(0.96);
 }
 
 .sp-shortcut-compact-icon {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
+  border-radius: 9999px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1208,7 +1347,7 @@ html.dark {
   flex-shrink: 0;
 }
 
-/* --- 6. BOTTOM NAVIGATION (mengambang, horizontal) --------------------- */
+/* --- 6. BOTTOM NAVIGATION (Floating Pill #101f6a & White) ---------------- */
 /*
  * PENTING: navigasi ini `position: absolute`, bukan `fixed`.
  * `fixed` positioning selalu dihitung terhadap viewport browser, sehingga di
@@ -1228,13 +1367,13 @@ html.dark {
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   height: 76px;
   z-index: 50;
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--sp-surface, #ffffff) 97%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--primary-border, #d2dcfa);
-  box-shadow: 0 10px 28px -6px var(--sp-shadow, rgba(50, 61, 143, 0.10)), 0 2px 6px -1px rgba(32, 36, 58, 0.04);
-  padding: 5px 6px;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--sp-surface, #ffffff) 98%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+  box-shadow: 0 10px 30px -8px rgba(16, 31, 106, 0.12), 0 2px 6px -2px rgba(16, 31, 106, 0.04);
+  padding: 6px 8px;
   box-sizing: border-box;
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
@@ -1242,13 +1381,11 @@ html.dark {
 }
 
 .dark .sp-nav-float {
-  background: color-mix(in srgb, var(--sp-surface, #18202f) 96%, transparent);
-  border: 1px solid var(--primary-border, #2d3748);
+  background: color-mix(in srgb, var(--sp-surface, #111622) 96%, transparent);
+  border: 1px solid var(--sp-min-line, #1e2738);
 }
 
-/* Banner pasang aplikasi. Tingginya dihitung dari navigasi (lihat
- * InstallPrompt), dan ruang Gesture Bar iOS ditambahkan supaya banner tidak
- * pernah menempel navigasi. */
+/* Banner pasang aplikasi. */
 .sp-install-banner {
   margin-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -1259,7 +1396,7 @@ html.dark {
   flex-direction: row;
   align-items: center;
   justify-content: space-around;
-  gap: 2px;
+  gap: 3px;
   width: 100%;
   height: 100%;
 }
@@ -1270,28 +1407,29 @@ html.dark {
   min-width: 0;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  justify-content: flex-end;
+  padding-bottom: 10px;
+  gap: 3px;
   height: 100%;
-  border-radius: 16px;
+  border-radius: 20px;
   transition: transform 0.12s ease-out, background-color 0.15s ease-out;
 }
 
 .sp-nav-float-item:active {
-  transform: scale(0.92);
+  transform: scale(0.94);
 }
 
 .sp-nav-float-item:not(.sp-nav-center)[aria-current='page'] {
-  background: var(--primary);
-  box-shadow: 0 4px 14px -2px var(--sp-shadow, rgba(50, 61, 143, 0.45));
+  background: var(--sp-min-navy, #101f6a);
+  box-shadow: 0 6px 14px -4px rgba(16, 31, 106, 0.38);
 }
 
-/* Tombol tengah presensi menonjol (Floating Elevated Action Button) */
+/* Tombol tengah presensi minimalis matte */
 .sp-nav-center {
   position: relative;
   overflow: visible;
   justify-content: flex-end;
-  padding-bottom: 5px;
+  padding-bottom: 10px;
 }
 
 .sp-nav-center[aria-current='page'] {
@@ -1300,46 +1438,34 @@ html.dark {
 }
 
 .sp-nav-center-btn {
-  width: 52px;
-  height: 52px;
+  width: 50px;
+  height: 50px;
   border-radius: 9999px;
-  margin-top: -24px;
-  margin-bottom: 2px;
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-strong) 100%);
-  border: 4px solid var(--sp-surface, #ffffff);
-  box-shadow: 0 8px 20px -4px var(--sp-shadow, rgba(50, 61, 143, 0.5)), 0 2px 6px 0 rgba(0, 0, 0, 0.06);
+  margin-top: -26px;
+  margin-bottom: 1px;
+  background: var(--sp-min-navy, #101f6a);
+  border: 3.5px solid var(--sp-surface, #ffffff);
+  box-shadow: 0 8px 20px -4px rgba(16, 31, 106, 0.38);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease-out;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease-out;
   flex-shrink: 0;
 }
 
 .sp-nav-center:active .sp-nav-center-btn {
-  transform: scale(0.90);
+  transform: scale(0.92);
 }
 
 .sp-nav-center[aria-current='page'] .sp-nav-center-btn,
 .sp-nav-center-active {
-  background: var(--primary-strong);
-  box-shadow: 0 8px 24px -2px var(--sp-shadow, rgba(50, 61, 143, 0.65)), 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+  background: var(--sp-min-navy, #101f6a);
+  box-shadow: 0 10px 24px -4px rgba(16, 31, 106, 0.45), 0 0 0 2.5px var(--sp-min-ice, #eaeefa);
   transform: translateY(-2px);
 }
 
 /* Ruang yang harus disisakan di bawah konten agar kartu navigasi tidak
- * menutupi baris terakhir.
- *
- * Dipakai sebagai elemen spacer di akhir konten (lihat MobileLayout) — bukan
- * sebagai `height` pada wadah scroll dan bukan sebagai `padding-bottom` pada
- * halaman. Alasannya: ruang untuk navigasi harus menambah tinggi GULIRAN, bukan
- * menentukan tinggi wadah. Kalau heights-nya ikut menentukan tinggi `main`,
- * halaman pendek akan punya ruang kosong di bawah, dan halaman panjang tidak
- * bisa menggulir sampai baris terakhir.
- *
- * 16px (jarak nav ke tepi bawah) + 76px (tinggi nav) + 20px (napas setelah baris
- * terakhir) = 112px. Safe-area bawah ditambahkan terpisah oleh
- * `padding-bottom` pada `.sp-mobile-main`, jadi di iOS ruang Gesture Bar ikut
- * tercakup. */
+ * menutupi baris terakhir. */
 .sp-nav-space {
   height: 112px;
 }
@@ -1348,10 +1474,10 @@ html.dark {
 .sp-list-card {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 20px;
+  border-radius: 22px;
   background: var(--sp-surface, #ffffff);
-  border: 1px solid var(--primary-border);
-  box-shadow: 0 3px 14px -4px var(--sp-shadow, rgba(50, 61, 143, 0.07)), 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+  border: 1px solid var(--sp-min-line, #e4e8f4);
+  box-shadow: 0 3px 14px -6px rgba(16, 31, 106, 0.05);
   padding: var(--mobile-card-pad-block) var(--mobile-card-pad-inline);
 }
 
@@ -1816,22 +1942,20 @@ html.dark {
 }
 
 .dark .sp-app-bg {
-  background:
-    radial-gradient(460px 220px at 50% 0%, color-mix(in srgb, var(--primary-solid) 16%, transparent) 0%, transparent 80%),
-    var(--sp-bg-main, #090c12);
+  background: var(--sp-min-bg, #090d14);
 }
 
 .dark .sp-glass-bar {
-  background: color-mix(in srgb, var(--card) 86%, transparent);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
-  border-bottom: 1px solid var(--border);
-  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03), 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--sp-min-bg, #090d14) 88%, transparent);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-bottom: 1px solid var(--sp-min-line, #1e2738);
+  box-shadow: none;
 }
 
 .dark .sp-hero {
-  background: linear-gradient(180deg, var(--card) 0%, var(--sp-bg-main, #090c12) 100%);
-  border-bottom: 1px solid var(--border);
+  background: transparent;
+  border-bottom: 0;
 }
 
 .dark .sp-card,
@@ -1841,56 +1965,68 @@ html.dark {
 .dark .sp-list-card,
 .dark .sp-list-card.bg-white {
   background-color: var(--card) !important;
-  border-color: var(--border) !important;
-  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 8px 24px -10px rgba(0, 0, 0, 0.55);
+  border-color: var(--sp-min-line, #1e2738) !important;
+  box-shadow: 0 4px 20px -10px rgba(0, 0, 0, 0.45);
+}
+
+.dark .sp-card.sp-bento-ice {
+  background-color: var(--sp-min-ice, #121a3a) !important;
+  border-color: var(--sp-min-ice-border, #223069) !important;
+  box-shadow: none !important;
 }
 
 .dark .sp-shortcut,
-.dark .sp-shortcut.bg-white,
-.dark .sp-shortcut-compact,
-.dark .sp-shortcut-compact.bg-white {
+.dark .sp-shortcut.bg-white {
   background-color: var(--card) !important;
-  border-color: var(--border) !important;
-  box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.03) inset, 0 4px 14px -6px rgba(0, 0, 0, 0.45);
+  border-color: var(--sp-min-line, #1e2738) !important;
+  box-shadow: none;
 }
 
-.dark .sp-shortcut:hover,
-.dark .sp-shortcut-compact:hover {
-  border-color: var(--primary) !important;
-  box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--primary);
+.dark .sp-shortcut-compact,
+.dark .sp-shortcut-compact.bg-white {
+  background-color: var(--sp-min-muted, #161e2e) !important;
+  border-color: var(--sp-min-line, #1e2738) !important;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dark .sp-shortcut:hover,
+  .dark .sp-shortcut-compact:hover {
+    border-color: var(--primary) !important;
+  }
 }
 
 .dark .sp-nav-float {
-  background: color-mix(in srgb, var(--card) 92%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--border);
-  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.7), 0 1px 0 0 rgba(255, 255, 255, 0.05) inset;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--sp-min-line, #1e2738);
+  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.7);
 }
 
 .dark .sp-nav-center-btn {
-  background: linear-gradient(135deg, var(--primary-solid) 0%, var(--primary-strong) 100%);
+  background: var(--sp-min-navy, #101f6a);
   border-color: var(--card) !important;
-  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 .dark .sp-nav-center[aria-current='page'] .sp-nav-center-btn,
 .dark .sp-nav-center-active {
-  background: var(--primary-solid) !important;
+  background: var(--sp-min-navy, #101f6a) !important;
   border-color: var(--card) !important;
-  box-shadow: 0 8px 24px -2px rgba(0, 0, 0, 0.65), 0 0 0 2.5px var(--primary);
+  box-shadow: 0 8px 22px -2px rgba(0, 0, 0, 0.65), 0 0 0 2px #7e92f2;
 }
 
 .dark .sp-nav-float-item:not(.sp-nav-center)[aria-current='page'] {
-  background: var(--primary-solid);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 14px -2px rgba(0, 0, 0, 0.5);
+  background: var(--sp-min-navy, #101f6a);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
 }
 
 .dark .sp-hero-card {
-  background: linear-gradient(145deg, var(--primary-solid) 0%, var(--primary-strong) 100%);
+  background: var(--sp-min-navy, #101f6a);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.65), 0 1px 0 0 rgba(255, 255, 255, 0.14) inset;
+  box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.65);
   color: #ffffff;
 }
 
@@ -1914,6 +2050,8 @@ html.dark {
 
 .dark .text-\[\#323d8f\],
 .dark .text-\[\#323D8F\],
+.dark .text-\[\#101f6a\],
+.dark .text-\[\#101F6A\],
 .dark .text-\[\#283273\] {
   color: var(--primary) !important;
 }
@@ -1952,7 +2090,7 @@ html.dark {
 /* ============================================================
    SISTEM TEMA WARNA & FONT LENGKAP (AppearanceContext)
    ------------------------------------------------------------
-   - Biru (#323d8f): Warna utama SIMPEG original (default).
+   - Biru (#101f6a): Warna utama SIMPEG (default).
    - Hijau (#15803d): Emerald Islami profesional & segar.
    - Rose (#be123c): Merah delima berwibawa & elegan.
    - Amber (#b45309): Emas/bronze hangat & berkelas.
@@ -1962,59 +2100,59 @@ html.dark {
    kontras tinggi, teks muted terbaca, dan token mobile/desktop.
    ============================================================ */
 
-/* --- 1. DEFAULT & TEMA BIRU (SIMPEG ORIGINAL) --- */
+/* --- 1. DEFAULT & TEMA BIRU (SIMPEG #101f6a) --- */
 :root,
 :root[data-color-theme='blue'] {
-  --primary: #323d8f;
-  --primary-rgb: 50 61 143;
-  --primary-solid: #323d8f;
-  --primary-solid-rgb: 50 61 143;
+  --primary: #101f6a;
+  --primary-rgb: 16 31 106;
+  --primary-solid: #101f6a;
+  --primary-solid-rgb: 16 31 106;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #eef0fc;
-  --primary-soft-rgb: 238 240 252;
-  --primary-border: #d2dcfa;
-  --primary-border-rgb: 210 220 250;
-  --primary-muted: #52608a;
-  --primary-muted-rgb: 82 96 138;
-  --primary-strong: #1c2254;
-  --primary-strong-rgb: 28 34 84;
+  --primary-soft: #edf0fb;
+  --primary-soft-rgb: 237 240 251;
+  --primary-border: #ced6f2;
+  --primary-border-rgb: 206 214 242;
+  --primary-muted: #4a5682;
+  --primary-muted-rgb: 74 86 130;
+  --primary-strong: #091242;
+  --primary-strong-rgb: 9 18 66;
 
-  --border: #d2dcfa;
-  --border-rgb: 210 220 250;
-  --input: #d2dcfa;
-  --input-rgb: 210 220 250;
-  --ring: #323d8f;
-  --ring-rgb: 50 61 143;
-  --accent: #eef0fc;
-  --accent-rgb: 238 240 252;
-  --accent-foreground: #1c2254;
-  --accent-foreground-rgb: 28 34 84;
+  --border: #d4dcf4;
+  --border-rgb: 212 220 244;
+  --input: #d4dcf4;
+  --input-rgb: 212 220 244;
+  --ring: #101f6a;
+  --ring-rgb: 16 31 106;
+  --accent: #edf0fb;
+  --accent-rgb: 237 240 251;
+  --accent-foreground: #091242;
+  --accent-foreground-rgb: 9 18 66;
 
-  --sidebar-primary: #323d8f;
-  --sidebar-primary-rgb: 50 61 143;
+  --sidebar-primary: #101f6a;
+  --sidebar-primary-rgb: 16 31 106;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-primary-foreground-rgb: 255 255 255;
-  --sidebar-accent: #eef0fc;
-  --sidebar-accent-rgb: 238 240 252;
-  --sidebar-accent-foreground: #1c2254;
-  --sidebar-accent-foreground-rgb: 28 34 84;
-  --sidebar-ring: #323d8f;
-  --sidebar-ring-rgb: 50 61 143;
-  --sidebar-border: #d2dcfa;
-  --sidebar-border-rgb: 210 220 250;
+  --sidebar-accent: #edf0fb;
+  --sidebar-accent-rgb: 237 240 251;
+  --sidebar-accent-foreground: #091242;
+  --sidebar-accent-foreground-rgb: 9 18 66;
+  --sidebar-ring: #101f6a;
+  --sidebar-ring-rgb: 16 31 106;
+  --sidebar-border: #d4dcf4;
+  --sidebar-border-rgb: 212 220 244;
 
-  --sp-navy: #181d48;
-  --sp-navy-2: #323d8f;
-  --sp-navy-3: #283273;
-  --sp-navy-light: #4352b8;
-  --sp-accent: #323d8f;
-  --sp-primary-soft: #eef0fc;
-  --sp-bg-main: #f3f5fc;
+  --sp-navy: #091242;
+  --sp-navy-2: #101f6a;
+  --sp-navy-3: #0c1752;
+  --sp-navy-light: #253ba1;
+  --sp-accent: #101f6a;
+  --sp-primary-soft: #edf0fb;
+  --sp-bg-main: #f5f7fc;
   --sp-ink: #20243a;
-  --sp-muted: #77819a;
-  --sp-line: #d2dcfa;
-  --sp-shadow: rgba(50, 61, 143, 0.08);
+  --sp-muted: #64748b;
+  --sp-line: #d4dcf4;
+  --sp-shadow: rgba(16, 31, 106, 0.08);
 }
 
 html.dark,
@@ -2030,27 +2168,27 @@ html.dark[data-color-theme='blue'] {
   --popover-rgb: 23 28 40;
   --popover-foreground: #f1f5f9;
 
-  --primary: #818cf8;
-  --primary-rgb: 129 140 248;
-  --primary-solid: #3b49b8;
-  --primary-solid-rgb: 59 73 184;
+  --primary: #7e92f2;
+  --primary-rgb: 126 146 242;
+  --primary-solid: #101f6a;
+  --primary-solid-rgb: 16 31 106;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #171f38;
-  --primary-soft-rgb: 23 31 56;
-  --primary-border: #26324d;
-  --primary-border-rgb: 38 50 77;
+  --primary-soft: #141c3d;
+  --primary-soft-rgb: 20 28 61;
+  --primary-border: #243166;
+  --primary-border-rgb: 36 49 102;
   --primary-muted: #a5b4fc;
   --primary-muted-rgb: 165 180 252;
-  --primary-strong: #1e2761;
-  --primary-strong-rgb: 30 39 97;
+  --primary-strong: #0b164d;
+  --primary-strong-rgb: 11 22 77;
 
   --border: #1f2636;
   --border-rgb: 31 38 54;
   --input: #2a3346;
   --input-rgb: 42 51 70;
-  --ring: #818cf8;
-  --ring-rgb: 129 140 248;
+  --ring: #7e92f2;
+  --ring-rgb: 126 146 242;
   --accent: #1a2234;
   --accent-rgb: 26 34 52;
   --accent-foreground: #f1f5f9;
@@ -2060,25 +2198,25 @@ html.dark[data-color-theme='blue'] {
   --sidebar-rgb: 13 16 24;
   --sidebar-foreground: #e2e8f0;
   --sidebar-foreground-rgb: 226 232 240;
-  --sidebar-primary: #818cf8;
-  --sidebar-primary-rgb: 129 140 248;
+  --sidebar-primary: #7e92f2;
+  --sidebar-primary-rgb: 126 146 242;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-primary-foreground-rgb: 255 255 255;
-  --sidebar-accent: #171f33;
-  --sidebar-accent-rgb: 23 31 51;
+  --sidebar-accent: #151e45;
+  --sidebar-accent-rgb: 21 30 69;
   --sidebar-accent-foreground: #f8fafc;
   --sidebar-accent-foreground-rgb: 248 250 252;
-  --sidebar-ring: #818cf8;
-  --sidebar-ring-rgb: 129 140 248;
+  --sidebar-ring: #7e92f2;
+  --sidebar-ring-rgb: 126 146 242;
   --sidebar-border: #1f2636;
   --sidebar-border-rgb: 31 38 54;
 
-  --sp-navy: #818cf8;
-  --sp-navy-2: #6366f1;
-  --sp-navy-3: #3b49b8;
+  --sp-navy: #7e92f2;
+  --sp-navy-2: #5b72e6;
+  --sp-navy-3: #101f6a;
   --sp-navy-light: #a5b4fc;
-  --sp-accent: #818cf8;
-  --sp-primary-soft: #171f38;
+  --sp-accent: #7e92f2;
+  --sp-primary-soft: #141c3d;
   --sp-bg-main: #090c12;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;

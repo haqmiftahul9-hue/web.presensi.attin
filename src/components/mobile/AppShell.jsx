@@ -6,21 +6,13 @@ import { AppearanceSettings } from '../ui/AppearanceSettings.jsx'
 import { useSimPres } from '../../store/simPresStore.jsx'
 
 /**
- * Elemen visual bersama untuk aplikasi mobile Guru/Pegawai.
+ * Elemen visual bersama untuk aplikasi mobile Guru/Pegawai — Clean Minimalism.
  *
  * File ini hanya berisi tampilan — tidak ada fetch, dispatch, atau aturan
  * bisnis. Semua data masuk lewat props, sehingga halaman tetap bebas mengatur
  * datanya sendiri dan komponen ini bisa dipakai ulang tanpa efek samping.
  */
 
-/** Mobile App Shell: frame perangkat mobile yang membungkus seluruh aplikasi.
- *  Desktop: width 430px, centered, height 100dvh.
- *  Mobile: width 100%, tinggi penuh, tanpa bingkai.
- *
- *  Shell ini yang membatasi seluruh aplikasi — termasuk bottom navigation —
- *  supaya di desktop ia terlihat seperti pratinjau perangkat, bukan website
- *  yang melebar mengikuti jendela browser.
- */
 export function MobileAppShell({ children }) {
   return (
     <div className="sp-mobile-root">
@@ -33,61 +25,64 @@ export function MobileAppShell({ children }) {
   )
 }
 
-/** Latar modul: navy -> abu soft, dengan blob dekoratif di dalamnya. */
+/** Latar modul bersih tanpa blob buram atau pola ramai. */
 export function AppBackground({ children }) {
   return (
     <div className="sp-app-bg">
-      <span className="sp-blob sp-blob-a" aria-hidden="true" />
-      <span className="sp-blob sp-blob-b" aria-hidden="true" />
       <div className="relative z-[1] flex flex-col flex-1 min-h-0">{children}</div>
     </div>
   )
 }
 
 /**
- * Bar atas melayang: logo SIMPEG, notifikasi, dan tombol profil.
- * Transparan karena hero setiap halaman berwarna gelap, jadi kontrasnya
- * selalu aman tanpa perlu varian lain.
+ * Bar atas minimalis: identitas ringkas di kiri, kontrol bulat putih bersih
+ * (tema, tampilan, notifikasi, profil) di kanan — mengacu Layar 1 referensi.
  */
 export function GlassTopBar({ staff }) {
   const { state } = useSimPres()
   const logo = state?.settings?.logo || '/icons/logo-simpeg.png'
   const appName = state?.settings?.namaAplikasi || 'SIMPEG'
   return (
-    <div className="h-14 px-3.5 flex items-center justify-between gap-2 sp-glass-bar">
+    <div className="h-14 px-4 flex items-center justify-between gap-2 sp-glass-bar">
       <NavLink
         to="/mobile/home"
-        className="sp-press flex items-center gap-2.5 min-w-0 h-11 px-1 rounded-xl"
+        className="sp-press flex items-center gap-2.5 min-w-0 h-11 pr-2 rounded-full"
         aria-label="SIMPEG Kepegawaian"
       >
-        <span className="w-9 h-9 rounded-xl bg-white dark:bg-slate-200/95 p-1.5 shadow-2xs border border-border/40 flex items-center justify-center shrink-0">
+        <span className="w-9 h-9 rounded-full bg-white dark:bg-slate-200/95 p-1.5 border border-[var(--sp-min-line)] flex items-center justify-center shrink-0 shadow-[0_2px_8px_-2px_rgba(16,31,106,0.08)]">
           <img src={logo} alt={appName} className="w-full h-full object-contain" />
         </span>
-        <span className="flex flex-col min-w-0">
-          <span className="font-headline-sm text-headline-sm text-sp-ink dark:text-white font-bold tracking-tight leading-tight truncate">
+        <span className="flex flex-col justify-center min-w-0">
+          <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.2] truncate">
             SIMPEG
           </span>
-          <span className="font-label-sm text-label-sm text-primary-muted dark:text-slate-400 font-medium truncate">Kepegawaian</span>
+          <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium leading-[1.2] mt-0.5 truncate">
+            Kepegawaian
+          </span>
         </span>
       </NavLink>
 
-       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         <ThemeToggle size="sm" />
         <AppearanceSettings size="sm" />
         <button
           type="button"
           aria-label="Notifikasi"
-          className="sp-press w-9 h-9 rounded-full flex items-center justify-center bg-primary-soft hover:bg-primary-soft/80 border border-primary-border text-sp-ink dark:text-white relative transition-colors"
+          className="sp-press w-9 h-9 rounded-full flex items-center justify-center bg-white dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-slate-100 relative shadow-[0_2px_8px_-2px_rgba(16,31,106,0.08)] transition-colors"
         >
-          <Icon name="notifications" className="text-primary text-[19px]" />
-          <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-status-success ring-2 ring-card" />
+          <Icon name="notifications" className="text-[18px]" />
+          <span className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--sp-min-navy)] ring-2 ring-white dark:ring-card" />
         </button>
-        <NavLink to="/mobile/profil" aria-label="Profil saya" className="sp-press w-9 h-9 rounded-full flex items-center justify-center">
+        <NavLink
+          to="/mobile/profil"
+          aria-label="Profil saya"
+          className="sp-press w-9 h-9 rounded-full flex items-center justify-center"
+        >
           <StaffAvatar
             staff={staff}
             size="w-9 h-9"
             textClass="font-label-sm text-label-sm font-semibold"
-            ring="ring-2 ring-primary-border"
+            ring="ring-1 ring-[var(--sp-min-line)]"
           />
         </NavLink>
       </div>
@@ -96,8 +91,7 @@ export function GlassTopBar({ staff }) {
 }
 
 /**
- * Grid shortcut 2x2 atau 3-kolom kompak. Tidak memakai list: tiap menu adalah kotak dengan ikon
- * lingkaran dan judul kecil, seperti aplikasi presensi pada umumnya.
+ * Grid shortcut minimalis bergaya Quick Access (ikon lingkaran bersih + tipografi tajam).
  */
 export function ShortcutGrid({ items, columns = 2, compact = false }) {
   const isCompact = compact || columns >= 3
@@ -106,61 +100,64 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
       className={`grid ${isCompact ? 'gap-2' : 'gap-2.5'}`}
       style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
     >
-      {items.map((item, i) => (
-        <NavLink
-          key={item.to + i}
-          to={item.to}
-          className={`${isCompact ? 'sp-shortcut-compact' : 'sp-shortcut'} sp-rise sp-rise-${Math.min(i + 1, 4)} hover:border-primary/30 transition-all`}
-        >
-          <div className="relative">
-            <span className={`${isCompact ? 'sp-shortcut-compact-icon' : 'sp-shortcut-icon'} ${item.warna || 'bg-primary-soft text-primary'}`}>
-              <Icon name={item.ikon} className={isCompact ? 'text-[20px]' : 'text-[22px]'} />
-            </span>
-            {Boolean(item.badge && item.badge > 0) && (
-              <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center shadow-xs">
-                {item.badge > 99 ? '99+' : item.badge}
+      {items.map((item, i) => {
+        const defaultTone =
+          i === 0 && !isCompact
+            ? 'bg-[var(--sp-min-navy)] text-white shadow-[0_6px_14px_-4px_rgba(16,31,106,0.38)]'
+            : 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200'
+        return (
+          <NavLink
+            key={item.to + i}
+            to={item.to}
+            className={`${isCompact ? 'sp-shortcut-compact' : 'sp-shortcut'} sp-rise sp-rise-${Math.min(i + 1, 4)}`}
+          >
+            <div className="relative">
+              <span className={`${isCompact ? 'sp-shortcut-compact-icon' : 'sp-shortcut-icon'} ${item.warna || defaultTone}`}>
+                <Icon name={item.ikon} className={isCompact ? 'text-[19px]' : 'text-[21px]'} />
               </span>
-            )}
-          </div>
-          <span className="text-center leading-tight">
-            <span className={`block font-semibold text-sp-ink dark:text-slate-100 ${isCompact ? 'text-[11px] line-clamp-2' : 'font-label-md text-label-md'}`}>
-              {item.judul}
-            </span>
-            {item.sub && (
-              <span className={`block text-primary-muted dark:text-slate-400 ${isCompact ? 'text-[9.5px] mt-0.5 line-clamp-1' : 'font-label-sm text-label-sm mt-0.5'}`}>
-                {item.sub}
+              {Boolean(item.badge && item.badge > 0) && (
+                <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-card tabular-nums">
+                  {item.badge > 99 ? '99+' : item.badge}
+                </span>
+              )}
+            </div>
+            <span className="text-center min-w-0 w-full">
+              <span className={`block font-semibold text-sp-ink dark:text-slate-100 leading-[1.3] [text-wrap:balance] ${isCompact ? 'text-[11px] line-clamp-2' : 'font-label-md text-[12.5px]'}`}>
+                {item.judul}
               </span>
-            )}
-          </span>
-        </NavLink>
-      ))}
+              {item.sub && (
+                <span className={`block text-slate-500 dark:text-slate-400 leading-[1.3] ${isCompact ? 'text-[9.5px] mt-0.5 line-clamp-1' : 'text-[11px] mt-0.5 line-clamp-1'}`}>
+                  {item.sub}
+                </span>
+              )}
+            </span>
+          </NavLink>
+        )
+      })}
     </div>
   )
 }
 
-/** Judul seksi dengan ikon, dipakai memisahkan blok kartu. */
+/** Judul seksi editorial bersih tanpa bingkai kotak ramai. */
 export function SectionTitle({ ikon, judul, aksi }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-between gap-2 px-0.5">
       <span className="flex items-center gap-2 min-w-0">
         {ikon && (
-          <span className="w-8 h-8 rounded-xl bg-primary-soft border border-primary/15 flex items-center justify-center shrink-0 shadow-2xs">
-            <Icon name={ikon} className="text-[17px] text-primary" />
+          <span className="w-7 h-7 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+            <Icon name={ikon} className="text-[15px]" />
           </span>
         )}
-        <span className="font-headline-sm text-headline-sm text-sp-ink dark:text-white font-bold tracking-tight truncate">{judul}</span>
+        <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.3] truncate">
+          {judul}
+        </span>
       </span>
       {aksi}
     </div>
   )
 }
 
-/** Satu sensor pada baris "Status Sensor" (lokasi / waktu / kamera).
- *
- * Latar konsisten soft blue dan ikon seragam navy; status hanya disampaikan
- * melalui warna teks nilai (bukan bingkai/ikon berbeda-beda per sensor) agar
- * tidak terlihat dekoratif dan tetap terarah.
- */
+/** Satu sensor pada baris "Status Sensor" (lokasi / waktu / kamera) — gaya minimalis bersih. */
 export function Sensor({ ikon, label, nilai, tone = 'netral' }) {
   const nilaiWarna = {
     baik: 'text-status-success-text',
@@ -168,12 +165,12 @@ export function Sensor({ ikon, label, nilai, tone = 'netral' }) {
     netral: 'text-sp-ink dark:text-slate-100',
   }[tone] || 'text-sp-ink'
   return (
-    <div className="rounded-2xl bg-primary-soft border border-primary/15 p-3 flex flex-col items-center gap-1.5 min-w-0 shadow-2xs">
-      <span className="w-9 h-9 rounded-full bg-primary/15 flex items-center justify-center shrink-0">
-        <Icon name={ikon} className="text-[18px] text-primary" />
+    <div className="sp-bento-tile p-3 flex flex-col items-center gap-1.5 min-w-0">
+      <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center shrink-0">
+        <Icon name={ikon} className="text-[17px] text-[var(--sp-min-navy)] dark:text-blue-200" />
       </span>
-      <span className="font-label-sm text-label-sm text-primary-muted dark:text-slate-400 font-medium">{label}</span>
-      <span className={`font-label-md text-label-md font-semibold text-center leading-snug break-words ${nilaiWarna}`}>
+      <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-[1.25]">{label}</span>
+      <span className={`font-label-md text-[12px] font-semibold text-center leading-[1.3] break-words ${nilaiWarna}`}>
         {nilai}
       </span>
     </div>

@@ -13,20 +13,6 @@ import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
 import { ErrorState, LoadingState, Spinner } from '../../components/mobile/Feedback.jsx'
 
-/**
- * Kartu ID Pegawai versi mobile.
- *
- * Kartu yang ditampilkan BUKAN gambar QR yang disederhanakan, melainkan wajah
- * kartu PVC CR80 potrait yang sama persis dengan halaman Cetak Kartu ID
- * Superadmin: komponen `EmployeeIdCardPrint` dipakai ulang (muka depan dan
- * muka belakang), begitu juga baris datanya (`selectCardRows`) dan utilitas
- * unduhnya (`exportCardsToPdf`). Jadi foto, nama, gelar, jabatan, NIY, unit,
- * logo yayasan, barcode, dan QR di sini dijamin sama dengan yang dicetak
- * Superadmin — bukan tiruan.
- *
- * QR-nya pun sama: kartu ini memakai `employeeQrInfo().value`, yang juga
- * menjadi isi QR pada halaman "QR Presensi".
- */
 function MobileKartuIdPage() {
   const ctx = useSimPresOptional()
   const state = ctx?.state ?? null
@@ -37,15 +23,9 @@ function MobileKartuIdPage() {
   const staff = state ? selectSelfStaff(state) : null
   const unit = staff ? selectUnitById(state, staff.unitId) : null
   const presensi = state ? selectSelfPresensi(state) : null
-  // Sumber yang sama dengan halaman Cetak Kartu ID Superadmin (state.settings),
-  // berisi nama dan logo yayasan.
   const settings = state?.settings ?? null
-  // Tema warna aktif supaya PDF yang diunduh memakai warna kartu yang sama
-  // dengan yang tampil di layar.
   const { colorTheme } = useAppearanceOptional()
 
-  // Baris kartu yang sama persis dengan yang dipakai Superadmin: kartu +
-  // data pegawai terkini digabung di satu tempat.
   const baris = staff && state ? selectCardRows(state, [staff])[0] : null
   const qr = staff ? employeeQrInfo(staff) : null
 
@@ -70,12 +50,6 @@ function MobileKartuIdPage() {
     )
   }
 
-  /**
-   * Unduh kartu sebagai PDF sized CR80 potrait (53.98 x 85.60 mm), dua
-   * halaman: muka depan lalu muka belakang. Memakai utilitas yang sama dengan
-   * Superadmin, sehingga vektor QR dan barcode tetap tajam dan printer
-   * direct-to-card bisa langsung mencetak tanpa penskalaan.
-   */
   async function unduhKartu() {
     if (sibuk) return
     setSibuk(true)
@@ -98,48 +72,41 @@ function MobileKartuIdPage() {
   }
 
   return (
-    <div className="sp-page">
-      <section className="sp-hero sp-page-container pt-4 pb-6">
-        <span className="sp-pattern-dots" aria-hidden="true" />
-        <span className="sp-blob sp-blob-a" aria-hidden="true" />
-        <div className="relative z-[1]">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label="Kembali"
-              className="w-10 h-10 rounded-xl bg-card border border-primary-border text-primary flex items-center justify-center shrink-0 shadow-xs active:scale-95 transition-all"
-            >
-              <Icon name="arrow_back" className="text-[20px]" />
-            </button>
-            <StaffAvatar staff={staff} size="w-12 h-12" textClass="font-headline-sm text-headline-sm" ring="ring-2 ring-primary/20" />
-            <div className="flex flex-col min-w-0">
-              <span className="font-label-sm text-label-sm text-primary-muted">Kartu ID Pegawai</span>
-              <h1 className="font-headline-sm text-headline-sm text-sp-ink font-bold truncate">
-                {getEmployeeGreeting(staff, { unit })}
-              </h1>
-              <span className="font-label-sm text-label-sm text-primary-muted truncate">{unit?.nama}</span>
-            </div>
+    <div className="sp-page pb-2">
+      <section className="sp-hero sp-page-container pt-3 pb-3">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Kembali"
+            className="sp-icon-btn w-10 h-10 rounded-full shrink-0 cursor-pointer"
+          >
+            <Icon name="arrow_back" className="text-[18px]" />
+          </button>
+          <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm" ring="ring-1 ring-[var(--sp-min-line)]" />
+          <div className="flex flex-col min-w-0">
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Kartu ID Pegawai</span>
+            <h1 className="font-headline-sm text-[17px] text-sp-ink dark:text-white font-bold truncate">
+              {getEmployeeGreeting(staff, { unit })}
+            </h1>
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{unit?.nama}</span>
           </div>
         </div>
       </section>
 
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
-        {/* Pratinjau kartu digital: kartu CR80 potrait asli (53.98 x 85.60 mm)
-            dengan rasio yang persis, duduk berdampingan — muka depan di kiri,
-            muka belakang (QR + barcode) di kanan. */}
-        <section className="sp-card p-4 flex flex-col gap-3.5 sp-rise border border-primary-border rounded-2xl bg-card shadow-xs">
+        <section className="sp-card p-4 flex flex-col gap-3.5 sp-rise">
           <SectionTitle
             ikon="contact_page"
             judul="Pratinjau Kartu"
-            aksi={<span className="font-mono font-label-sm text-label-sm text-primary-muted shrink-0">CR80 53.98 × 85.6 mm</span>}
+            aksi={<span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">CR80 53.98 × 85.6 mm</span>}
           />
 
-          <div className="flex w-full items-stretch gap-2">
+          <div className="flex w-full items-stretch gap-2.5">
             {['front', 'back'].map((side) => (
               <div
                 key={side}
-                className="min-w-0 flex-1 overflow-hidden rounded-xl shadow-[0_12px_28px_-12px_rgba(50,61,143,0.35)] ring-1 ring-primary-border"
+                className="min-w-0 flex-1 overflow-hidden rounded-2xl shadow-[0_10px_24px_-12px_rgba(16,31,106,0.28)] ring-1 ring-[var(--sp-min-line)]"
                 style={{ aspectRatio: '53.98 / 85.6' }}
               >
                 <EmployeeIdCardPrint
@@ -153,7 +120,7 @@ function MobileKartuIdPage() {
             ))}
           </div>
 
-          <div className="flex flex-col">
+          <div className="flex flex-col pt-1">
             <Baris label="Nomor kartu" nilai={baris.card.id} mono />
             <Baris label="Terbit" nilai={formatDateID(baris.card.issued_date)} />
             <Baris label="Dicetak" nilai={`${baris.card.printed_count ?? 0} kali`} />
@@ -166,46 +133,50 @@ function MobileKartuIdPage() {
           type="button"
           onClick={unduhKartu}
           disabled={sibuk}
-          className="sp-btn w-full min-h-[56px] py-4 bg-primary hover:bg-primary-strong text-white border-[2px] border-primary shadow-lg shadow-[var(--primary)]/20 font-headline-sm text-headline-sm flex items-center justify-center gap-2.5 rounded-2xl active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer"
+          className="sp-btn w-full min-h-[54px] py-3.5 px-5 bg-[var(--sp-min-navy)] text-white shadow-[0_10px_24px_-8px_rgba(16,31,106,0.4)] font-headline-sm text-[14px] font-semibold flex items-center justify-between gap-2.5 rounded-full active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer"
         >
-          {sibuk ? <Spinner /> : <Icon name="download" className="text-[24px] shrink-0" />}
-          {sibuk ? 'Menyiapkan…' : 'Download Kartu ID'}
+          <span className="flex items-center gap-2.5">
+            {sibuk ? <Spinner /> : <Icon name="download" className="text-[20px] shrink-0" />}
+            <span className="leading-[1.2]">{sibuk ? 'Menyiapkan…' : 'Download Kartu ID'}</span>
+          </span>
+          <span className="w-8 h-8 rounded-full bg-white text-[var(--sp-min-navy)] dark:text-[#101f6a] flex items-center justify-center shrink-0">
+            <Icon name="chevron_right" className="text-[16px]" />
+          </span>
         </button>
 
-        <p className="text-center font-label-sm text-label-sm text-primary-muted leading-snug">
+        <p className="text-center font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">
           Berkas PDF sized CR80 potrait (53.98 × 85.60 mm) — dua halaman: muka depan &amp; muka belakang.
         </p>
 
         {status && (
           <p
             role="status"
-            className="rounded-2xl bg-primary-soft text-primary border border-primary/20 px-3.5 py-3 font-body-sm text-body-sm flex items-start gap-2 leading-snug"
+            className="rounded-2xl bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border border-[var(--sp-min-ice-border)] px-3.5 py-3 font-body-sm text-[12px] flex items-start gap-2 leading-snug"
           >
-            <Icon name="info" className="text-[16px] mt-0.5 shrink-0 text-primary" />
+            <Icon name="info" className="text-[16px] mt-0.5 shrink-0" />
             <span>{status}</span>
           </p>
         )}
 
-        {/* QR di kartu ini identik dengan halaman QR Presensi. */}
         <button
           type="button"
           onClick={() => navigate('/mobile/qr')}
-          className="sp-card sp-btn p-4 flex items-center gap-3 text-left border border-primary-border rounded-2xl bg-card shadow-xs hover:border-primary/30 active:scale-[0.99] transition-all cursor-pointer"
+          className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.99] transition-all cursor-pointer"
         >
-          <span className="w-11 h-11 rounded-xl bg-primary-soft text-primary flex items-center justify-center shrink-0">
-            <Icon name="qr_code_scanner" className="text-[22px]" />
+          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+            <Icon name="qr_code_scanner" className="text-[20px]" />
           </span>
           <span className="flex flex-col min-w-0 flex-1 gap-0.5">
-            <span className="font-body-md-medium text-body-md-medium text-sp-ink font-semibold">QR Presensi</span>
-            <span className="font-label-sm text-label-sm text-primary-muted leading-snug">
+            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-semibold">QR Presensi</span>
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">
               Kode yang sama dengan pada kartu ini
             </span>
           </span>
-          <Icon name="chevron_right" className="text-[20px] text-primary-muted shrink-0" />
+          <Icon name="chevron_right" className="text-[19px] text-slate-400 shrink-0" />
         </button>
 
         {presensi && (
-          <p className="text-center font-label-sm text-label-sm text-primary-muted leading-snug">
+          <p className="text-center font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
             Unit {presensi.rules.jamKerja ? 'terdaftar' : ''} • QR berlaku selama data pegawai aktif
           </p>
         )}
@@ -217,8 +188,8 @@ function MobileKartuIdPage() {
 function Baris({ label, nilai, mono = false }) {
   return (
     <div className="sp-data-row">
-      <span className="sp-data-row-label font-label-sm text-label-sm text-on-surface-variant">{label}</span>
-      <span className={`sp-data-row-value font-body-sm text-body-sm text-on-surface truncate ${mono ? 'font-mono text-[12px]' : ''}`}>
+      <span className="sp-data-row-label font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">{label}</span>
+      <span className={`sp-data-row-value font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-medium truncate ${mono ? 'font-mono text-[11.5px]' : ''}`}>
         {nilai || '-'}
       </span>
     </div>

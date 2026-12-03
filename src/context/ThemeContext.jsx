@@ -62,7 +62,7 @@ export function ThemeProvider({ children }) {
     // Perbarui meta theme-color untuk mobile browser
     const metaThemeColor = document.querySelector('meta[name="theme-color"]')
     if (metaThemeColor) {
-      const primaryColor = getComputedStyle(root).getPropertyValue('--primary-solid').trim() || '#323d8f'
+      const primaryColor = getComputedStyle(root).getPropertyValue('--primary-solid').trim() || '#101f6a'
       metaThemeColor.setAttribute('content', currentTheme === 'dark' ? '#090c12' : primaryColor)
     }
   }, [])
