@@ -5,9 +5,10 @@ import {
   useSimPresOptional, selectUnitById, addActivityLog,
 } from '../../store/simPresStore.jsx'
 import { cardQrValue, CARD_QR_PREFIX } from '../../data/employeeCard.js'
-import { jamDetik } from '../../data/presensiMobile.js'
+import { calculateAttendanceStatus } from '../../data/jamKerja.js'
 import { useDeviceCamera } from '../../hooks/useDeviceCamera.js'
-import { syncAttendanceToSupabase } from '../../services/attendancePhotoService.js'
+import { syncAttendanceToSupabase, logSecurityAnomalyToSupabase } from '../../services/attendancePhotoService.js'
+import { verifyServerTimeStrict, extractZonedParts } from '../../services/antiFakeTimeService.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { LoadingState } from '../../components/mobile/Feedback.jsx'
 
@@ -79,9 +80,24 @@ export default function MobileAdminScanPage() {
     if (!staff || busy || !dispatch) return
     setBusy(true)
     try {
-      const saat = new Date()
-      const jam = jamDetik(saat)
-      const presensiId = `${staff.id}-${saat.toISOString().slice(0, 10)}`
+      const zonaWaktu = state?.settings?.zonaWaktu || 'WIB'
+      const timeVerify = await verifyServerTimeStrict({ zonaWaktu })
+      if (!timeVerify.ok || !timeVerify.serverNowMs) {
+        setPesan(timeVerify.reason || 'Verifikasi waktu server gagal. Presensi dibatalkan.')
+        setPesanTipe('error')
+        if (timeVerify.isTampered) {
+          const desc = `Percobaan scan pos admin dengan jam/zona waktu tidak valid (${timeVerify.code}): ${timeVerify.reason}`
+          addActivityLog(dispatch, state, 'Keamanan Waktu', `Scanner Pos • ${staff.name}`, desc, null, null, staff.unitId)
+          logSecurityAnomalyToSupabase({ staff, unitId: staff.unitId, action: 'Keamanan Waktu', desc })
+        }
+        return
+      }
+
+      const saat = new Date(timeVerify.serverNowMs)
+      const zoned = timeVerify.zoned || extractZonedParts(timeVerify.serverNowMs, zonaWaktu)
+      const jam = zoned.jamDetik
+      const presensiId = `${staff.id}-${zoned.tanggalISO}`
+      const statusHadir = calculateAttendanceStatus(saat, zoned.jamPendek, { unitId: staff.unitId, settings: state?.settings })
 
       if (tipe === 'masuk') {
         try {
@@ -89,9 +105,11 @@ export default function MobileAdminScanPage() {
             staff,
             unitId: staff.unitId || 'sd',
             tanggal: saat,
+            zonaWaktu,
             jamMasuk: jam,
             presensiId,
-            status: 'Tepat Waktu',
+            status: statusHadir.lateMinutes > 0 ? 'Terlambat' : 'Tepat Waktu',
+            lateMinutes: statusHadir.lateMinutes || 0,
             method: 'QR Code (Admin Mobile)',
             coordinates: { distance: 0, outsideRadius: false },
           })
@@ -101,7 +119,7 @@ export default function MobileAdminScanPage() {
 
         dispatch({
           type: 'CHECK_IN',
-          payload: { id: staff.id, masuk: jam, method: 'QR Code (Admin Mobile)' },
+          payload: { id: staff.id, masuk: jam, tanggal: zoned.tanggalISO, method: 'QR Code (Admin Mobile)' },
         })
         setStaff((prev) => ({ ...prev, masuk: jam, method: 'QR Code (Admin Mobile)' }))
         addActivityLog(
@@ -109,12 +127,12 @@ export default function MobileAdminScanPage() {
           state,
           'Presensi Masuk',
           `Pegawai • ${staff.name}`,
-          `Presensi masuk dicatat oleh admin pukul ${jam}`,
+          `Presensi masuk dicatat oleh admin pukul ${jam} ${zonaWaktu}`,
           null,
           null,
           staff.unitId
         )
-        setPesan(`Presensi masuk ${staff.name} berhasil dicatat pukul ${jam}.`)
+        setPesan(`Presensi masuk ${staff.name} berhasil dicatat pukul ${jam} ${zonaWaktu}.`)
         setPesanTipe('success')
       } else {
         if (!staff.masuk) {
@@ -127,6 +145,7 @@ export default function MobileAdminScanPage() {
             staff,
             unitId: staff.unitId || 'sd',
             tanggal: saat,
+            zonaWaktu,
             jamPulang: jam,
             presensiId,
             method: 'QR Code (Admin Mobile)',
@@ -138,7 +157,7 @@ export default function MobileAdminScanPage() {
 
         dispatch({
           type: 'CHECK_OUT',
-          payload: { id: staff.id, pulang: jam, method: 'QR Code (Admin Mobile)' },
+          payload: { id: staff.id, pulang: jam, tanggal: zoned.tanggalISO, method: 'QR Code (Admin Mobile)' },
         })
         setStaff((prev) => ({ ...prev, pulang: jam }))
         addActivityLog(
@@ -146,12 +165,12 @@ export default function MobileAdminScanPage() {
           state,
           'Presensi Pulang',
           `Pegawai • ${staff.name}`,
-          `Presensi pulang dicatat oleh admin pukul ${jam}`,
+          `Presensi pulang dicatat oleh admin pukul ${jam} ${zonaWaktu}`,
           null,
           null,
           staff.unitId
         )
-        setPesan(`Presensi pulang ${staff.name} berhasil dicatat pukul ${jam}.`)
+        setPesan(`Presensi pulang ${staff.name} berhasil dicatat pukul ${jam} ${zonaWaktu}.`)
         setPesanTipe('success')
       }
     } catch (err) {

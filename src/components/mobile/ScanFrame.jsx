@@ -2,16 +2,16 @@ import Icon from '../Icon.jsx'
 import QRCodeSvg from '../cards/QRCodeSvg.jsx'
 
 function CornerBrackets({ tone = 'border-white/75' }) {
-  const corner = `w-4 h-4 ${tone}`
+  const corner = `w-5 h-5 ${tone}`
   return (
-    <div className="absolute w-36 h-44 pointer-events-none flex flex-col justify-between">
+    <div className="absolute inset-4 pointer-events-none flex flex-col justify-between">
       <div className="flex justify-between w-full">
-        <div className={`${corner} border-t-2 border-l-2 rounded-tl-sm`} />
-        <div className={`${corner} border-t-2 border-r-2 rounded-tr-sm`} />
+        <div className={`${corner} border-t-2 border-l-2 rounded-tl-md`} />
+        <div className={`${corner} border-t-2 border-r-2 rounded-tr-md`} />
       </div>
       <div className="flex justify-between w-full">
-        <div className={`${corner} border-b-2 border-l-2 rounded-bl-sm`} />
-        <div className={`${corner} border-b-2 border-r-2 rounded-br-sm`} />
+        <div className={`${corner} border-b-2 border-l-2 rounded-bl-md`} />
+        <div className={`${corner} border-b-2 border-r-2 rounded-br-md`} />
       </div>
     </div>
   )
@@ -28,7 +28,7 @@ function ScanLine({ vertical = false }) {
   )
 }
 
-function CameraLayer({ videoRef, cameraAktif, children, rounded = 'rounded-full' }) {
+function CameraLayer({ videoRef, cameraAktif, children, rounded = 'rounded-[20px]', mirrored = false }) {
   return (
     <div className={`relative w-full h-full overflow-hidden bg-[#0f172a] ${rounded} flex items-center justify-center`}>
       <video
@@ -37,21 +37,21 @@ function CameraLayer({ videoRef, cameraAktif, children, rounded = 'rounded-full'
         playsInline
         muted
         className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
-          cameraAktif ? 'opacity-100' : 'opacity-0 pointer-events-none'
-        }`}
+          mirrored ? '-scale-x-100 ' : ''
+        }${cameraAktif ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
       />
       {children}
     </div>
   )
 }
 
-function FaceFrame({ videoRef, cameraAktif, initials, captured, faceStatus = 'idle', faceDetected = false, faceConfidence, focusing = false }) {
+function FaceFrame({ videoRef, cameraAktif, facing = 'user', initials, captured, faceStatus = 'idle', faceDetected = false, faceConfidence, focusing = false }) {
   const isMismatch = faceStatus === 'mismatched'
   const isMatch = faceStatus === 'matched' || captured
 
   return (
     <div
-      className={`relative w-56 h-56 rounded-full p-1.5 bg-[var(--sp-min-muted)] dark:bg-slate-800 border transition-all duration-300 flex items-center justify-center ${
+      className={`relative w-full max-w-[340px] aspect-[20/21] rounded-[24px] p-1.5 mb-2 bg-[var(--sp-min-muted)] dark:bg-slate-800 border transition-all duration-300 flex items-center justify-center ${
         focusing
           ? 'border-status-warning-border ring-2 ring-status-warning/25'
           : isMismatch
@@ -63,12 +63,12 @@ function FaceFrame({ videoRef, cameraAktif, initials, captured, faceStatus = 'id
                 : 'border-[var(--sp-min-line)]'
       }`}
     >
-      <CameraLayer videoRef={videoRef} cameraAktif={cameraAktif} rounded="rounded-full">
+      <CameraLayer videoRef={videoRef} cameraAktif={cameraAktif} rounded="rounded-[20px]" mirrored={facing === 'user'}>
         <span className="relative font-display-lg text-display-lg text-white/20 tracking-widest">{initials}</span>
 
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <svg
-            className={`w-32 h-40 transition-colors duration-300 ${
+            className={`w-[58%] h-[72%] max-w-[200px] max-h-[250px] transition-colors duration-300 ${
               isMismatch
                 ? 'text-status-danger-bright'
                 : isMatch
@@ -101,25 +101,25 @@ function FaceFrame({ videoRef, cameraAktif, initials, captured, faceStatus = 'id
       </CameraLayer>
 
       {focusing && !isMatch && !isMismatch && (
-        <span className="absolute -bottom-2.5 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-status-warning text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1.5 z-10">
+        <span className="absolute -bottom-3 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-status-warning text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1.5 z-10">
           <Icon name="center_focus_strong" className="text-[13px] animate-spin" />
           Memfokuskan…
         </span>
       )}
       {!focusing && isMismatch && (
-        <span className="absolute -bottom-2.5 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-status-danger text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1 z-10">
+        <span className="absolute -bottom-3 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-status-danger text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1 z-10">
           <Icon name="block" className="text-[13px]" />
           Akses Ditolak
         </span>
       )}
       {!focusing && isMatch && !isMismatch && (
-        <span className="absolute -bottom-2.5 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-status-success text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1 z-10">
+        <span className="absolute -bottom-3 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-status-success text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1 z-10">
           <Icon name="verified" className="text-[13px]" />
           Wajah Cocok {faceConfidence ? `(${faceConfidence}%)` : ''}
         </span>
       )}
       {!focusing && !isMatch && !isMismatch && faceDetected && (
-        <span className="absolute -bottom-2.5 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-[var(--sp-min-navy)] text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1 z-10 border border-white/20">
+        <span className="absolute -bottom-3 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full bg-[var(--sp-min-navy)] text-white font-label-sm text-[11px] font-semibold shadow-sm flex items-center gap-1 z-10 border border-white/20">
           <Icon name="face" className="text-[13px]" />
           Wajah Terdeteksi
         </span>
@@ -130,10 +130,10 @@ function FaceFrame({ videoRef, cameraAktif, initials, captured, faceStatus = 'id
 
 function BarcodeFrame({ videoRef, cameraAktif, qrValue, qrTerbaca, captured }) {
   return (
-    <div className="relative w-56 h-56 rounded-[24px] p-1.5 bg-[var(--sp-min-muted)] dark:bg-slate-800 border border-[var(--sp-min-line)] flex items-center justify-center overflow-hidden">
+    <div className="relative w-full max-w-[340px] aspect-square rounded-[24px] p-1.5 bg-[var(--sp-min-muted)] dark:bg-slate-800 border border-[var(--sp-min-line)] flex items-center justify-center overflow-hidden">
       <CameraLayer videoRef={videoRef} cameraAktif={cameraAktif} rounded="rounded-[20px]">
         {!cameraAktif && (
-          <div className="relative w-32 h-32 rounded-2xl bg-white p-2.5 flex items-center justify-center">
+          <div className="relative w-36 h-36 rounded-2xl bg-white p-3 flex items-center justify-center">
             <QRCodeSvg value={qrValue} className="h-full w-full text-[var(--sp-min-navy)]" title="QR Code kartu ID" />
           </div>
         )}
@@ -205,6 +205,7 @@ function ScanFrame({
         <FaceFrame
           videoRef={videoRef}
           cameraAktif={cameraAktif}
+          facing={facing}
           initials={initials}
           captured={captured}
           faceStatus={faceStatus}

@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
+import { extractZonedParts, getTrustedNowOrFallback } from './antiFakeTimeService.js'
 
 /**
  * Pemetaan ID unit sekolah ke nama bucket Supabase Storage.
@@ -27,23 +28,20 @@ export function getUnitAttendanceBucket(unitId) {
 }
 
 /**
- * Format tanggal ISO lokal (YYYY-MM-DD).
+ * Format tanggal ISO dalam zona waktu kanonik institusi (YYYY-MM-DD).
  */
-function getLocalDateString(d = new Date()) {
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+function getLocalDateString(d = getTrustedNowOrFallback(), zonaWaktu = 'WIB') {
+  const ms = d instanceof Date ? d.getTime() : Number(d)
+  return extractZonedParts(ms, zonaWaktu).tanggalISO
 }
 
 /**
- * Format waktu lokal (HHMMSS) untuk penamaan file unik.
+ * Format waktu dalam zona waktu kanonik institusi (HHMMSS) untuk penamaan file unik.
  */
-function getLocalTimeString(d = new Date()) {
-  const h = String(d.getHours()).padStart(2, '0')
-  const m = String(d.getMinutes()).padStart(2, '0')
-  const s = String(d.getSeconds()).padStart(2, '0')
-  return `${h}${m}${s}`
+function getLocalTimeString(d = getTrustedNowOrFallback(), zonaWaktu = 'WIB') {
+  const ms = d instanceof Date ? d.getTime() : Number(d)
+  const p = extractZonedParts(ms, zonaWaktu)
+  return `${String(p.hour).padStart(2, '0')}${String(p.minute).padStart(2, '0')}${String(p.second).padStart(2, '0')}`
 }
 
 /**
@@ -373,11 +371,12 @@ export async function uploadAttendanceFacePhoto({
 export async function syncAttendanceToSupabase({
   staff,
   unitId,
-  tanggal = new Date(),
+  tanggal = getTrustedNowOrFallback(),
+  zonaWaktu = 'WIB',
   jamMasuk = null,
   jamPulang = null,
-  status = 'Tepat Waktu',
-  lateMinutes = 0,
+  status,
+  lateMinutes,
   method = 'Face Recognition',
   faceSnapshotUrl = null,
   faceSnapshotPulangUrl = null,
@@ -390,8 +389,10 @@ export async function syncAttendanceToSupabase({
 
   try {
     const targetUnit = unitId || staff.unitId || 'sd'
-    const dateStr = getLocalDateString(tanggal)
-    const hari = new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(tanggal)
+    const epochMs = tanggal instanceof Date ? tanggal.getTime() : Number(tanggal)
+    const zoned = Number.isFinite(epochMs) ? extractZonedParts(epochMs, zonaWaktu) : null
+    const dateStr = zoned ? zoned.tanggalISO : getLocalDateString(tanggal, zonaWaktu)
+    const hari = zoned ? zoned.hariNama : new Intl.DateTimeFormat('id-ID', { weekday: 'long', timeZone: 'Asia/Jakarta' }).format(tanggal)
 
     const payload = {
       staff_id: staff.id,
@@ -399,10 +400,17 @@ export async function syncAttendanceToSupabase({
       tanggal: dateStr,
       presensi_id: presensiId || `${staff.id}-${dateStr}`,
       hari,
-      status,
-      late_minutes: lateMinutes || 0,
       method,
-      updated_at: new Date().toISOString(),
+      updated_at: new Date(getTrustedNowOrFallback()).toISOString(),
+    }
+
+    // Hanya isi status & late_minutes saat presensi masuk atau saat diberikan eksplisit,
+    // supaya absen pulang tidak menimpa status Terlambat pagi hari.
+    if (jamMasuk || status !== undefined) {
+      payload.status = status ?? 'Tepat Waktu'
+    }
+    if (jamMasuk || lateMinutes !== undefined) {
+      payload.late_minutes = lateMinutes ?? 0
     }
 
     if (jamMasuk) payload.jam_masuk = jamMasuk
@@ -439,6 +447,32 @@ export async function syncAttendanceToSupabase({
     return true
   } catch (err) {
     console.warn('[AttendancePhoto] Exception sinkronisasi attendance:', err)
+    return false
+  }
+}
+
+/**
+ * Catat anomali keamanan (mis. manipulasi jam / zona waktu) ke activity_logs Supabase.
+ */
+export async function logSecurityAnomalyToSupabase({
+  staff,
+  unitId,
+  action = 'Keamanan Waktu',
+  target,
+  desc,
+}) {
+  if (!isSupabaseConfigured || !supabase) return false
+  try {
+    const { error } = await supabase.from('activity_logs').insert({
+      actor: staff?.name || 'Pegawai',
+      role: staff?.role || 'Guru',
+      action,
+      target: target || (staff?.niy ? `Pegawai • ${staff.name} (NIY ${staff.niy})` : 'Presensi Mobile'),
+      desc_text: desc,
+      unit_id: unitId || staff?.unitId || null,
+    })
+    return !error
+  } catch {
     return false
   }
 }

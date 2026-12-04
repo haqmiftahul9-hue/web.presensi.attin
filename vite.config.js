@@ -63,8 +63,31 @@ function pwaVersionPlugin() {
   }
 }
 
+function serverTimeMiddlewarePlugin() {
+  const attach = (middlewares) => {
+    middlewares.use('/api/server-time', (req, res) => {
+      const nowMs = Date.now()
+      res.statusCode = 200
+      res.setHeader('Content-Type', 'application/json; charset=utf-8')
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+      res.setHeader('Pragma', 'no-cache')
+      res.end(JSON.stringify({ epochMs: nowMs, iso: new Date(nowMs).toISOString() }))
+    })
+  }
+
+  return {
+    name: 'server-time-middleware',
+    configureServer(server) {
+      attach(server.middlewares)
+    },
+    configurePreviewServer(server) {
+      attach(server.middlewares)
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), pwaVersionPlugin()],
+  plugins: [react(), pwaVersionPlugin(), serverTimeMiddlewarePlugin()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),

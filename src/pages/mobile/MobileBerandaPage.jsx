@@ -7,9 +7,10 @@ import {
   ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI,
 } from '../../store/simPresStore.jsx'
 import {
-  tanggalPanjang, jamDetik, jamPendek,
+  tanggalPanjang, jamPendek,
   jamMenitDariDate, cekJendelaPresensi,
 } from '../../data/presensiMobile.js'
+import { useTrustedClock } from '../../hooks/useTrustedClock.js'
 import { isLeavePending } from '../../data/jenisIzinCuti.js'
 import {
   getLeaderDisplayName,
@@ -89,12 +90,12 @@ function MobileBerandaPage() {
     return () => { mounted = false; unsub() }
   }, [staff?.unitId, staff?.niy])
 
-  const [jam, setJam] = useState(() => new Date())
+  const zonaWaktuBeranda = state?.settings?.zonaWaktu || 'WIB'
+  const trustedClock = useTrustedClock({ zonaWaktu: zonaWaktuBeranda })
+  const jam = trustedClock.now
 
   useEffect(() => {
     prewarmGeolocation()
-    const id = setInterval(() => setJam(new Date()), 1000)
-    return () => clearInterval(id)
   }, [])
 
   const izin = useMemo(() => (state ? selectSelfLeaves(state) : []), [state])
@@ -221,7 +222,7 @@ function MobileBerandaPage() {
   const zonaWaktu = rules.zonaWaktu
   const jamMasukTerpakai = jamPendek(presensi.masuk) || '--:--'
   const jamPulangTerpakai = jamPendek(presensi.pulang) || '--:--'
-  const jendela = cekJendelaPresensi(jamMenitDariDate(jam), rules)
+  const jendela = cekJendelaPresensi(jamMenitDariDate(jam, zonaWaktu), rules)
   const online = state.currentUser?.status === 'Aktif'
   const titikLokasi = unit?.nama ? unit.nama.replace(/\s+/g, ' ').split(' ').slice(0, 2).join(' ') : 'Unit'
 
@@ -298,7 +299,7 @@ function MobileBerandaPage() {
                   Presensi Hari Ini
                 </span>
                 <span className="font-body-sm text-[12.5px] text-white font-medium leading-[1.35] truncate mt-0.5">
-                  {tanggalPanjang(jam)}
+                  {tanggalPanjang(jam, zonaWaktu)}
                 </span>
               </div>
               <span className="shrink-0 px-2.5 py-1 rounded-full bg-white/15 border border-white/20 font-label-sm text-[11px] text-white font-medium leading-[1.2] flex items-center gap-1 tabular-nums">
@@ -310,10 +311,22 @@ function MobileBerandaPage() {
             {/* Jam berjalan besar presisi */}
             <div className="flex items-baseline justify-between gap-3 py-0.5">
               <span className="font-display-lg text-[42px] leading-[1.05] text-white font-bold tracking-tight tabular-nums">
-                {jamDetik(jam)}
+                {trustedClock.zoned.jamDetik}
               </span>
-              <span className="font-label-md text-[13px] font-semibold text-white/85 leading-[1.2]">{zonaWaktu}</span>
+              <span className="font-label-md text-[13px] font-semibold text-white/85 leading-[1.2] flex items-center gap-1">
+                <span>{zonaWaktu}</span>
+                {trustedClock.isSynced && !trustedClock.isTampered && !trustedClock.isOffline && (
+                  <Icon name="verified" className="text-[14px] text-emerald-300" />
+                )}
+              </span>
             </div>
+
+            {trustedClock.isTampered && (
+              <div className="rounded-2xl bg-rose-500/25 border border-rose-300/40 px-3 py-2 flex items-center gap-2 text-[11.5px] text-white font-medium">
+                <Icon name="gpp_maybe" className="text-[16px] shrink-0 text-rose-200" />
+                <span className="leading-snug">Jam/zona waktu perangkat tidak sinkron dengan server. Aktifkan waktu otomatis sebelum presensi.</span>
+              </div>
+            )}
 
             {/* Sub-baris status & info masuk/lokasi */}
             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-white/12 border border-white/15">

@@ -21,6 +21,8 @@
 // jam masuk hari itu: masuk <= batas = Tepat Waktu, masuk > batas = Terlambat.
 // ============================================================================
 
+import { extractZonedParts, getTrustedNowOrFallback } from '../services/antiFakeTimeService.js'
+
 export const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 export const HARI_PENDEK = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
@@ -74,32 +76,38 @@ function pad(n) {
   return String(n).padStart(2, '0')
 }
 
-/** Tanggal ISO ("YYYY-MM-DD") dari Date, string ISO, atau string "YYYY-MM-DD". */
-export function tanggalISO(tanggal = new Date()) {
+/** Tanggal ISO ("YYYY-MM-DD") dari Date, epoch ms, atau string "YYYY-MM-DD" dalam zona waktu kanonik. */
+export function tanggalISO(tanggal = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
   if (!tanggal) return null
   if (tanggal instanceof Date) {
-    return `${tanggal.getFullYear()}-${pad(tanggal.getMonth() + 1)}-${pad(tanggal.getDate())}`
+    return extractZonedParts(tanggal.getTime(), zonaWaktu).tanggalISO
+  }
+  if (typeof tanggal === 'number' && Number.isFinite(tanggal)) {
+    return extractZonedParts(tanggal, zonaWaktu).tanggalISO
   }
   const teks = String(tanggal).trim()
   return /^\d{4}-\d{2}-\d{2}/.test(teks) ? teks.slice(0, 10) : null
 }
 
-/** Urutan hari (0=Minggu ... 6=Sabtu) dari Date / "YYYY-MM-DD" / "HH:MM" penuh. */
-export function hariIndexTanggal(tanggal = new Date()) {
-  if (tanggal instanceof Date) return tanggal.getDay()
-  const iso = tanggalISO(tanggal)
+/** Urutan hari (0=Minggu ... 6=Sabtu) dari Date / epoch ms / "YYYY-MM-DD" dalam zona waktu kanonik. */
+export function hariIndexTanggal(tanggal = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  if (tanggal instanceof Date) return extractZonedParts(tanggal.getTime(), zonaWaktu).hariIndex
+  if (typeof tanggal === 'number' && Number.isFinite(tanggal)) {
+    return extractZonedParts(tanggal, zonaWaktu).hariIndex
+  }
+  const iso = tanggalISO(tanggal, zonaWaktu)
   if (!iso) return null
   const [tahun, bulan, hari] = iso.split('-').map(Number)
   if (!tahun || !bulan || !hari) return null
-  return new Date(tahun, bulan - 1, hari).getDay()
+  return new Date(Date.UTC(tahun, bulan - 1, hari)).getUTCDay()
 }
 
-export function namaHariTanggal(tanggal = new Date()) {
-  const index = hariIndexTanggal(tanggal)
+export function namaHariTanggal(tanggal = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const index = hariIndexTanggal(tanggal, zonaWaktu)
   return index == null ? '-' : HARI_ID[index]
 }
 
-export function isHariKerja(tanggal = new Date()) {
+export function isHariKerja(tanggal = getTrustedNowOrFallback()) {
   return jamKerjaRules(tanggal).hariKerja
 }
 
@@ -114,8 +122,9 @@ export function labelJamKerja({ jamMasuk, jamPulang }) {
  * jam pulang, dan batas presensi dari sini — tidak ada lagi override per unit
  * atau per shift.
  */
-export function jamKerjaRules(tanggal = new Date(), unitId = null, settings = null) {
-  const hariIndex = hariIndexTanggal(tanggal)
+export function jamKerjaRules(tanggal = getTrustedNowOrFallback(), unitId = null, settings = null) {
+  const zonaWaktu = settings?.zonaWaktu || ZONA_WAKTU_DEFAULT
+  const hariIndex = hariIndexTanggal(tanggal, zonaWaktu)
   const hari = hariIndex == null ? '-' : HARI_ID[hariIndex]
   const presensi = settings?.presensi || {}
   const override = (unitId && presensi.jamKerjaPerUnit?.[unitId]?.[hariIndex]) || null
@@ -124,7 +133,7 @@ export function jamKerjaRules(tanggal = new Date(), unitId = null, settings = nu
     : (override || aturanHari(hariIndex))
   const hariKerja = Boolean(jamMasuk)
   return {
-    tanggal: tanggalISO(tanggal),
+    tanggal: tanggalISO(tanggal, zonaWaktu),
     hari,
     hariIndex,
     hariKerja,
@@ -156,7 +165,7 @@ export function hitungLateMinutes(jamMasuk, batasMasuk) {
  * Contoh: tanggal Senin, jam masuk 07:25, batas 07:10 -> status "Terlambat",
  * lateMinutes 15. Jam masuk 07:10 tepat pada batasnya -> "Tepat Waktu".
  */
-export function calculateAttendanceStatus(tanggal = new Date(), jamMasuk = null, opsi = {}) {
+export function calculateAttendanceStatus(tanggal = getTrustedNowOrFallback(), jamMasuk = null, opsi = {}) {
   const rules = opsi.rules || jamKerjaRules(tanggal, opsi.unitId, opsi.settings)
   const jamMasukAktual = jamMasuk ? String(jamMasuk) : null
   const menitMasuk = jamMasukAktual ? jamKeMenit(jamMasukAktual) : null
@@ -209,7 +218,7 @@ export function calculateAttendanceStatus(tanggal = new Date(), jamMasuk = null,
  * Status absen pulang untuk satu tanggal. Jumat tidak punya batas minimal jam
  * pulang, jadi pulang kapan pun setelah presensi masuk tetap valid.
  */
-export function calculateCheckoutStatus(tanggal = new Date(), jamPulang = null) {
+export function calculateCheckoutStatus(tanggal = getTrustedNowOrFallback(), jamPulang = null) {
   const rules = jamKerjaRules(tanggal)
   const menitPulang = jamPulang ? jamKeMenit(jamPulang) : null
   if (!rules.hariKerja) {
@@ -263,7 +272,7 @@ export function jendelaPresensi(menitSekarang, rules) {
 /** Ringkasan aturan jam kerja global untuk semua hari, dipakai Pengaturan. */
 export function daftarJamKerja() {
   return [1, 2, 3, 4, 5, 6].map((index) => {
-    const rules = jamKerjaRules(new Date(2026, 0, 4 + index)) // 4 Jan 2026 = Minggu
+    const rules = jamKerjaRules(`2026-01-${pad(4 + index)}`) // 2026-01-04 = Minggu
     return {
       hari: HARI_ID[index],
       hariKerja: rules.hariKerja,

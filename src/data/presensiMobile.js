@@ -10,8 +10,9 @@
 // dashboard, dan laporan PDF memakai fungsi yang sama.
 // ============================================================================
 
-import { calculateAttendanceStatus, jamKerjaRules, jendelaPresensi, STATUS_TERLAMBAT, HARI_ID, HARI_PENDEK } from './jamKerja.js'
+import { calculateAttendanceStatus, jamKerjaRules, jendelaPresensi, STATUS_TERLAMBAT, HARI_ID, HARI_PENDEK, ZONA_WAKTU_DEFAULT } from './jamKerja.js'
 import { kelompokIzinCuti } from './jenisIzinCuti.js'
+import { extractZonedParts, getTrustedNowOrFallback } from '../services/antiFakeTimeService.js'
 
 const BULAN_ID = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -62,8 +63,9 @@ export function pad(n) {
   return String(n).padStart(2, '0')
 }
 
-export function jamMenitDariDate(date) {
-  return date.getHours() * 60 + date.getMinutes()
+export function jamMenitDariDate(date = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const epochMs = date instanceof Date ? date.getTime() : Number(date)
+  return extractZonedParts(epochMs, zonaWaktu).menitSekarang
 }
 
 export function jamMenitKeJam(menit) {
@@ -71,8 +73,9 @@ export function jamMenitKeJam(menit) {
   return `${pad(Math.floor(aman / 60) % 24)}:${pad(aman % 60)}`
 }
 
-export function jamDetik(date) {
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+export function jamDetik(date = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const epochMs = date instanceof Date ? date.getTime() : Number(date)
+  return extractZonedParts(epochMs, zonaWaktu).jamDetik
 }
 
 /** "07:02:31" -> "07:02" untuk kartu ringkasan. */
@@ -83,12 +86,16 @@ export function jamPendek(waktu) {
   return `${pad(Number(parts[0]))}:${pad(Number(parts[1]))}`
 }
 
-export function tanggalPanjang(date) {
-  return `${HARI_ID[date.getDay()]}, ${date.getDate()} ${BULAN_ID[date.getMonth()]} ${date.getFullYear()}`
+export function tanggalPanjang(date = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const epochMs = date instanceof Date ? date.getTime() : Number(date)
+  const p = extractZonedParts(epochMs, zonaWaktu)
+  return `${HARI_ID[p.hariIndex]}, ${p.day} ${BULAN_ID[p.month - 1]} ${p.year}`
 }
 
-export function tanggalPendek(date) {
-  return `${date.getDate()} ${BULAN_PENDEK[date.getMonth()]} ${date.getFullYear()}`
+export function tanggalPendek(date = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const epochMs = date instanceof Date ? date.getTime() : Number(date)
+  const p = extractZonedParts(epochMs, zonaWaktu)
+  return `${p.day} ${BULAN_PENDEK[p.month - 1]} ${p.year}`
 }
 
 export function tanggalPendekISO(iso) {
@@ -146,12 +153,14 @@ export function hitungRentangHari(mulai, selesai) {
   return selisih < 0 ? 0 : selisih + 1
 }
 
-export function isoHariIni(date = new Date()) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+export function isoHariIni(date = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const epochMs = date instanceof Date ? date.getTime() : Number(date)
+  return extractZonedParts(epochMs, zonaWaktu).tanggalISO
 }
 
-export function bulanKey(date = new Date()) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`
+export function bulanKey(date = getTrustedNowOrFallback(), zonaWaktu = ZONA_WAKTU_DEFAULT) {
+  const epochMs = date instanceof Date ? date.getTime() : Number(date)
+  return extractZonedParts(epochMs, zonaWaktu).bulanKey
 }
 
 export function namaBulanDariKey(key) {

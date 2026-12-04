@@ -1,15 +1,18 @@
 import Icon from '../../components/Icon.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useSimPresOptional, selectSelfPresensi, selectUnitById, initialsOf } from '../../store/simPresStore.jsx'
+import { useSimPresOptional, selectSelfPresensi, selectUnitById, initialsOf, addActivityLog } from '../../store/simPresStore.jsx'
 import { cardQrValue, CARD_QR_PREFIX } from '../../data/employeeCard.js'
 import {
-  tanggalPanjang, tanggalPendek, jamDetik, jamPendek,
+  tanggalPanjang, tanggalPendek, jamPendek,
   jamMenitDariDate, cekJendelaPresensi, langkahValidasi, formatMeter,
 } from '../../data/presensiMobile.js'
 import { calculateAttendanceStatus } from '../../data/jamKerja.js'
 import { useGeofence } from '../../hooks/useGeofence.js'
 import { useDeviceCamera } from '../../hooks/useDeviceCamera.js'
+import { useTrustedClock } from '../../hooks/useTrustedClock.js'
+import { extractZonedParts } from '../../services/antiFakeTimeService.js'
+import { logSecurityAnomalyToSupabase } from '../../services/attendancePhotoService.js'
 import GeofenceCard from '../../components/mobile/GeofenceCard.jsx'
 import { SectionTitle, Sensor } from '../../components/mobile/AppShell.jsx'
 import ScanFrame from '../../components/mobile/ScanFrame.jsx'
@@ -155,7 +158,9 @@ function MobilePresensiPage() {
 
   const [mode, setMode] = useState(() => 'face')
   const [facing, setFacing] = useState('user')
-  const [now, setNow] = useState(() => new Date())
+  const zonaWaktuAktif = state?.settings?.zonaWaktu || 'WIB'
+  const trustedClock = useTrustedClock({ zonaWaktu: zonaWaktuAktif })
+  const now = trustedClock.now
   const [langkah, setLangkah] = useState(langkahSiaga)
   const [statusPenutup, setStatusPenutup] = useState('siaga')
   const [pesanPenutup, setPesanPenutup] = useState('')
@@ -165,6 +170,7 @@ function MobilePresensiPage() {
   const [sheetTerbuka, setSheetTerbuka] = useState(false)
   const [hasilSimpan, setHasilSimpan] = useState(null)
   const timerRef = useRef(null)
+  const loggedTamperKeyRef = useRef(null)
 
   // State Face Recognition
   const [modalDaftarWajah, setModalDaftarWajah] = useState(false)
@@ -195,33 +201,43 @@ function MobilePresensiPage() {
     }
   }, [])
 
+  // Tutup celah Mode Pesawat: bersihkan sisa antrian offline lama jika pernah ada
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem('simpres.offlineQueue')
+      }
+    } catch {
+      /* abaikan */
+    }
   }, [])
 
-  // Sinkronisasi antrian presensi offline saat koneksi kembali.
+  // Catat anomali manipulasi waktu / zona waktu ke Log Aktivitas (maks 1x per insiden di sesi ini)
   useEffect(() => {
-    if (!dispatch) return
-    const sync = () => {
-      try {
-        const raw = localStorage.getItem('simpres.offlineQueue')
-        const q = raw ? JSON.parse(raw) : []
-        if (!Array.isArray(q) || q.length === 0) return
-        q.forEach((item) => {
-          if (item?.type === 'CHECK_IN' || item?.type === 'CHECK_OUT') dispatch({ type: item.type, payload: item.payload })
-        })
-        localStorage.removeItem('simpres.offlineQueue')
-      } catch { /* ignore sync error */ }
-    }
+    if (!trustedClock.isTampered || !staff || !dispatch || !state) return
+    const key = `${staff.id}:${trustedClock.tamperCode}`
+    if (loggedTamperKeyRef.current === key) return
+    loggedTamperKeyRef.current = key
 
-    // Sinkronisasi saat halaman dimuat
-    sync()
-
-    // Sinkronisasi saat koneksi kembali (background sync)
-    window.addEventListener('online', sync)
-    return () => window.removeEventListener('online', sync)
-  }, [dispatch])
+    const desc = `Percobaan presensi dengan jam/zona waktu tidak valid (${trustedClock.tamperCode}): ${trustedClock.tamperReason}`
+    addActivityLog(
+      dispatch,
+      state,
+      'Keamanan Waktu',
+      `Pegawai • ${staff.name} (NIY ${staff.niy})`,
+      desc,
+      staff.name,
+      staff.role,
+      staff.unitId,
+    )
+    logSecurityAnomalyToSupabase({
+      staff,
+      unitId: staff.unitId,
+      action: 'Keamanan Waktu',
+      target: `Pegawai • ${staff.name} (NIY ${staff.niy})`,
+      desc,
+    })
+  }, [trustedClock.isTampered, trustedClock.tamperCode, trustedClock.tamperReason, staff, dispatch, state])
 
   // Selalu baca koordinat unit terbaru dari storage (superadmin mungkin baru
   // mengubahnya) agar mobile tidak memakai koordinat lama yang tersimpan.
@@ -422,23 +438,30 @@ function MobilePresensiPage() {
     }
   }
 
-  function validasiWaktu(saatPresensi) {
-    const menit = jamMenitDariDate(saatPresensi)
-    const jendela = cekJendelaPresensi(menit, rules)
+  function validasiWaktu(saatPresensi, timeVerify) {
+    if (!timeVerify?.ok) {
+      return {
+        ok: false,
+        lateMinutes: 0,
+        detail: timeVerify?.reason || 'Verifikasi waktu server gagal. Pastikan jam & zona waktu perangkat otomatis dan internet aktif.',
+      }
+    }
+    const zoned = timeVerify.zoned || extractZonedParts(saatPresensi.getTime(), zonaWaktu)
+    const jendela = cekJendelaPresensi(zoned.menitSekarang, rules)
     // Status & keterlambatan menit dihitung satu-satunya fungsi penentuan status,
     // yang sama dipakai monitoring, rekap, dan laporan PDF.
-    const hasil = calculateAttendanceStatus(saatPresensi, `${String(saatPresensi.getHours()).padStart(2, '0')}:${String(saatPresensi.getMinutes()).padStart(2, '0')}`, { unitId: staff?.unitId, settings: state?.settings })
+    const hasil = calculateAttendanceStatus(saatPresensi, zoned.jamPendek, { unitId: staff?.unitId, settings: state?.settings })
     const lateMinutes = hasil.lateMinutes
     return {
       ok: !jendela.terlaluAwal && !jendela.lewatJamPulang,
       lateMinutes,
       detail: jendela.terlaluAwal
-        ? `Terlalu awal — presensi ${rules.hari} dibuka pukul ${rules.jamMasuk}`
+        ? `Terlalu awal — presensi ${rules.hari} dibuka pukul ${rules.jamMasuk} ${zonaWaktu}`
         : jendela.lewatJamPulang
-          ? `Jam kerja hari ini sudah selesai ${rules.jamPulang}`
+          ? `Jam kerja hari ini sudah selesai ${rules.jamPulang} ${zonaWaktu}`
           : lateMinutes > 0
             ? `${hasil.label} dari batas ${rules.jamMasuk} ${zonaWaktu}`
-            : `Tepat waktu — batas ${rules.jamMasuk} ${zonaWaktu}`,
+            : `Tepat waktu (Server ${zonaWaktu}) — batas ${rules.jamMasuk} ${zonaWaktu}`,
     }
   }
 
@@ -499,8 +522,30 @@ function MobilePresensiPage() {
 
   async function jalankanPresensi() {
     if (busy) return
-    const saatPresensi = new Date()
-    const hasilWaktu = validasiWaktu(saatPresensi)
+    setStatusPenutup('jalan')
+    setPesanPenutup('Memverifikasi waktu resmi server...')
+
+    // Verifikasi waktu server Just-In-Time (menolak manipulasi jam, zona waktu, maupun Mode Pesawat)
+    const timeVerify = await trustedClock.verifyNow({ gpsPosition: geofence.posisi })
+    if (!timeVerify.ok || !timeVerify.serverNowMs) {
+      const hasilLokasiGagal = validasiLokasi()
+      const daftarGagal = langkahValidasi({
+        lokasi: hasilLokasiGagal,
+        waktu: { ok: false, detail: timeVerify.reason },
+        biometri: { ok: false, icon: mode === 'face' ? 'face' : 'qr_code_scanner', judul: mode === 'face' ? 'Validasi Wajah' : 'Validasi Barcode', detail: 'Dibatalkan karena validasi waktu server gagal' },
+      })
+      setLangkah(daftarGagal.map((item) => ({ ...item, status: item.key === 'waktu' ? 'gagal' : 'menunggu' })))
+      setStatusPenutup('gagal')
+      setPesanPenutup(`Validasi Waktu gagal — ${timeVerify.reason} Presensi tidak disimpan.`)
+      return
+    }
+
+    const saatPresensi = new Date(timeVerify.serverNowMs)
+    const serverZoned = timeVerify.zoned || extractZonedParts(timeVerify.serverNowMs, zonaWaktu)
+    const jamMasukServer = serverZoned.jamDetik
+    const tanggalServerISO = serverZoned.tanggalISO
+
+    const hasilWaktu = validasiWaktu(saatPresensi, timeVerify)
     const hasilLokasi = validasiLokasi()
 
     let hasilBiometri = validasiBiometri()
@@ -557,46 +602,47 @@ function MobilePresensiPage() {
               judul: 'Validasi Wajah',
               detail: `Wajah cocok ${finalComp.confidence}% dengan data biometrik ${staff.niy} (${staff.name})`,
             }
-            // Upload foto bukti presensi datang: crop wajah → kompres WebP (< 30KB) → Supabase Storage bucket per unit
-            // Berjalan di latar belakang (tidak menghambat UX presensi)
-            uploadAttendanceFacePhoto({
-              staff,
-              unitId: unit?.id || staff.unitId,
-              type: 'masuk',
-              imageSource: video,
-              detectionBox: det.box,
-              date: saatPresensi,
-            })
-              .then((uploadRes) => {
-                if (uploadRes?.url) {
-                  console.info('[FaceRec] Foto bukti presensi masuk terupload ke unit bucket:', uploadRes.bucket, uploadRes.url)
-                  // Sinkronisasi baris ke tabel attendance Supabase
-                  syncAttendanceToSupabase({
-                    staff,
-                    unitId: unit?.id || staff.unitId,
-                    tanggal: saatPresensi,
-                    jamMasuk: jamDetik(saatPresensi),
-                    presensiId: (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${staff.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                    status: hasilWaktu.lateMinutes > 0 ? 'Terlambat' : 'Tepat Waktu',
-                    lateMinutes: hasilWaktu.lateMinutes || 0,
-                    method: 'Face Recognition',
-                    faceSnapshotUrl: uploadRes.url,
-                    faceConfidence: finalComp.confidence,
-                    photoBucket: uploadRes.bucket,
-                    coordinates: {
-                      latitude: geofence.posisi?.latitude ?? geofence.latitude,
-                      longitude: geofence.posisi?.longitude ?? geofence.longitude,
-                      distance: geofence.jarak,
-                      outsideRadius: !geofence.dalamRadius,
-                      accuracy: geofence.akurasi,
-                      isMockDetected: Boolean(geofence.isFakeGps),
-                    },
-                  })
-                }
+            // Upload foto bukti presensi datang hanya jika lokasi & waktu juga lolos
+            if (hasilLokasi.ok && hasilWaktu.ok) {
+              uploadAttendanceFacePhoto({
+                staff,
+                unitId: unit?.id || staff.unitId,
+                type: 'masuk',
+                imageSource: video,
+                detectionBox: det.box,
+                date: saatPresensi,
               })
-              .catch((err) => {
-                console.warn('[FaceRec] Upload foto bukti presensi masuk gagal (non-fatal):', err)
-              })
+                .then((uploadRes) => {
+                  if (uploadRes?.url) {
+                    console.info('[FaceRec] Foto bukti presensi masuk terupload ke unit bucket:', uploadRes.bucket, uploadRes.url)
+                    syncAttendanceToSupabase({
+                      staff,
+                      unitId: unit?.id || staff.unitId,
+                      tanggal: saatPresensi,
+                      zonaWaktu,
+                      jamMasuk: jamMasukServer,
+                      presensiId: `${staff.id}-${tanggalServerISO}`,
+                      status: hasilWaktu.lateMinutes > 0 ? 'Terlambat' : 'Tepat Waktu',
+                      lateMinutes: hasilWaktu.lateMinutes || 0,
+                      method: 'Face Recognition',
+                      faceSnapshotUrl: uploadRes.url,
+                      faceConfidence: finalComp.confidence,
+                      photoBucket: uploadRes.bucket,
+                      coordinates: {
+                        latitude: geofence.posisi?.latitude ?? geofence.latitude,
+                        longitude: geofence.posisi?.longitude ?? geofence.longitude,
+                        distance: geofence.jarak,
+                        outsideRadius: !geofence.dalamRadius,
+                        accuracy: geofence.akurasi,
+                        isMockDetected: Boolean(geofence.isFakeGps),
+                      },
+                    })
+                  }
+                })
+                .catch((err) => {
+                  console.warn('[FaceRec] Upload foto bukti presensi masuk gagal (non-fatal):', err)
+                })
+            }
           } else {
             setFaceStatus('mismatched')
             setFaceConfidence(comp.confidence)
@@ -654,45 +700,51 @@ function MobilePresensiPage() {
         }
         setStatusPenutup('simpan')
         setPesanPenutup('Semua validasi lolos, menyimpan presensi...')
-          timerRef.current = setTimeout(() => {
-            const payload = {
-              id: staff.id,
-              masuk: jamDetik(saatPresensi),
-              method: mode === 'face' ? 'Face Recognition' : 'QR Code',
-            }
-            if (typeof navigator !== 'undefined' && !navigator.onLine) {
-              try {
-                const q = JSON.parse(localStorage.getItem('simpres.offlineQueue') || '[]')
-                q.push({ type: 'CHECK_IN', payload, at: new Date().toISOString() })
-                localStorage.setItem('simpres.offlineQueue', JSON.stringify(q))
-              } catch { /* ignore */ }
-              setHasilSimpan({
-                judul: 'Disimpan Offline',
-                detail: 'Presensi masuk disimpan lokal dan akan disinkronkan saat online.',
-                jam: jamDetik(saatPresensi),
-                method: mode === 'face' ? 'Face Recognition' : 'QR Code',
-                lateMinutes: hasilWaktu.lateMinutes,
-              })
-              setSheetTerbuka(true)
-              setStatusPenutup('berhasil')
-              return
-            }
-            dispatch({ type: 'CHECK_IN', payload })
-            setHasilSimpan({
+        timerRef.current = setTimeout(() => {
+          const methodName = mode === 'face' ? 'Face Recognition' : 'QR Code'
+          const payload = {
+            id: staff.id,
+            masuk: jamMasukServer,
+            tanggal: tanggalServerISO,
+            method: methodName,
+          }
+          if (mode !== 'face') {
+            syncAttendanceToSupabase({
+              staff,
+              unitId: unit?.id || staff.unitId,
+              tanggal: saatPresensi,
+              zonaWaktu,
+              jamMasuk: jamMasukServer,
+              presensiId: `${staff.id}-${tanggalServerISO}`,
+              status: hasilWaktu.lateMinutes > 0 ? 'Terlambat' : 'Tepat Waktu',
+              lateMinutes: hasilWaktu.lateMinutes || 0,
+              method: methodName,
+              coordinates: {
+                latitude: geofence.posisi?.latitude ?? geofence.latitude,
+                longitude: geofence.posisi?.longitude ?? geofence.longitude,
+                distance: geofence.jarak,
+                outsideRadius: !geofence.dalamRadius,
+                accuracy: geofence.akurasi,
+                isMockDetected: Boolean(geofence.isFakeGps),
+              },
+            })
+          }
+          dispatch({ type: 'CHECK_IN', payload })
+          setHasilSimpan({
             judul: 'Presensi Berhasil',
             detail: hasilWaktu.lateMinutes > 0
               ? `Tercatat ${hasilWaktu.detail}. Keterlambatan tetap tercatat pada rekap.`
               : 'Kehadiran Anda sudah tercatat pada data presensi.',
-            jam: jamDetik(saatPresensi),
-            method: mode === 'face' ? 'Face Recognition' : 'QR Code',
+            jam: jamMasukServer,
+            method: methodName,
             lateMinutes: hasilWaktu.lateMinutes,
           })
           setSheetTerbuka(true)
           setStatusPenutup('berhasil')
           setPesanPenutup(
             hasilWaktu.lateMinutes > 0
-              ? `Presensi tersimpan pukul ${jamDetik(saatPresensi)} ${zonaWaktu}, tercatat terlambat ${hasilWaktu.lateMinutes} menit.`
-              : `Presensi tersimpan pukul ${jamDetik(saatPresensi)} ${zonaWaktu}.`,
+              ? `Presensi tersimpan pukul ${jamMasukServer} ${zonaWaktu}, tercatat terlambat ${hasilWaktu.lateMinutes} menit.`
+              : `Presensi tersimpan pukul ${jamMasukServer} ${zonaWaktu}.`,
           )
         }, 700)
         return
@@ -713,7 +765,22 @@ function MobilePresensiPage() {
 
   async function jalankanPresensiPulang() {
     if (busy) return
-    const saatPresensi = new Date()
+    setStatusPenutup('jalan')
+    setPesanPenutup('Memverifikasi waktu resmi server...')
+
+    const timeVerify = await trustedClock.verifyNow({ gpsPosition: geofence.posisi })
+    if (!timeVerify.ok || !timeVerify.serverNowMs) {
+      setStatusPenutup('gagal')
+      setPesanPenutup(`${timeVerify.reason} Absen pulang tidak disimpan.`)
+      setSheetTerbuka(true)
+      return
+    }
+
+    const saatPresensi = new Date(timeVerify.serverNowMs)
+    const serverZoned = timeVerify.zoned || extractZonedParts(timeVerify.serverNowMs, zonaWaktu)
+    const jamPulangServer = serverZoned.jamDetik
+    const tanggalServerISO = serverZoned.tanggalISO
+
     const hasilLokasi = validasiLokasi()
     if (!hasilLokasi.ok) {
       setStatusPenutup('gagal')
@@ -722,13 +789,13 @@ function MobilePresensiPage() {
       return
     }
 
-    // PERBAIKAN: Definisi jendelaPulangTerbuka di dalam scope fungsi
-    const jendelaPulangTerbuka = rules.pulangBebas
-      || jamMenitDariDate(now) >= (rules.jamPulangMenit ?? 15 * 60) - 60
+    // Jendela pulang dihitung dari waktu resmi server WIB (bukan jam perangkat)
+    const batasPulangMenit = rules.batasPulangMenit ?? presensi.jamPulangMenit ?? 15 * 60
+    const jendelaPulangTerbuka = rules.pulangBebas || serverZoned.menitSekarang >= batasPulangMenit - 60
 
     if (!jendelaPulangTerbuka) {
       setStatusPenutup('gagal')
-      setPesanPenutup(`Jam pulang belum terbuka. Absen pulang tidak disimpan.`)
+      setPesanPenutup(`Jam pulang belum terbuka (waktu server ${serverZoned.jamPendek} ${zonaWaktu}). Absen pulang tidak disimpan.`)
       setSheetTerbuka(true)
       return
     }
@@ -801,9 +868,9 @@ function MobilePresensiPage() {
     }
 
     setStatusPenutup('berhasil')
-    setPesanPenutup(`Absen pulang tersimpan pukul ${jamDetik(saatPresensi)} ${zonaWaktu}.`)
+    setPesanPenutup(`Absen pulang tersimpan pukul ${jamPulangServer} ${zonaWaktu}.`)
 
-    const presensiId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `${staff.id}-${Date.now()}-${Math.random().toString(36).slice(2)}`
+    const presensiId = `${staff.id}-${tanggalServerISO}`
     const coordinates = {
       latitude: geofence.posisi?.latitude ?? geofence.latitude,
       longitude: geofence.posisi?.longitude ?? geofence.longitude,
@@ -831,7 +898,8 @@ function MobilePresensiPage() {
             staff,
             unitId: unit?.id || staff.unitId,
             tanggal: saatPresensi,
-            jamPulang: jamDetik(saatPresensi),
+            zonaWaktu,
+            jamPulang: jamPulangServer,
             presensiId,
             method: 'Face Recognition',
             faceSnapshotPulangUrl: uploadRes.url,
@@ -845,7 +913,8 @@ function MobilePresensiPage() {
             staff,
             unitId: unit?.id || staff.unitId,
             tanggal: saatPresensi,
-            jamPulang: jamDetik(saatPresensi),
+            zonaWaktu,
+            jamPulang: jamPulangServer,
             presensiId,
             method: 'Face Recognition',
             faceConfidence: faceConfidencePulang,
@@ -859,7 +928,8 @@ function MobilePresensiPage() {
           staff,
           unitId: unit?.id || staff.unitId,
           tanggal: saatPresensi,
-          jamPulang: jamDetik(saatPresensi),
+          zonaWaktu,
+          jamPulang: jamPulangServer,
           presensiId,
           method: 'Face Recognition',
           faceConfidence: faceConfidencePulang,
@@ -872,44 +942,29 @@ function MobilePresensiPage() {
         staff,
         unitId: unit?.id || staff.unitId,
         tanggal: saatPresensi,
-        jamPulang: jamDetik(saatPresensi),
+        zonaWaktu,
+        jamPulang: jamPulangServer,
         presensiId,
         method: mode === 'face' ? 'Face Recognition' : 'QR Code',
         coordinates,
       })
     }
 
-    // Simpan ke store lokal (selalu dieksekusi meski Supabase gagal)
+    // Simpan ke store lokal
     dispatch({
       type: 'CHECK_OUT',
       payload: {
         id: staff.id,
-        pulang: jamDetik(saatPresensi),
+        pulang: jamPulangServer,
+        tanggal: tanggalServerISO,
         method: mode === 'face' ? 'Face Recognition' : 'QR Code',
       },
     })
 
-    if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      try {
-        const q = JSON.parse(localStorage.getItem('simpres.offlineQueue') || '[]')
-        q.push({ type: 'CHECK_OUT', payload: { id: staff.id, pulang: jamDetik(saatPresensi), method: mode === 'face' ? 'Face Recognition' : 'QR Code' }, at: new Date().toISOString() })
-        localStorage.setItem('simpres.offlineQueue', JSON.stringify(q))
-      } catch { /* ignore */ }
-      setHasilSimpan({
-        judul: 'Disimpan Offline',
-        detail: 'Presensi pulang disimpan lokal dan akan disinkronkan saat online.',
-        jam: jamDetik(saatPresensi),
-        method: mode === 'face' ? 'Face Recognition' : 'QR Code',
-        lateMinutes: 0,
-      })
-      setSheetTerbuka(true)
-      return
-    }
-
     setHasilSimpan({
       judul: 'Absen Pulang Tercatat',
       detail: presensi.statusPulang?.keterangan || 'Kehadiran hari ini sudah lengkap.',
-      jam: jamDetik(saatPresensi),
+      jam: jamPulangServer,
       method: mode === 'face' ? 'Face Recognition' : 'QR Code',
       lateMinutes: 0,
     })
@@ -940,29 +995,27 @@ function MobilePresensiPage() {
   const belumPulang = !presensi.sudahPulang
   // Jumat tidak punya batas minimal jam pulang, jadi tombol pulang terbuka begitu
   // presensi masuk tercatat. Hari lain baru terbuka 1 jam sebelum jam pulang.
+  const batasPulangMenit = rules.batasPulangMenit ?? presensi.jamPulangMenit ?? 15 * 60
   const jendelaPulangTerbuka = rules.pulangBebas
-    || jamMenitDariDate(now) >= (rules.jamPulangMenit ?? 15 * 60) - 60
+    || jamMenitDariDate(now, zonaWaktu) >= batasPulangMenit - 60
   const geofenceOk = !rules.lokasiAktif || unit?.geofenceActive === false || (!geofence.isFakeGps && geofence.dalamRadius)
-
-  // Indikator antrian offline: tampilkan badge jika ada presensi menunggu sinkronisasi
-  const offlineQueueCount = (() => {
-    try {
-      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('simpres.offlineQueue') : null
-      if (!raw) return 0
-      const q = JSON.parse(raw)
-      return Array.isArray(q) ? q.length : 0
-    } catch { return 0 }
-  })()
+  const waktuKeamananOk = !trustedClock.isTampered && !trustedClock.isOffline && trustedClock.isSynced
 
   // Tombol presensi utama hanya muncul saat wajah sudah terdaftar. Kalau belum
   // terdaftar, tombol "Daftarkan Wajah Sekarang" di banner (baris di atas) sudah
   // cukup — tidak perlu tombol duplikat di area aksi utama.
-  const labelTombolAksi = belumMasuk
-    ? busy ? 'Memproses...' : 'Ambil Presensi Sekarang'
-    : belumPulang
-      ? jendelaPulangTerbuka ? 'Absen Pulang Sekarang' : 'Menunggu Jam Pulang'
-      : 'Presensi Hari Ini Selesai'
-  const tombolAksiDisabled = busy || (!belumTerdaftarWajah && (!belumPulang || (!belumMasuk && !jendelaPulangTerbuka) || !geofenceOk))
+  const labelTombolAksi = trustedClock.isTampered
+    ? 'Presensi Diblokir (Jam/Zona Tidak Valid)'
+    : trustedClock.isOffline
+      ? 'Presensi Butuh Koneksi Server'
+      : !trustedClock.isSynced
+        ? 'Menghubungkan Waktu Server...'
+        : belumMasuk
+          ? busy ? 'Memproses...' : 'Ambil Presensi Sekarang'
+          : belumPulang
+            ? jendelaPulangTerbuka ? 'Absen Pulang Sekarang' : 'Menunggu Jam Pulang'
+            : 'Presensi Hari Ini Selesai'
+  const tombolAksiDisabled = busy || !waktuKeamananOk || (!belumTerdaftarWajah && (!belumPulang || (!belumMasuk && !jendelaPulangTerbuka) || !geofenceOk))
   const onTombolAksi = belumMasuk ? jalankanPresensi : jalankanPresensiPulang
 
   return (
@@ -972,7 +1025,7 @@ function MobilePresensiPage() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-col min-w-0">
             <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.25]">Presensi</h1>
-            <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate">{tanggalPanjang(now)}</span>
+            <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate">{tanggalPanjang(now, zonaWaktu)}</span>
           </div>
           <span className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-semibold text-primary tabular-nums shrink-0">
             {rules.jamKerja} {zonaWaktu}
@@ -981,14 +1034,19 @@ function MobilePresensiPage() {
       </section>
 
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
-        {/* 2. JAM DIGITAL + STATUS PRESENSI (Biru #101F6A + Putih #FFFFFF Focal Card) */}
+        {/* 2. JAM DIGITAL + STATUS PRESENSI (Biru (#101F6A) + Putih (#FFFFFF) Focal Card) */}
         <section className="sp-hero-card sp-rise">
           <div className="relative z-[1] flex flex-col gap-3">
             <div className="flex items-end justify-between gap-3">
               <div className="flex flex-col">
-                <span className="text-[11.5px] text-white/80 font-medium leading-[1.3]">Waktu sekarang</span>
+                <span className="text-[11.5px] text-white/80 font-medium leading-[1.3] flex items-center gap-1.5">
+                  <span>Waktu server resmi ({zonaWaktu})</span>
+                  {trustedClock.isSynced && !trustedClock.isTampered && !trustedClock.isOffline && (
+                    <Icon name="verified" className="text-[13px] text-emerald-300" />
+                  )}
+                </span>
                 <span className="font-display-lg text-[38px] leading-[1.05] text-white font-bold tracking-tight tabular-nums mt-1">
-                  {jamDetik(now)}
+                  {trustedClock.zoned.jamDetik}
                 </span>
               </div>
               <span
@@ -1012,15 +1070,59 @@ function MobilePresensiPage() {
           </div>
         </section>
 
-        {/* Indikator antrian offline */}
-        {offlineQueueCount > 0 && (
-          <div className="sp-card p-3.5 flex items-center gap-2.5 bg-status-warning-soft border-status-warning-border">
-            <span className="w-6 h-6 rounded-full bg-status-warning text-white flex items-center justify-center shrink-0 text-[11px] font-bold">
-              {offlineQueueCount}
-            </span>
-            <span className="text-[12px] text-status-warning-bright font-semibold flex-1">
-              {offlineQueueCount} presensi menunggu sinkronisasi online
-            </span>
+        {/* Peringatan Keamanan Waktu / Manipulasi Jam & Zona Waktu */}
+        {trustedClock.isTampered && (
+          <div className="sp-card p-4 flex flex-col gap-2.5 bg-status-danger-soft border border-status-danger-border text-status-danger-bright">
+            <div className="flex items-start gap-2.5">
+              <span className="w-9 h-9 rounded-full bg-white/80 dark:bg-card text-status-danger-text flex items-center justify-center shrink-0">
+                <Icon name="gpp_maybe" className="text-[19px]" />
+              </span>
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="font-headline-sm text-[13.5px] font-bold leading-snug">
+                  Manipulasi Waktu / Zona Waktu Terdeteksi
+                </span>
+                <span className="font-body-sm text-[12px] leading-relaxed mt-0.5 opacity-95">
+                  {trustedClock.tamperReason}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => trustedClock.syncNow({ force: true })}
+              disabled={trustedClock.isSyncing}
+              className="sp-btn self-start px-3.5 py-1.5 rounded-full bg-white dark:bg-card text-status-danger-bright border border-status-danger-border text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Icon name="refresh" className={`text-[14px] ${trustedClock.isSyncing ? 'animate-spin' : ''}`} />
+              <span>{trustedClock.isSyncing ? 'Memeriksa...' : 'Periksa Ulang Waktu Server'}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Peringatan Koneksi Server / Mode Pesawat */}
+        {!trustedClock.isTampered && trustedClock.isOffline && (
+          <div className="sp-card p-4 flex flex-col gap-2.5 bg-status-warning-soft border border-status-warning-border text-status-warning-bright">
+            <div className="flex items-start gap-2.5">
+              <span className="w-9 h-9 rounded-full bg-white/80 dark:bg-card text-status-warning-text flex items-center justify-center shrink-0">
+                <Icon name="wifi_off" className="text-[19px]" />
+              </span>
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="font-headline-sm text-[13.5px] font-bold leading-snug">
+                  Koneksi Server Waktu Terputus
+                </span>
+                <span className="font-body-sm text-[12px] leading-relaxed mt-0.5 opacity-90">
+                  Presensi wajib terhubung internet untuk memverifikasi waktu resmi server (mode offline tidak diizinkan).
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => trustedClock.syncNow({ force: true })}
+              disabled={trustedClock.isSyncing}
+              className="sp-btn self-start px-3.5 py-1.5 rounded-full bg-white dark:bg-card text-status-warning-bright border border-status-warning-border text-[11.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Icon name="refresh" className={`text-[14px] ${trustedClock.isSyncing ? 'animate-spin' : ''}`} />
+              <span>{trustedClock.isSyncing ? 'Menghubungkan...' : 'Hubungkan Ulang'}</span>
+            </button>
           </div>
         )}
 
@@ -1047,8 +1149,24 @@ function MobilePresensiPage() {
             <Sensor
               ikon="schedule"
               label="Waktu"
-              nilai={presensi.sudahMasuk ? presensi.statusMasuk : `Batas ${presensi.batasMasuk}`}
-              tone={presensi.sudahMasuk ? (presensi.lateMinutes > 0 ? 'lambat' : 'baik') : 'netral'}
+              nilai={
+                trustedClock.isTampered
+                  ? 'Manipulasi!'
+                  : trustedClock.isOffline
+                    ? 'Offline'
+                    : !trustedClock.isSynced
+                      ? 'Sinkronisasi...'
+                      : presensi.sudahMasuk
+                        ? presensi.statusMasuk
+                        : `Batas ${presensi.batasMasuk}`
+              }
+              tone={
+                trustedClock.isTampered || trustedClock.isOffline
+                  ? 'lambat'
+                  : presensi.sudahMasuk
+                    ? (presensi.lateMinutes > 0 ? 'lambat' : 'baik')
+                    : 'netral'
+              }
             />
             <Sensor
               ikon={kamera.aktif ? 'videocam' : 'videocam_off'}
@@ -1105,28 +1223,26 @@ function MobilePresensiPage() {
             </button>
           </div>
 
-          <div className="flex justify-center">
-            <div className="w-full max-w-[320px]">
-              <ScanFrame
-                mode={mode}
-                facing={facing}
-                onGantiKamera={() => setFacing((v) => (v === 'user' ? 'environment' : 'user'))}
-                videoRef={kamera.videoRef}
-                cameraAktif={kamera.aktif}
-                cameraStatus={kamera.status}
-                cameraError={kamera.error}
-                supportsDetector={kamera.supportsDetector}
-                initials={initialsFor}
-                qrValue={qrMilikSaya}
-                qrTerbaca={qrValid}
-                captured={statusPenutup === 'berhasil'}
-                verifying={busy}
-                faceStatus={faceStatus}
-                faceDetected={faceDetectedLive}
-                faceConfidence={faceConfidence}
-                focusing={focusingLive}
-              />
-            </div>
+          <div className="w-full">
+            <ScanFrame
+              mode={mode}
+              facing={facing}
+              onGantiKamera={() => setFacing((v) => (v === 'user' ? 'environment' : 'user'))}
+              videoRef={kamera.videoRef}
+              cameraAktif={kamera.aktif}
+              cameraStatus={kamera.status}
+              cameraError={kamera.error}
+              supportsDetector={kamera.supportsDetector}
+              initials={initialsFor}
+              qrValue={qrMilikSaya}
+              qrTerbaca={qrValid}
+              captured={statusPenutup === 'berhasil'}
+              verifying={busy}
+              faceStatus={faceStatus}
+              faceDetected={faceDetectedLive}
+              faceConfidence={faceConfidence}
+              focusing={focusingLive}
+            />
           </div>
         </div>
 
@@ -1266,7 +1382,12 @@ function MobilePresensiPage() {
               </span>
             </button>
           )}
-          {!geofenceOk && (
+          {trustedClock.isTampered && (
+            <p className="text-center font-body-sm text-[12px] text-status-danger-text leading-snug px-1">
+              Presensi diblokir: atur Tanggal &amp; Waktu Otomatis serta zona waktu {zonaWaktu} di perangkat Anda.
+            </p>
+          )}
+          {!trustedClock.isTampered && !geofenceOk && (
             <p className="text-center font-body-sm text-[12px] text-status-danger-text leading-snug px-1">
               {rules.lokasiAktif
                 ? 'Presensi hanya bisa diambil di dalam radius titik lokasi sekolah.'

@@ -1,4 +1,4 @@
-﻿// ============================================================================
+// ============================================================================
 // UJI SISTEM JARAK MODUL MOBILE (GURU/PEGAWAI)
 // ----------------------------------------------------------------------------
 // Yang diperiksa di sini murni tampilan — tidak menyentuh data, fitur, atau
@@ -260,7 +260,7 @@ ujiBenar(
   kartuDiDalamKartu.length === 0,
   kartuDiDalamKartu.map((m) => m[1]).join(' | '),
 )
-ujiBenar('Kartu kamera dibungkus wadah max-width, bukan kartu lain', /max-w-\[320px\]"/.test(presensi))
+ujiBenar('Kartu kamera dibungkus wadah penuh (w-full), bukan kartu lain', /className="w-full">\s*<ScanFrame/.test(presensi))
 
 // ============================================================================
 // 6. TOMBOL & INPUT: TINGGI SENTUH DAN TIDAK MELEBIHI SISI KARTU

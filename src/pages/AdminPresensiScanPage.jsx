@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useSimPres } from '../store/simPresStore.jsx'
 import { cardQrValue, CARD_QR_PREFIX, initialsForCard } from '../data/employeeCard.js'
-import { jamDetik } from '../data/presensiMobile.js'
 import { calculateAttendanceStatus } from '../data/jamKerja.js'
 import { useDeviceCamera } from '../hooks/useDeviceCamera.js'
 import {
   uploadAttendanceFacePhoto,
   syncAttendanceToSupabase,
+  logSecurityAnomalyToSupabase,
 } from '../services/attendancePhotoService.js'
+import { verifyServerTimeStrict, extractZonedParts } from '../services/antiFakeTimeService.js'
 import {
   loadFaceApiModels,
   isFaceApiLoaded,
@@ -114,8 +115,26 @@ function AdminPresensiScanPage() {
     if (!staff || busy) return
     setBusy(true)
     try {
-      const saat = new Date()
-      const jam = jamDetik(saat)
+      const zonaWaktu = state?.settings?.zonaWaktu || 'WIB'
+      const timeVerify = await verifyServerTimeStrict({ zonaWaktu })
+      if (!timeVerify.ok || !timeVerify.serverNowMs) {
+        setPesan(`${timeVerify.reason || 'Verifikasi waktu server gagal.'} Presensi tidak disimpan.`)
+        if (timeVerify.isTampered) {
+          logSecurityAnomalyToSupabase({
+            staff,
+            unitId: staff.unitId || unitId,
+            action: 'Keamanan Waktu',
+            desc: `Percobaan presensi Kios Admin dengan jam/zona waktu tidak valid (${timeVerify.code}): ${timeVerify.reason}`,
+          })
+        }
+        setBusy(false)
+        return
+      }
+
+      const saat = new Date(timeVerify.serverNowMs)
+      const zoned = timeVerify.zoned || extractZonedParts(timeVerify.serverNowMs, zonaWaktu)
+      const jam = zoned.jamDetik
+      const statusHadir = calculateAttendanceStatus(saat, zoned.jamPendek, { unitId: staff.unitId || unitId, settings: state?.settings })
 
       // Validasi geofence (gunakan koordinat dummy jika tidak ada GPS di kiosk)
       const geofenceHasil = cekGeofence({
@@ -211,16 +230,18 @@ function AdminPresensiScanPage() {
         }
       }
 
-      const presensiId = `${staff.id}-${saat.toISOString().slice(0, 10)}`
+      const presensiId = `${staff.id}-${zoned.tanggalISO}`
 
       if (tipe === 'masuk') {
         await syncAttendanceToSupabase({
           staff,
           unitId: staff.unitId || unitId,
           tanggal: saat,
+          zonaWaktu,
           jamMasuk: jam,
           presensiId,
-          status: 'Tepat Waktu',
+          status: statusHadir.lateMinutes > 0 ? 'Terlambat' : 'Tepat Waktu',
+          lateMinutes: statusHadir.lateMinutes || 0,
           method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)',
           faceSnapshotUrl: fotoUrl,
           faceSnapshotMasukUrl: fotoUrl,
@@ -233,13 +254,14 @@ function AdminPresensiScanPage() {
             outsideRadius: false,
           },
         })
-        dispatch({ type: 'CHECK_IN', payload: { id: staff.id, masuk: jam, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' } })
+        dispatch({ type: 'CHECK_IN', payload: { id: staff.id, masuk: jam, tanggal: zoned.tanggalISO, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' } })
         setStaff({ ...staff, masuk: jam, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' })
       } else {
         await syncAttendanceToSupabase({
           staff,
           unitId: staff.unitId || unitId,
           tanggal: saat,
+          zonaWaktu,
           jamPulang: jam,
           presensiId,
           method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)',
@@ -253,14 +275,14 @@ function AdminPresensiScanPage() {
             outsideRadius: false,
           },
         })
-        dispatch({ type: 'CHECK_OUT', payload: { id: staff.id, pulang: jam, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' } })
+        dispatch({ type: 'CHECK_OUT', payload: { id: staff.id, pulang: jam, tanggal: zoned.tanggalISO, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' } })
         setStaff({ ...staff, pulang: jam })
       }
 
       setPesan(
         tipe === 'masuk'
-          ? `Presensi masuk ${staff.name} tercatat pukul ${jam}.`
-          : `Presensi pulang ${staff.name} tercatat pukul ${jam}.`,
+          ? `Presensi masuk ${staff.name} tercatat pukul ${jam} ${zonaWaktu}.`
+          : `Presensi pulang ${staff.name} tercatat pukul ${jam} ${zonaWaktu}.`,
       )
     } catch (err) {
       console.error('[AdminKiosk] Gagal menyimpan presensi:', err)

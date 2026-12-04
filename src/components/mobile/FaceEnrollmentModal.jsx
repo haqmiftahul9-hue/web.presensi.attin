@@ -67,7 +67,7 @@ function SmileIndicator({ smile, siap }) {
   const message = smile?.message || 'Silakan tersenyum ke kamera'
 
   return (
-    <div className="w-full flex flex-col items-center gap-1.5 max-w-[280px]">
+    <div className="w-full flex flex-col items-center gap-1.5 max-w-[320px]">
       <div className="flex items-center justify-center gap-2">
         <span
           className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${
@@ -513,8 +513,8 @@ export function FaceEnrollmentModal({
   if (!terbuka) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0f172a]/70 backdrop-blur-sm animate-sp-fade">
-      <div className="bg-white dark:bg-card text-foreground rounded-[28px] w-full max-w-sm overflow-hidden shadow-[0_20px_50px_rgba(16,31,106,0.28)] flex flex-col max-h-[92dvh] border border-[var(--sp-min-line)]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0f172a]/70 backdrop-blur-sm animate-sp-fade">
+      <div className="bg-white dark:bg-card text-foreground rounded-[28px] w-full max-w-[400px] overflow-hidden shadow-[0_20px_50px_rgba(16,31,106,0.28)] flex flex-col max-h-[92dvh] border border-[var(--sp-min-line)]">
         {/* Header Modal Biru (#101f6a) Minimalis */}
         <div className="px-5 py-4 bg-[var(--sp-min-navy)] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -583,7 +583,7 @@ export function FaceEnrollmentModal({
           ) : (
             <>
               {/* Indikator Langkah 1/3, 2/3, 3/3 */}
-              <div className="grid grid-cols-3 gap-1.5 w-full max-w-[290px]">
+              <div className="grid grid-cols-3 gap-1.5 w-full max-w-[320px]">
                 <div className={`py-1.5 px-2 rounded-full text-center text-[10px] font-semibold border transition-all ${
                   livenessStep > 1
                     ? 'bg-status-success-soft text-status-success-text border-status-success-border'
@@ -614,8 +614,11 @@ export function FaceEnrollmentModal({
               </div>
 
               {/* Bingkai Kamera Wajah Instan */}
-              <div className="relative w-52 h-52 rounded-full p-1.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-center">
-                <div className={`relative w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-slate-900 ring-2 transition-all duration-300 ${
+              <div
+                className="relative w-full aspect-[20/21] rounded-[24px] p-1.5 mb-1.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-center"
+                style={{ maxWidth: 'min(100%, 38dvh, 320px)' }}
+              >
+                <div className={`relative w-full h-full rounded-[20px] overflow-hidden flex items-center justify-center bg-slate-900 ring-2 transition-all duration-300 ${
                   cameraStage === 'focusing'
                     ? 'ring-status-warning-border shadow-status-warning/40'
                     : livenessPassed
@@ -645,7 +648,7 @@ export function FaceEnrollmentModal({
                   {cameraStage === 'focusing' && (
                     <div className="absolute inset-0 bg-black/20 flex flex-col items-center justify-center pointer-events-none z-15 animate-sp-fade">
                       {/* Reticle / Kotak Fokus Kamera */}
-                      <div className="relative w-28 h-28 border-2 border-status-warning-border/80 rounded-2xl flex items-center justify-center animate-pulse">
+                      <div className="relative w-36 h-36 border-2 border-status-warning-border/80 rounded-2xl flex items-center justify-center animate-pulse">
                         <div className="w-3 h-3 border-t-2 border-l-2 border-status-warning-border absolute -top-1 -left-1" />
                         <div className="w-3 h-3 border-t-2 border-r-2 border-status-warning-border absolute -top-1 -right-1" />
                         <div className="w-3 h-3 border-b-2 border-l-2 border-status-warning-border absolute -bottom-1 -left-1" />
@@ -668,7 +671,7 @@ export function FaceEnrollmentModal({
                   {cameraStage === 'ready' && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
                       <svg
-                        className={`w-28 h-36 drop-shadow-md transition-colors duration-300 ${
+                        className={`w-[58%] h-[72%] max-w-[190px] max-h-[240px] drop-shadow-md transition-colors duration-300 ${
                           livenessPassed ? 'text-status-success-bright' : faceDetected ? 'text-status-success-bright' : 'text-white/60'
                         }`}
                         fill="none"
@@ -691,7 +694,7 @@ export function FaceEnrollmentModal({
                 </div>
 
                 {/* Status Pill Live */}
-                <span className={`absolute -bottom-2.5 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full text-white font-label-sm text-[11px] font-bold shadow-md flex items-center gap-1.5 z-20 transition-all ${
+                <span className={`absolute -bottom-3 inset-x-0 mx-auto w-fit px-3 py-1 rounded-full text-white font-label-sm text-[11px] font-bold shadow-md flex items-center gap-1.5 z-20 transition-all ${
                   cameraStage === 'focusing'
                     ? 'bg-status-warning ring-2 ring-status-warning-border/60 animate-pulse'
                     : modelLoading
@@ -766,7 +769,7 @@ export function FaceEnrollmentModal({
 
                 {/* Indikator kemiringan kepala: bantu pengguna pada langkah "hadap samping". */}
                 {cameraStage === 'ready' && !modelLoading && !livenessPassed && livenessStep <= 2 && (
-                  <div className="w-full max-w-[280px] mx-auto">
+                  <div className="w-full max-w-[320px] mx-auto">
                     <PoseGauge pose={poseInfo} aktif />
                   </div>
                 )}

@@ -10,8 +10,9 @@ import {
 import { ambilPerubahanProfil, ringkasPerubahanProfil } from '../data/profilGuru.js'
 import {
   calculateAttendanceStatus, calculateCheckoutStatus, jamKerjaRules, jamKeMenit, menitKeJam,
-  labelJamKerja, STATUS_TERLAMBAT, STATUS_TEPAT_WAKTU, STATUS_BELUM_PRESENSI,
+  labelJamKerja, tanggalISO, STATUS_TERLAMBAT, STATUS_TEPAT_WAKTU, STATUS_BELUM_PRESENSI,
 } from '../data/jamKerja.js'
+import { extractZonedParts, getTrustedNowOrFallback } from '../services/antiFakeTimeService.js'
 import {
   isLeavePending, isLeaveApproved, isLeaveRejected,
 } from '../data/jenisIzinCuti.js'
@@ -618,11 +619,10 @@ export function getInitialSettings() {
   }
 }
 
-export function getInitialStaff() {
+export function getInitialStaff(zonaWaktu = 'WIB') {
   const baseStaff = buildFullStaff()
   const savedStaff = readPersistedItem(PERSISTED_STAFF_KEY, null)
-  const today = new Date()
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  const todayStr = tanggalISO(getTrustedNowOrFallback(), zonaWaktu)
 
   if (!savedStaff || !Array.isArray(savedStaff) || savedStaff.length === 0) return baseStaff
   return baseStaff.map((s) => {
@@ -760,12 +760,12 @@ function getInitialLeaves() {
   return combined.map(normalizeLeaveApprovals)
 }
 
-const initialStaff = getInitialStaff()
+const initialSettings = getInitialSettings()
+const initialStaff = getInitialStaff(initialSettings?.zonaWaktu || 'WIB')
 const initialAdminUsers = getInitialAdminUsers()
 const initialUserAccounts = getInitialUserAccounts(initialStaff)
 const initialLeaves = getInitialLeaves()
 const initialUnits = getInitialUnits()
-const initialSettings = getInitialSettings()
 
 function buildInitialAttendanceHistory(staff, trend30) {
   const history = []
@@ -1548,7 +1548,12 @@ logs: [
     case 'CHECK_IN': {
       // Cukup tulis ke staff; attendance ter-derive otomatis (satu sumber data).
       const staffForLog = state.staff.find(s => s.id === action.payload.id)
-      const hasilCheckIn = calculateAttendanceStatus(new Date(), action.payload.masuk ?? null)
+      const zonaWaktuCheckIn = state.settings?.zonaWaktu || 'WIB'
+      const tanggalCheckIn = action.payload.tanggal || tanggalISO(getTrustedNowOrFallback(), zonaWaktuCheckIn)
+      const hasilCheckIn = calculateAttendanceStatus(tanggalCheckIn, action.payload.masuk ?? null, {
+        unitId: staffForLog?.unitId,
+        settings: state.settings,
+      })
       const historyEntryCheckIn = staffForLog ? {
         id: Date.now(),
         date: hasilCheckIn.tanggal,
@@ -1597,13 +1602,13 @@ logs: [
         logs: [
           {
             id: Date.now(),
-            time: new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            time: generateLogTime(zonaWaktuCheckIn),
             actor: staffForLog?.name || 'Pegawai',
             role: staffForLog?.role || 'Guru',
             unit: state.units.find(u => u.id === staffForLog?.unitId)?.nama || 'Unit',
             action: 'Presensi',
             target: `Pegawai • ${staffForLog?.name || 'N/A'}`,
-            desc: `Presensi ${action.payload.method || 'Face Recognition'} pukul ${action.payload.masuk} WIB${hasilCheckIn.lateMinutes ? ` (terlambat ${hasilCheckIn.lateMinutes} menit)` : ''} di ${state.units.find(u => u.id === staffForLog?.unitId)?.nama || 'Unit'}`,
+            desc: `Presensi ${action.payload.method || 'Face Recognition'} pukul ${action.payload.masuk} ${zonaWaktuCheckIn}${hasilCheckIn.lateMinutes ? ` (terlambat ${hasilCheckIn.lateMinutes} menit)` : ''} di ${state.units.find(u => u.id === staffForLog?.unitId)?.nama || 'Unit'}`,
           },
           ...state.logs,
         ],
@@ -1616,10 +1621,11 @@ logs: [
       // langsung ke store juga tidak bisa membuat pulang tanpa masuk.
       const staffOut = state.staff.find(s => s.id === action.payload.id)
       if (!staffOut || !staffOut.masuk) return state
-      const tanggalPulang = jamKerjaRules(new Date()).tanggal
+      const zonaWaktuCheckOut = state.settings?.zonaWaktu || 'WIB'
+      const tanggalPulang = action.payload.tanggal || tanggalISO(getTrustedNowOrFallback(), zonaWaktuCheckOut)
       // Jumat tidak punya batas minimal jam pulang: calculateCheckoutStatus()
       // yang memutuskan, bukan Comparing jam secara manual di sini.
-      const hasilPulang = calculateCheckoutStatus(new Date(), action.payload.pulang ?? null)
+      const hasilPulang = calculateCheckoutStatus(tanggalPulang, action.payload.pulang ?? null)
       const nextStaffCheckOut = state.staff.map((s) =>
         s.id === action.payload.id
           ? {
@@ -1651,13 +1657,13 @@ logs: [
         logs: [
           {
             id: Date.now(),
-            time: new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            time: generateLogTime(zonaWaktuCheckOut),
             actor: staffOut.name,
             role: staffOut.role,
             unit: state.units.find(u => u.id === staffOut.unitId)?.nama || 'Unit',
             action: 'Presensi',
             target: `Pegawai • ${staffOut.name}`,
-            desc: `Presensi pulang pukul ${action.payload.pulang} WIB — ${hasilPulang.label}`,
+            desc: `Presensi pulang pukul ${action.payload.pulang} ${zonaWaktuCheckOut} — ${hasilPulang.label}`,
           },
           ...state.logs,
         ],
@@ -2697,14 +2703,14 @@ export function selectJumlahHadir(state) {
   return selectHadirHariIni(state).length
 }
 
-export function selectTerlambat(state, tanggal = new Date()) {
+export function selectTerlambat(state, tanggal = getTrustedNowOrFallback()) {
   // Status tidak pernah dibaca dari field yang disimpan: dihitung ulang dari
   // jam masuk aktual vs batas jam kerja hari itu lewat fungsi yang sama dengan
   // halaman mobile dan laporan.
   return selectActiveStaff(state).filter((s) => calculateAttendanceStatus(tanggal, s.masuk, { unitId: s.unitId, settings: state.settings }).lateMinutes > 0)
 }
 
-export function selectJumlahTerlambat(state, tanggal = new Date()) {
+export function selectJumlahTerlambat(state, tanggal = getTrustedNowOrFallback()) {
   return selectTerlambat(state, tanggal).length
 }
 
@@ -4033,7 +4039,7 @@ export { getUnitEffectiveRadius }
 // ditambah radius geofence unit. Tidak ada lagi jam operasional/toleransi
 // per unit maupun konsep shift: kartu mobile, monitoring, dan rekap semua
 // membaca hasil fungsi yang sama, jadi tidak mungkin berbeda antar halaman.
-export function selectPresensiRules(state, unitId, tanggal = new Date()) {
+export function selectPresensiRules(state, unitId, tanggal = getTrustedNowOrFallback()) {
   const presensi = state.settings?.presensi || {}
   const unit = selectUnitById(state, unitId)
   const radius = getUnitEffectiveRadius(unit, state.settings)
@@ -4053,7 +4059,7 @@ export function selectPresensiRules(state, unitId, tanggal = new Date()) {
 // Ringkasan "Presensi Hari Ini" untuk halaman milik sendiri. Status kehadiran
 // dihitung oleh calculateAttendanceStatus() — fungsi yang sama dipakai monitoring,
 // rekap, dashboard, dan laporan PDF.
-export function selectSelfPresensi(state, tanggal = new Date()) {
+export function selectSelfPresensi(state, tanggal = getTrustedNowOrFallback()) {
   const staff = selectSelfStaff(state)
   if (!staff) return null
   const unit = selectUnitById(state, staff.unitId)
@@ -4233,14 +4239,14 @@ export function selectDemoLoginAccounts(state) {
   return [...portals, ...staff]
 }
 
-export function generateLogTime() {
-  const now = new Date()
+export function generateLogTime(zonaWaktu = 'WIB') {
+  const p = extractZonedParts(getTrustedNowOrFallback(), zonaWaktu)
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
-  const day = String(now.getDate()).padStart(2, '0')
-  const month = months[now.getMonth()]
-  const year = now.getFullYear()
-  const hours = String(now.getHours()).padStart(2, '0')
-  const minutes = String(now.getMinutes()).padStart(2, '0')
+  const day = String(p.day).padStart(2, '0')
+  const month = months[p.month - 1] || 'Jan'
+  const year = p.year
+  const hours = String(p.hour).padStart(2, '0')
+  const minutes = String(p.minute).padStart(2, '0')
   return `${day} ${month} ${year}, ${hours}:${minutes}`
 }
 
