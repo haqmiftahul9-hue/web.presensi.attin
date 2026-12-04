@@ -142,7 +142,7 @@ export function FormPengajuan({
                     </span>
                     <span>{disp.label}</span>
                   </span>
-                  <span className="text-[11px] font-medium text-slate-500 tabular-nums">{disp.hari} hari</span>
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">{disp.hari} hari</span>
                 </button>
               )
             })}
@@ -200,7 +200,7 @@ export function FormPengajuan({
               onChange={(e) => onUbahTanggalMasukKembali(e.target.value)}
               className={FIELD}
             />
-            <span className="text-[11px] text-slate-500 mt-1 block">Hari kerja pertama setelah cuti selesai (hari Minggu dilewati otomatis).</span>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 block">Hari kerja pertama setelah cuti selesai (hari Minggu dilewati otomatis).</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -228,7 +228,7 @@ export function FormPengajuan({
             </div>
           </div>
 
-          <div className="p-3.5 bg-[var(--sp-min-ice)] rounded-2xl border border-[var(--sp-min-ice-border)] text-[12px] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-start gap-2.5 leading-relaxed">
+          <div className="p-3.5 bg-[var(--sp-min-ice)] rounded-2xl border border-[var(--sp-min-ice-border)] text-[12px] text-primary flex items-start gap-2.5 leading-relaxed">
             <Icon name="description" className="text-[17px] mt-0.5 shrink-0" />
             <div>
               <span className="font-semibold block">Format Cuti Otomatis (PDF)</span>
@@ -395,12 +395,12 @@ function MobileIzinCutiPage() {
       return (
         <div className="sp-page sp-page-container py-6 flex flex-col gap-4">
           <div className="sp-card p-6 flex flex-col items-center text-center gap-3.5">
-            <div className="w-12 h-12 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-[var(--sp-min-navy)]">
+            <div className="w-12 h-12 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-primary">
               <Icon name="verified_user" className="text-[26px]" />
             </div>
             <div>
               <h2 className="font-headline-sm text-[16px] font-bold text-sp-ink dark:text-white">Portal Persetujuan Superadmin</h2>
-              <p className="text-xs text-slate-500 mt-1.5 max-w-xs leading-relaxed">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-xs leading-relaxed">
                 Sebagai Superadmin Yayasan, Anda memiliki wewenang meninjau dan menyetujui seluruh permohonan izin/cuti pegawai dari seluruh unit sekolah.
               </p>
             </div>
@@ -612,7 +612,7 @@ function MobileIzinCutiPage() {
               <Icon name="add" className="text-[20px] shrink-0 text-white" />
               <span className="text-white font-semibold tracking-tight leading-[1.2]">Buat Pengajuan</span>
             </span>
-            <span className="w-8 h-8 rounded-full bg-white text-[var(--sp-min-navy)] dark:text-[#101f6a] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-white text-[var(--sp-min-navy)] flex items-center justify-center shrink-0">
               <Icon name="chevron_right" className="text-[17px]" />
             </span>
           </button>
@@ -635,7 +635,7 @@ function MobileIzinCutiPage() {
               <button
                 type="button"
                 onClick={() => setPengajuanCutiBaru(null)}
-                className="text-status-success-text text-xs font-semibold px-2.5 py-1 rounded-full bg-white/70 cursor-pointer"
+                className="text-status-success-text text-xs font-semibold px-2.5 py-1 rounded-full bg-white/70 dark:bg-card/80 cursor-pointer"
               >
                 Tutup
               </button>
@@ -707,7 +707,7 @@ function MobileIzinCutiPage() {
             {['Cuti Tahunan', 'Cuti Menikah', 'Cuti Melahirkan'].map((j) => (
               <div key={j} className="sp-subtle-tile flex flex-col items-center p-2.5">
                 <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">{j.replace('Cuti ', '')}</span>
-                <span className="font-headline-md text-[20px] font-bold text-[var(--sp-min-navy)] dark:text-white tabular-nums mt-0.5">
+                <span className="font-headline-md text-[20px] font-bold text-primary tabular-nums mt-0.5">
                   {hitungSisaKuota(staff?.id, j, daftar)}
                 </span>
                 <span className="font-label-sm text-[10.5px] text-slate-400">dari {kuotaJenis(j)} hari</span>
@@ -736,7 +736,7 @@ function MobileIzinCutiPage() {
                       <BarisStatus status={item.status} />
                     </div>
                     {item.status === 'Menunggu Superadmin' && (
-                      <p className="text-[11px] font-medium text-[var(--sp-min-navy)] dark:text-blue-200 bg-[var(--sp-min-ice)] px-3 py-1.5 rounded-xl border border-[var(--sp-min-ice-border)] flex items-center gap-1.5">
+                      <p className="text-[11px] font-medium text-primary bg-[var(--sp-min-ice)] px-3 py-1.5 rounded-xl border border-[var(--sp-min-ice-border)] flex items-center gap-1.5">
                         <Icon name="verified" className="text-[14px] shrink-0" />
                         <span>Disetujui Kepala Sekolah • Menunggu persetujuan Superadmin</span>
                       </p>
@@ -761,7 +761,7 @@ function MobileIzinCutiPage() {
                     {isFormCutiEligible(item.jenis) && (
                       <div className="p-2.5 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
-                          <Icon name="picture_as_pdf" className="text-[17px] text-[var(--sp-min-navy)] dark:text-blue-200 shrink-0" />
+                          <Icon name="picture_as_pdf" className="text-[17px] text-primary shrink-0" />
                           <div className="min-w-0">
                             <span className="font-semibold text-sp-ink dark:text-white text-xs block truncate">
                               Formulir Permohonan Cuti (PDF)

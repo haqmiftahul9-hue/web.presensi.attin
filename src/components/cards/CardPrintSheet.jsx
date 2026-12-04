@@ -104,14 +104,18 @@ function CardPrintSheet({ rows, settings, units, layout }) {
             }}
           >
             {sheet.cells.map((cell) => (
-              <EmployeeIdCardPrint
+              <div
                 key={`${cell.side}-${cell.row.staff.id}`}
-                row={cell.row}
-                settings={settings}
-                units={units}
-                side={cell.side}
-                palette={palette}
-              />
+                style={!isCard ? { outline: '0.15mm solid #cbd5e1', outlineOffset: '-0.15mm' } : undefined}
+              >
+                <EmployeeIdCardPrint
+                  row={cell.row}
+                  settings={settings}
+                  units={units}
+                  side={cell.side}
+                  palette={palette}
+                />
+              </div>
             ))}
           </div>
         </div>

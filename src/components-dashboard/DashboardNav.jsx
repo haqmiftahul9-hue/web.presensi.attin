@@ -329,7 +329,7 @@ function DashboardNav({ open = false, onTutup } = {}) {
                     className={({ isActive }) =>
                       `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all duration-150 ${
                         isActive
-                          ? 'bg-primary text-primary-foreground shadow-sm font-semibold ring-1 ring-primary/40 before:absolute before:left-0 before:top-1.5 before:bottom-1.5 before:w-1 before:rounded-r-full before:bg-primary-foreground/90'
+                          ? 'bg-primary text-primary-foreground shadow-sm font-semibold ring-1 ring-primary/40'
                           : 'text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/70 font-medium'
                       }`
                     }

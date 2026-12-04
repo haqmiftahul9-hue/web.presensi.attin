@@ -68,7 +68,7 @@ function MobileQrPage() {
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
         <section className="sp-card p-5 flex flex-col items-center gap-4">
           <div className="w-full max-w-[268px] aspect-square rounded-[24px] bg-white border border-[var(--sp-min-line)] p-5 flex items-center justify-center">
-            <QRCodeSvg value={employeeQrPayload(staff)} className="h-full w-full text-[var(--sp-min-navy)] dark:text-[#101f6a]" title="QR presensi pegawai" />
+            <QRCodeSvg value={employeeQrPayload(staff)} className="h-full w-full text-[var(--sp-min-navy)]" title="QR presensi pegawai" />
           </div>
 
           <div className="text-center flex flex-col gap-1">
@@ -108,7 +108,7 @@ function MobileQrPage() {
         {barcode && (
           <section className="sp-card p-4 flex flex-col items-center gap-2.5">
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Barcode (cadangan pemindaian 1D)</span>
-            <div className="w-full max-w-[240px] rounded-xl bg-white p-2.5 text-[var(--sp-min-navy)] dark:text-[#101f6a]">
+            <div className="w-full max-w-[240px] rounded-xl bg-white p-2.5 text-[var(--sp-min-navy)]">
               <BarcodeSvg value={barcode} className="h-[54px] w-full" />
             </div>
             <span className="font-mono text-[12px] text-sp-ink dark:text-slate-200 font-bold tracking-widest">{barcode}</span>
@@ -120,7 +120,7 @@ function MobileQrPage() {
           onClick={() => navigate('/mobile/kartu-id')}
           className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.99] transition-all cursor-pointer"
         >
-          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
             <Icon name="contact_page" className="text-[20px]" />
           </span>
           <span className="flex flex-col min-w-0 flex-1 gap-0.5">
@@ -144,7 +144,7 @@ function MobileQrPage() {
 function Penggunaan({ ikon, judul, detail }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+      <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
         <Icon name={ikon} className="text-[17px]" />
       </span>
       <span className="flex flex-col min-w-0 gap-0.5">

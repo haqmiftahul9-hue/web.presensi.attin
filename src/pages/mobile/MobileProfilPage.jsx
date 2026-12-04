@@ -28,7 +28,7 @@ function Baris({ label, nilai }) {
   )
 }
 
-function BarisMenu({ ikon, judul, sub, tone = 'text-[var(--sp-min-navy)] dark:text-blue-200', iconBg = 'bg-[var(--sp-min-ice)]', onClick }) {
+function BarisMenu({ ikon, judul, sub, tone = 'text-primary', iconBg = 'bg-[var(--sp-min-ice)]', onClick }) {
   return (
     <div className="border-b border-surface-container last:border-b-0">
       <button
@@ -241,7 +241,7 @@ function MobileProfilPage() {
               {isKepsek || isAdminUnit ? leaderDisplayName : getEmployeeGreeting(staff, { unit })}
             </span>
             {roleSalutation && (
-              <span className="font-label-sm text-[11.5px] text-[var(--sp-min-navy)] dark:text-blue-300 font-semibold leading-[1.3]">
+              <span className="font-label-sm text-[11.5px] text-primary font-semibold leading-[1.3]">
                 {roleSalutation}
               </span>
             )}
@@ -252,11 +252,11 @@ function MobileProfilPage() {
               </span>
             </div>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-full flex items-center justify-center gap-1 mt-0.5 leading-[1.35]">
-              <Icon name="domain" className="text-[13px] text-[var(--sp-min-navy)] dark:text-blue-300 shrink-0" />
+              <Icon name="domain" className="text-[13px] text-primary shrink-0" />
               <span className="truncate">{staff.role} • {unit?.nama || '-'}</span>
             </span>
             <span className="font-mono text-[11.5px] text-slate-600 dark:text-slate-300 font-semibold truncate max-w-full flex items-center justify-center gap-1 leading-[1.35]">
-              <Icon name="badge" className="text-[13px] text-[var(--sp-min-navy)] dark:text-blue-300 shrink-0" />
+              <Icon name="badge" className="text-[13px] text-primary shrink-0" />
               <span className="truncate">NIY {staff.niy}</span>
             </span>
           </div>
@@ -308,7 +308,7 @@ function MobileProfilPage() {
               </div>
             </div>
             <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="assignment_ind" className="text-[15px]" />
               </span>
               <div className="flex flex-col min-w-0">
@@ -317,7 +317,7 @@ function MobileProfilPage() {
               </div>
             </div>
             <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="today" className="text-[15px]" />
               </span>
               <div className="flex flex-col min-w-0">
@@ -326,7 +326,7 @@ function MobileProfilPage() {
               </div>
             </div>
             <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="schedule" className="text-[15px]" />
               </span>
               <div className="flex flex-col min-w-0">

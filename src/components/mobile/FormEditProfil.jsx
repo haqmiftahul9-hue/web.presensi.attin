@@ -11,7 +11,7 @@ import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageS
 import { useSimPresOptional } from '../../store/simPresStore.jsx'
 
 const FIELD =
-  'sp-field px-3.5 py-2.5 bg-white dark:bg-card border border-[var(--sp-min-line)] rounded-2xl text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] focus:ring-2 focus:ring-[#101f6a]/15 transition-all'
+  'sp-field px-3.5 py-2.5 bg-white dark:bg-card border border-[var(--sp-min-line)] rounded-2xl text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] focus:ring-2 focus:ring-primary/20 transition-all'
 const LABEL = 'font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 block'
 
 export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
@@ -180,7 +180,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
               onChange={pilihFoto}
               className="sr-only"
             />
-            <span className="font-label-sm text-[11px] text-slate-500 text-center">
+            <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 text-center">
               JPG/PNG/WebP, maksimal {Math.round(MAKS_FOTO_BYTES / (1024 * 1024))} MB
             </span>
             {galat.foto && <span className="font-label-sm text-[11px] text-status-danger-text">{galat.foto}</span>}
@@ -227,7 +227,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
           </span>
           {FIELD_TERKUNCI.map((f) => (
             <div key={f.key} className="flex items-center justify-between gap-3">
-              <span className="font-label-sm text-[11px] text-slate-500">{f.label}</span>
+              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">{f.label}</span>
               <span className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-medium text-right min-w-0 truncate">
                 {nilaiTerkunci(staff, unit, f.key)}
               </span>
@@ -236,7 +236,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
         </div>
 
         <div className="rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] p-3.5 flex flex-col gap-1">
-          <span className="font-label-sm text-[11px] text-slate-500">Yang akan berubah</span>
+          <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Yang akan berubah</span>
           <p className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 leading-snug">{ringkasan}</p>
         </div>
 
@@ -245,7 +245,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
             role="status"
             className="rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] px-3.5 py-3 font-body-sm text-[12px] text-sp-ink dark:text-slate-200 flex items-start gap-2 leading-snug"
           >
-            <Icon name="info" className="text-[15px] mt-0.5 shrink-0 text-[var(--sp-min-navy)] dark:text-blue-300" />
+            <Icon name="info" className="text-[15px] mt-0.5 shrink-0 text-primary" />
             <span>{pesan}</span>
           </p>
         )}
@@ -268,7 +268,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
           </button>
         </div>
 
-        <p className="text-center font-label-sm text-[11px] text-slate-500 leading-snug">
+        <p className="text-center font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
           Perubahan untuk {getEmployeeGreeting(staff, { unit })} langsung terlihat di portal Superadmin.
         </p>
       </div>

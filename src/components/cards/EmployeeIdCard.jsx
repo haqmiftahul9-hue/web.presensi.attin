@@ -1,96 +1,86 @@
+import { useState } from 'react'
 import QRCodeSvg from './QRCodeSvg.jsx'
 import BarcodeSvg from './BarcodeSvg.jsx'
-import { YayasanLogo, UnitLogo } from './CardLogos.jsx'
-import { cardPhotoOf, formatDateID, CARD_QR_PREFIX_LABEL } from '../../data/employeeCard.js'
+import { UnitLogo } from './CardLogos.jsx'
+import {
+  cardPhotoOf, formatDateID, shortUnitCode, CARD_QR_PREFIX_LABEL,
+} from '../../data/employeeCard.js'
 import { cardPalette, paletteToCssVars } from '../../data/cardPalette.js'
 import { useAppearanceOptional } from '../../context/AppearanceContext.jsx'
 
 /**
  * Kartu ID Pegawai PVC CR80 dalam orientasi POTRAIT (53.98 x 85.60 mm).
  *
- * Kartu ini BERDUA MUKA, seperti dua gambar referensi:
- *   - Muka depan : foto, nama, jabatan, NIY/NIP, badge status, logo, pita
- *                  validitas. Tanpa QR dan tanpa barcode.
- *   - Muka belakang : QR Code 22 mm + barcode + wordmark + wave. Tanpa foto.
+ * Kartu berdua muka mengikuti referensi desain modern:
+ *   - Muka depan    : slot lanyard tengah atas, header Logo Unit + Yayasan,
+ *                     foto berwarna asli tepat di tengah, nama lengkap, pil
+ *                     aksen, jabatan, NIY/NIP minimalis, serta pita Unit.
+ *   - Muka belakang : latar putih bersih di atas dengan Logo Unit, QR Code
+ *                     22.2 mm, pil "SIMPEG · SCAN KIOS", Scan Batang / Barcode
+ *                     Code-128, serta gelombang berlapis modern dengan wordmark
+ *                     di bagian bawah.
  *
  * Seluruh ukuran memakai satuan `em` yang skalanya berasal dari lebar kartu
  * (lihat .sp-idcard di index.css + CARD_GEOMETRY di data/employeeCard.js).
- * Konsekuensinya komponen yang sama bisa dipakai dua kali tanpa prop berbeda:
- *   - di layar : bungkusnya mengikuti lebar kolom grid,
- *   - di cetak : bungkusnya dikunci 53.98mm x 85.60mm (skala 1:1 ke kertas).
- *
- * Warna diambil dari palet tema aktif (src/data/cardPalette.js) sehingga DOM
- * dan PDF memakai warna yang persis sama — kartu ikut tema aplikasi seperti
- * pada contoh referensi (ungu & hijau).
- *
- * Tidak ada data dummy: foto, nama, jabatan, NIY, unit, dan masa berlaku
- * semuanya berasal dari data pegawai + tabel employee_card.
  */
 
-/**
- * Dekorasi latar modern: glow lembut + garis diagonal tipis.
- *
- * Gaya lama memakai dua polygon besar dengan opacity tinggi sehingga terlihat
- * datar dan "berat". Versi ini memakai:
- *   - dua glow radial (aksen) di sudut, memberi kesan cahaya/kedalaman,
- *   - satu pita diagonal transparan yang sangat tipis di kanan-atas,
- *   - grid titik halus supaya permukaan tidak terasa kosong.
- * Semua memakai CSS var dan opacity rendah sehingga terbaca di atas warna
- * apa pun (ungu, hijau, biru, dst) dan tetap tercetak dengan baik.
- */
-function CardDecor({ variant }) {
-  const isFront = variant === 'front'
+/** Dekorasi geometris modern pada muka depan (faset diagonal + halo tengah). */
+function FrontDecor() {
   return (
     <>
+      {/* Halo aksen lembut tepat di belakang foto tengah & sorotan bawah */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
-          background: isFront
-            ? 'radial-gradient(120% 80% at 88% 6%, var(--card-accent-soft) 0%, transparent 52%), radial-gradient(90% 60% at 0% 100%, rgba(255,255,255,0.16) 0%, transparent 55%)'
-            : 'radial-gradient(100% 70% at 50% 0%, var(--card-accent-soft) 0%, transparent 58%), radial-gradient(80% 60% at 100% 100%, rgba(0,0,0,0.22) 0%, transparent 60%)',
+          background:
+            'radial-gradient(85% 44% at 50% 38%, var(--card-accent-soft) 0%, transparent 72%), radial-gradient(95% 50% at 12% 100%, rgba(255,255,255,0.10) 0%, transparent 60%)',
         }}
         aria-hidden="true"
       />
+      {/* Tekstur titik mikro halus di bagian atas */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.18) 0.6px, transparent 0)',
-          backgroundSize: '1.1em 1.1em',
-          opacity: 0.5,
-          maskImage: isFront
-            ? 'linear-gradient(160deg, #000 0%, transparent 46%)'
-            : 'linear-gradient(200deg, #000 0%, transparent 40%)',
-          WebkitMaskImage: isFront
-            ? 'linear-gradient(160deg, #000 0%, transparent 46%)'
-            : 'linear-gradient(200deg, #000 0%, transparent 40%)',
+            'radial-gradient(circle at 1px 1px, rgba(255,255,255,0.18) 0.55px, transparent 0)',
+          backgroundSize: '1.05em 1.05em',
+          opacity: 0.42,
+          maskImage: 'linear-gradient(170deg, #000 0%, transparent 44%)',
+          WebkitMaskImage: 'linear-gradient(170deg, #000 0%, transparent 44%)',
         }}
         aria-hidden="true"
       />
-      {/* Pita diagonal tipis di kanan-atas */}
+      {/* Faset geometris modern: sudut kanan-atas & lengkung aksen */}
       <svg
         className="pointer-events-none absolute inset-0 h-full w-full"
-        viewBox="0 0 100 100"
+        viewBox="0 0 100 160"
         preserveAspectRatio="none"
         aria-hidden="true"
       >
-        <polygon points="100,0 100,34 70,0" fill="var(--card-light)" opacity="0.08" />
+        {/* Faset gelap kanan-atas */}
+        <polygon points="56,0 100,0 100,48" fill="var(--card-primary-strong)" opacity="0.45" />
+        <polygon points="74,0 100,0 100,26" fill="var(--card-light)" opacity="0.08" />
+        {/* Lengkung aksen terang menyapu di belakang foto tengah */}
+        <path
+          d="M 100,34 C 76,40 72,74 100,82 Z"
+          fill="var(--card-accent)"
+          opacity="0.28"
+        />
+        {/* Faset miring gelap di bawah untuk kontras teks putih */}
+        <polygon points="0,118 100,96 100,160 0,160" fill="var(--card-primary-strong)" opacity="0.34" />
         <polyline
-          points="62,0 100,44"
+          points="56,0 100,48"
           fill="none"
           stroke="var(--card-accent)"
-          strokeWidth="0.7"
-          opacity="0.55"
+          strokeWidth="0.65"
+          opacity="0.48"
         />
       </svg>
     </>
   )
 }
 
-/**
- * Gelombang di kaki muka belakang — bentuk wave yang meniru contoh "three
- * wise" (wordmark "MEDIA" berdiri di atas wave ungu).
- */
+/** Gelombang berlapis 3 tingkat di kaki muka belakang (gaya modern referensi). */
 function BackWave() {
   return (
     <svg
@@ -100,26 +90,35 @@ function BackWave() {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
+      {/* Lapisan 1: pita aksen terang di puncak gelombang */}
       <path
-        d="M0,58 C22,34 44,44 62,30 C78,18 92,26 100,20 L100,100 L0,100 Z"
+        d="M0,26 C26,48 56,16 100,4 L100,100 L0,100 Z"
+        fill="var(--card-accent)"
+        opacity="0.88"
+      />
+      {/* Lapisan 2: gelombang tengah warna tema utama */}
+      <path
+        d="M0,36 C28,54 62,28 100,14 L100,100 L0,100 Z"
         fill="var(--card-wave)"
       />
+      {/* Lapisan 3: dasar gelombang gelap untuk keterbacaan wordmark */}
       <path
-        d="M0,72 C24,52 46,62 66,48 C82,37 93,44 100,39 L100,100 L0,100 Z"
+        d="M0,48 C30,62 66,38 100,26 L100,100 L0,100 Z"
         fill="var(--card-primary-deep)"
-        opacity="0.85"
       />
     </svg>
   )
 }
 
-/** Muka depan: foto + identitas + logo. Tanpa QR, tanpa barcode. */
+/** Muka depan: Logo Unit, Foto Full Color di tengah, Nama, Jabatan, NIY/NIP, Unit. */
 function CardFront({ row, settings, unit, palette }) {
-  const { staff, card } = row
+  const { staff } = row
   const photo = cardPhotoOf(staff)
+  const [photoFailed, setPhotoFailed] = useState(false)
   const initials = row.initials || staff.name
-  const namaAplikasi = settings?.namaAplikasi || 'SIMPEG'
+  const namaUnit = unit?.nama || staff.unit || settings?.namaAplikasi || 'SIMPEG'
   const namaYayasan = settings?.namaYayasan || 'Yayasan Islam Attin Indonesia'
+  const unitCode = shortUnitCode(unit)
 
   return (
     <div
@@ -127,188 +126,205 @@ function CardFront({ row, settings, unit, palette }) {
       style={{
         ...paletteToCssVars(palette),
         background:
-          'linear-gradient(158deg, var(--card-primary) 0%, var(--card-primary-deep) 62%, var(--card-primary-strong) 100%)',
+          'linear-gradient(155deg, var(--card-primary) 0%, var(--card-primary-deep) 68%, var(--card-primary-strong) 100%)',
         color: 'var(--card-on-primary)',
       }}
     >
-      <CardDecor variant="front" />
+      <FrontDecor />
 
-      {/* Header: chip logo + wordmark aplikasi */}
-      <div
-        className="relative z-[1] flex shrink-0 items-center justify-between"
-        style={{ height: 'var(--sp-header)', paddingInline: 'var(--sp-pad-x)' }}
-      >
-        <div className="flex min-w-0 items-center gap-[0.5em]">
-          <span
-            className="flex shrink-0 items-center justify-center overflow-hidden bg-white"
-            style={{
-              width: 'var(--sp-logo)',
-              height: 'var(--sp-logo)',
-              borderRadius: '0.7em',
-              boxShadow: '0 0.15em 0.5em rgba(0,0,0,0.28)',
-            }}
-          >
-            <YayasanLogo
-              settings={settings}
-              inkClass="text-[var(--card-primary)]"
-              className="h-full w-full object-contain p-[0.15em]"
-            />
-          </span>
-          <span className="flex min-w-0 flex-col leading-tight">
-            <span
-              className="truncate font-semibold uppercase tracking-[0.2em] text-white/60"
-              style={{ fontSize: 'var(--sp-header-label)' }}
-            >
-              Kartu Identitas
-            </span>
-            <span
-              className="truncate font-bold leading-tight tracking-[-0.01em] text-white"
-              style={{ fontSize: 'var(--sp-header-title)' }}
-              title={namaAplikasi}
-            >
-              {namaAplikasi}
-            </span>
-          </span>
-        </div>
-        <UnitLogo
-          unit={unit}
-          className="h-[var(--sp-logo)] w-[var(--sp-logo)] shrink-0 rounded-full ring-1 ring-white/25"
-        />
-      </div>
-
-      {/* Slot lanyard — seperti klip pada kedua gambar referensi */}
+      {/* Lubang klip lanyard di tengah atas */}
       <span
-        className="absolute left-1/2 z-[2] -translate-x-1/2 bg-black/25"
+        className="pointer-events-none absolute left-1/2 z-[3] -translate-x-1/2"
         style={{
-          top: 'calc(var(--sp-header) - 0.2em)',
+          top: 'var(--sp-slot-top)',
           width: 'var(--sp-slot-w)',
           height: 'var(--sp-slot-h)',
           borderRadius: '9999px',
+          background: 'rgba(10, 12, 24, 0.44)',
+          boxShadow: 'inset 0 0.08em 0.14em rgba(0,0,0,0.45), 0 0 0 0.07em rgba(255,255,255,0.22)',
         }}
         aria-hidden="true"
       />
 
-      {/* Blok foto + identitas */}
-      <div className="relative z-[1] flex min-h-0 flex-1 flex-col px-[var(--sp-pad-x)]">
-        {/* Teks vertikal jabatan di tepi kiri (contoh: "DESIGNER" / "minim care") */}
+      {/* Header: Logo Unit + Nama Unit & Yayasan */}
+      <div
+        className="relative z-[2] flex shrink-0 items-center justify-center gap-[0.55em]"
+        style={{
+          marginTop: 'var(--sp-header-top)',
+          height: 'var(--sp-header)',
+          paddingInline: 'var(--sp-pad-x)',
+        }}
+      >
         <span
-          className="absolute font-semibold uppercase tracking-[0.22em] text-white/55"
+          className="flex shrink-0 items-center justify-center overflow-hidden bg-white"
+          style={{
+            width: 'var(--sp-logo)',
+            height: 'var(--sp-logo)',
+            borderRadius: '0.62em',
+            boxShadow: '0 0.2em 0.55em rgba(0,0,0,0.28)',
+          }}
+        >
+          <UnitLogo
+            unit={unit}
+            settings={settings}
+            className="h-full w-full object-contain p-[0.16em]"
+          />
+        </span>
+        <div className="flex min-w-0 flex-col leading-tight">
+          <span
+            className="truncate font-bold tracking-[-0.01em] text-white"
+            style={{ fontSize: 'var(--sp-header-title)' }}
+            title={namaUnit}
+          >
+            {namaUnit}
+          </span>
+          <span
+            className="truncate font-medium tracking-[0.02em] text-white/75"
+            style={{ fontSize: 'var(--sp-header-label)', marginTop: '0.12em' }}
+            title={namaYayasan}
+          >
+            {namaYayasan}
+          </span>
+        </div>
+      </div>
+
+      {/* Area tengah: Teks aksen vertikal kiri + Foto berwarna tepat di tengah */}
+      <div className="relative z-[2] flex shrink-0 items-center justify-center" style={{ marginTop: '0.5em' }}>
+        {/* Teks vertikal tipis di tepi kiri (gaya majalah modern seperti referensi) */}
+        <span
+          className="pointer-events-none absolute font-semibold uppercase tracking-[0.24em] text-white/40"
           style={{
             left: 'var(--sp-side-text-x)',
-            top: 'calc(var(--sp-header) + 0.4em)',
+            top: '50%',
+            transform: 'translateY(-50%) rotate(180deg)',
             writingMode: 'vertical-rl',
             fontSize: 'var(--sp-side-text)',
-            maxHeight: 'calc(var(--sp-photo-h) - 0.8em)',
+            maxHeight: 'calc(var(--sp-photo-h) - 1.2em)',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
           }}
-          title={staff.role}
+          aria-hidden="true"
         >
-          {staff.role || 'Pegawai'}
+          {staff.role || 'PEGAWAI'}
         </span>
 
-        {/* Foto di sudut kanan-atas */}
-        <div className="flex min-h-0 flex-1 justify-end">
-          <div
-            className="relative shrink-0 overflow-hidden"
-            style={{
-              width: 'var(--sp-photo-w)',
-              height: 'var(--sp-photo-h)',
-              borderRadius: 'var(--sp-photo-radius)',
-              borderWidth: 'var(--sp-photo-border)',
-              borderStyle: 'solid',
-              borderColor: 'rgba(255,255,255,0.55)',
-              background: 'rgba(255,255,255,0.12)',
-              boxShadow: '0 0.5em 1.2em rgba(0,0,0,0.32), inset 0 0 0 1px rgba(255,255,255,0.12)',
-            }}
-          >
-            {photo ? (
-              <img
-                src={photo}
-                alt={`Foto ${staff.name}`}
-                className="h-full w-full object-cover"
-                style={{ filter: 'grayscale(100%) contrast(108%)' }}
-              />
-            ) : (
-              // Pegawai tanpa foto: monogram inisial + siluet, sama dengan
-              // avatar tabel Data Guru/Pegawai supaya konsisten dengan
-              // halaman lain. SVG inline (bukan icon font) agar ikut tercetak.
-              <div className="flex h-full w-full flex-col items-center justify-center gap-[0.3em] bg-white text-[var(--card-primary)]">
-                <svg className="h-[2.4em] w-[2.4em]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.7-8 6v2h16v-2c0-3.3-3.6-6-8-6Z" />
-                </svg>
-                <span className="font-semibold leading-none tracking-[0.04em]" style={{ fontSize: '1.1em' }}>
-                  {String(initials).slice(0, 2)}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Identitas di bawah foto */}
-        <div className="flex flex-col" style={{ marginTop: 'var(--sp-gap)' }}>
-          <h3
-            className="font-extrabold leading-[1.14] tracking-[-0.02em] text-white"
-            style={{ fontSize: 'var(--sp-name)', textShadow: '0 0.06em 0.18em rgba(0,0,0,0.22)' }}
-            title={staff.name}
-          >
-            {staff.name}
-          </h3>
-
-          {/* Pil aksen di bawah nama — bergradien + glow halus */}
-          <span
-            className="mt-[var(--sp-pill-gap)] self-start rounded-full"
-            style={{
-              width: 'var(--sp-pill-w)',
-              height: 'var(--sp-pill)',
-              background: 'linear-gradient(90deg, var(--card-accent) 0%, rgba(255,255,255,0.92) 100%)',
-              boxShadow: '0 0 0.4em var(--card-accent-soft)',
-            }}
-            aria-hidden="true"
-          />
-
-          <p
-            className="truncate font-semibold uppercase leading-[1.25] tracking-[0.08em] text-white/80"
-            style={{ fontSize: 'var(--sp-role)', marginTop: 'var(--sp-pill-gap)' }}
-            title={staff.role}
-          >
-            {staff.role || '-'}
-          </p>
-
-          <dl
-            className="flex flex-col gap-[0.08em] leading-[1.25]"
-            style={{ fontSize: 'var(--sp-meta)', marginTop: '0.45em' }}
-          >
-            <div className="flex items-baseline gap-[0.3em]">
-              <dt className="w-[2.6em] shrink-0 font-bold uppercase tracking-[0.14em] text-[var(--card-accent)]">NIY</dt>
-              <dd className="truncate font-mono font-semibold text-white">{staff.niy || '-'}</dd>
+        {/* Bingkai Foto Pegawai — TEPAT DI TENGAH & BERWARNA ASLI */}
+        <div
+          className="relative mx-auto shrink-0 overflow-hidden"
+          style={{
+            width: 'var(--sp-photo-w)',
+            height: 'var(--sp-photo-h)',
+            borderRadius: 'var(--sp-photo-radius)',
+            borderWidth: 'var(--sp-photo-border)',
+            borderStyle: 'solid',
+            borderColor: 'rgba(255,255,255,0.88)',
+            background: 'rgba(255,255,255,0.14)',
+            boxShadow:
+              '0 0.65em 1.4em rgba(0,0,0,0.36), 0 0 0 0.22em rgba(255,255,255,0.14)',
+          }}
+        >
+          {photo && !photoFailed ? (
+            <img
+              src={photo}
+              alt={`Foto ${staff.name}`}
+              onError={() => setPhotoFailed(true)}
+              className="h-full w-full object-cover object-top"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-[0.35em] bg-white text-[var(--card-primary)]">
+              <svg className="h-[3.2em] w-[3.2em] opacity-85" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.7-8 6v2h16v-2c0-3.3-3.6-6-8-6Z" />
+              </svg>
+              <span className="font-extrabold leading-none tracking-[0.06em]" style={{ fontSize: '1.25em' }}>
+                {String(initials).slice(0, 2)}
+              </span>
             </div>
-            {staff.nip ? (
-              <div className="flex items-baseline gap-[0.3em]">
-                <dt className="w-[2.6em] shrink-0 font-bold uppercase tracking-[0.14em] text-[var(--card-accent)]">NIP</dt>
-                <dd className="truncate font-mono font-semibold text-white">{staff.nip}</dd>
-              </div>
-            ) : null}
-          </dl>
+          )}
         </div>
       </div>
 
-      {/* Pita identitas di kaki kartu — panel putih lembut dengan garis aksen */}
+      {/* Blok Identitas rata tengah di bawah foto */}
       <div
-        className="relative z-[1] flex shrink-0 items-center justify-between gap-[0.6em] px-[var(--sp-pad-x)]"
+        className="relative z-[2] flex min-h-0 flex-1 flex-col items-center justify-center text-center"
+        style={{ paddingInline: 'var(--sp-pad-x)', paddingBlock: '0.45em' }}
+      >
+        <h3
+          className="line-clamp-2 font-extrabold leading-[1.16] tracking-[-0.02em] text-white"
+          style={{
+            fontSize: 'var(--sp-name)',
+            textWrap: 'balance',
+            textShadow: '0 0.08em 0.22em rgba(0,0,0,0.28)',
+          }}
+          title={staff.name}
+        >
+          {staff.name}
+        </h3>
+
+        {/* Pil aksen bergradien tepat di tengah bawah nama */}
+        <span
+          className="mt-[var(--sp-pill-gap)] shrink-0 rounded-full"
+          style={{
+            width: 'var(--sp-pill-w)',
+            height: 'var(--sp-pill)',
+            background: 'linear-gradient(90deg, var(--card-accent) 0%, rgba(255,255,255,0.95) 100%)',
+            boxShadow: '0 0 0.45em var(--card-accent-soft)',
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Posisi / Jabatan */}
+        <p
+          className="mt-[var(--sp-pill-gap)] line-clamp-2 max-w-full font-bold uppercase leading-[1.22] tracking-[0.09em] text-white/90"
+          style={{ fontSize: 'var(--sp-role)' }}
+          title={staff.role}
+        >
+          {staff.role || '-'}
+        </p>
+
+        {/* Kapsul minimalis NIY & NIP */}
+        <div
+          className="mt-[0.55em] inline-flex max-w-full flex-wrap items-center justify-center gap-x-[0.55em] gap-y-[0.18em] rounded-full px-[0.8em] py-[0.22em]"
+          style={{
+            fontSize: 'var(--sp-meta)',
+            background: 'rgba(255,255,255,0.12)',
+            border: '0.07em solid rgba(255,255,255,0.22)',
+          }}
+        >
+          <span className="inline-flex items-baseline gap-[0.3em]">
+            <span className="font-bold uppercase tracking-[0.12em] text-[var(--card-accent)]">NIY</span>
+            <span className="font-mono font-semibold text-white">{staff.niy || '-'}</span>
+          </span>
+          {staff.nip ? (
+            <span className="inline-flex items-baseline gap-[0.3em]">
+              <span className="text-white/40" aria-hidden="true">·</span>
+              <span className="font-bold uppercase tracking-[0.12em] text-[var(--card-accent)]">NIP</span>
+              <span className="font-mono font-semibold text-white">{staff.nip}</span>
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Pita unit di kaki kartu */}
+      <div
+        className="relative z-[2] flex shrink-0 items-center justify-between gap-[0.5em]"
         style={{
           height: 'var(--sp-valid-bar)',
+          paddingInline: 'var(--sp-pad-x)',
           color: 'var(--card-ink)',
-          background: 'rgba(255,255,255,0.94)',
-          borderTop: '0.18em solid var(--card-accent)',
+          background: 'rgba(255,255,255,0.96)',
+          borderTop: '0.16em solid var(--card-accent)',
         }}
       >
         <span
-          className="truncate font-semibold uppercase tracking-[0.16em]"
-          style={{ fontSize: 'var(--sp-valid-label)', color: 'var(--card-muted)' }}
+          className="shrink-0 rounded px-[0.45em] py-[0.14em] font-bold uppercase tracking-[0.12em]"
+          style={{
+            fontSize: 'var(--sp-valid-label)',
+            background: 'var(--card-soft)',
+            color: 'var(--card-primary)',
+          }}
         >
-          Unit
+          {unitCode}
         </span>
         <span
           className="truncate text-right font-bold"
@@ -322,96 +338,151 @@ function CardFront({ row, settings, unit, palette }) {
   )
 }
 
-/** Muka belakang: QR + barcode + wordmark. Tanpa foto. */
-function CardBack({ row, settings, palette }) {
+/** Muka belakang: latar putih bersih, Logo Unit, QR 22.2 mm, Scan Batang, dan Wave berlapis. */
+function CardBack({ row, settings, unit, palette }) {
   const { staff, card, qr, barcode } = row
   const namaAplikasi = settings?.namaAplikasi || 'SIMPEG'
   const tagline = settings?.tagline || 'Sistem Presensi Kepegawaian Terpadu'
+  const namaUnit = unit?.nama || staff.unit || namaAplikasi
 
   return (
     <div
-      className="sp-idcard sp-card-back relative flex h-full w-full flex-col overflow-hidden"
+      className="sp-idcard sp-card-back relative flex h-full w-full flex-col overflow-hidden bg-white"
       style={{
         ...paletteToCssVars(palette),
-        background:
-          'linear-gradient(200deg, var(--card-primary-deep) 0%, var(--card-primary) 52%, var(--card-primary-strong) 100%)',
-        color: 'var(--card-on-primary)',
+        color: 'var(--card-ink)',
+        boxShadow: 'inset 0 0 0 0.08em rgba(15, 23, 42, 0.08)',
       }}
     >
-      <CardDecor variant="back" />
       <BackWave />
 
-      {/* QR Code 22 mm di panel putih (quiet zone 4 modul dari QRCodeSvg) */}
-      <div
-        className="relative z-[1] flex shrink-0 flex-col items-center justify-center bg-white"
+      {/* Lubang klip lanyard di tengah atas */}
+      <span
+        className="pointer-events-none absolute left-1/2 z-[3] -translate-x-1/2"
         style={{
-          marginTop: 'calc(var(--sp-pad-x) + 0.5em)',
-          marginInline: 'var(--sp-pad-x)',
-          borderRadius: '1em',
-          padding: 'var(--sp-qr-panel-pad)',
-          boxShadow: '0 0.6em 1.4em rgba(0,0,0,0.28)',
+          top: 'var(--sp-slot-top)',
+          width: 'var(--sp-slot-w)',
+          height: 'var(--sp-slot-h)',
+          borderRadius: '9999px',
+          background: 'rgba(15, 23, 42, 0.14)',
+          boxShadow: 'inset 0 0.07em 0.12em rgba(0,0,0,0.2)',
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Header kompak di atas QR: Logo Unit + Nama Unit */}
+      <div
+        className="relative z-[2] flex shrink-0 items-center justify-center gap-[0.42em]"
+        style={{
+          marginTop: 'var(--sp-header-top)',
+          paddingInline: 'var(--sp-pad-x)',
         }}
       >
-        <QRCodeSvg
-          value={qr}
-          title={`QR ${staff.name}`}
-          className="h-[var(--sp-qr)] w-[var(--sp-qr)] text-black"
-        />
         <span
-          className="font-bold uppercase leading-none tracking-[0.18em] text-[var(--card-muted)]"
-          style={{ fontSize: 'var(--sp-qr-label)', marginTop: 'var(--sp-qr-label-gap)' }}
+          className="flex shrink-0 items-center justify-center overflow-hidden rounded-[0.48em] bg-white"
+          style={{
+            width: 'var(--sp-back-logo)',
+            height: 'var(--sp-back-logo)',
+            boxShadow: '0 0.1em 0.35em rgba(15,23,42,0.12)',
+            border: '0.07em solid var(--card-border)',
+          }}
+        >
+          <UnitLogo
+            unit={unit}
+            settings={settings}
+            className="h-full w-full object-contain p-[0.12em]"
+          />
+        </span>
+        <span
+          className="truncate font-bold tracking-[-0.01em]"
+          style={{ fontSize: 'var(--sp-back-title)', color: 'var(--card-ink)' }}
+          title={namaUnit}
+        >
+          {namaUnit}
+        </span>
+      </div>
+
+      {/* Kode QR 22.2 mm (quiet zone 4 modul dijaga oleh QRCodeSvg) */}
+      <div className="relative z-[2] flex shrink-0 flex-col items-center" style={{ marginTop: '0.55em' }}>
+        <div
+          className="rounded-[0.85em] bg-white p-[0.28em]"
+          style={{
+            border: '0.08em solid var(--card-border)',
+            boxShadow: '0 0.35em 0.9em rgba(15, 23, 42, 0.08)',
+          }}
+        >
+          <QRCodeSvg
+            value={qr}
+            title={`QR ${staff.name}`}
+            className="h-[var(--sp-qr)] w-[var(--sp-qr)] text-black"
+          />
+        </div>
+
+        {/* Pil aksen ala tombol "CONNECT" pada gambar referensi */}
+        <span
+          className="mt-[var(--sp-qr-label-gap)] inline-flex items-center justify-center rounded-full font-bold uppercase tracking-[0.14em] text-white"
+          style={{
+            minWidth: 'var(--sp-back-pill-w)',
+            height: 'var(--sp-back-pill-h)',
+            paddingInline: '0.9em',
+            fontSize: 'var(--sp-qr-label)',
+            background: 'linear-gradient(90deg, var(--card-primary) 0%, var(--card-accent) 100%)',
+            boxShadow: '0 0.2em 0.55em var(--card-accent-soft)',
+          }}
         >
           {CARD_QR_PREFIX_LABEL} · Scan Kios
         </span>
       </div>
 
-      {/* Barcode 39.2 x 7.2 mm */}
+      {/* Scan Batang / Barcode Code-128 (39.2 x 7.2 mm) */}
       <div
-        className="relative z-[1] mt-[var(--sp-gap)] flex shrink-0 flex-col items-center justify-center bg-white"
-        style={{
-          marginInline: 'var(--sp-pad-x)',
-          borderRadius: '0.7em',
-          padding: '0.45em 0',
-          boxShadow: '0 0.4em 1em rgba(0,0,0,0.22)',
-        }}
+        className="relative z-[2] flex shrink-0 flex-col items-center"
+        style={{ marginTop: '0.62em', paddingInline: 'var(--sp-pad-x)' }}
       >
         <BarcodeSvg
           value={barcode}
           className="h-[var(--sp-barcode-h)] w-[var(--sp-barcode-w)] text-black"
         />
         <span
-          className="font-mono font-semibold tracking-[0.16em] text-[var(--card-ink)]"
-          style={{ fontSize: 'var(--sp-barcode-text)', marginTop: '0.14em' }}
+          className="font-mono font-bold tracking-[0.18em]"
+          style={{ fontSize: 'var(--sp-barcode-text)', color: 'var(--card-ink)', marginTop: '0.16em' }}
         >
           {barcode}
         </span>
       </div>
 
-      {/* Wordmark + wave */}
+      {/* Wordmark + Tagline + Nomor Kartu di dalam gelombang bawah */}
       <div
-        className="relative z-[1] mt-auto flex flex-col items-center justify-center px-[var(--sp-pad-x)] pb-[var(--sp-pad-x)] text-center"
-        style={{ minHeight: 'var(--sp-wave)' }}
+        className="relative z-[2] mt-auto flex flex-col items-center justify-end text-center"
+        style={{
+          minHeight: 'var(--sp-wave)',
+          paddingInline: 'var(--sp-pad-x)',
+          paddingBottom: '0.95em',
+        }}
       >
         <h4
           className="font-black uppercase leading-none tracking-[-0.03em] text-white"
-          style={{ fontSize: 'var(--sp-wordmark)', textShadow: '0 0.06em 0.2em rgba(0,0,0,0.25)' }}
+          style={{
+            fontSize: 'var(--sp-wordmark)',
+            textShadow: '0 0.08em 0.24em rgba(0,0,0,0.28)',
+          }}
         >
           {namaAplikasi}
         </h4>
         <p
-          className="mt-[0.4em] max-w-[92%] font-medium leading-tight text-white/70"
+          className="mt-[0.32em] max-w-[92%] truncate font-medium leading-tight text-white/80"
           style={{ fontSize: 'var(--sp-tagline)' }}
         >
           {tagline}
         </p>
 
-        {/* Nomor kartu & tanggal terbit, di atas wave */}
+        {/* Nomor kartu & tanggal terbit */}
         <div
-          className="mt-[0.9em] flex w-full items-center justify-between gap-[0.5em]"
+          className="mt-[0.8em] flex w-full items-center justify-between gap-[0.5em]"
           style={{ fontSize: 'var(--sp-card-id)' }}
         >
-          <span className="font-mono font-semibold text-white/70">{card.id}</span>
-          <span className="font-semibold uppercase tracking-[0.12em] text-white/70">
+          <span className="font-mono font-semibold text-white/80">{card.id}</span>
+          <span className="font-semibold uppercase tracking-[0.1em] text-white/80">
             Terbit {formatDateID(card.issued_date)}
           </span>
         </div>
@@ -422,7 +493,7 @@ function CardBack({ row, settings, palette }) {
 
 /**
  * Kartu untuk ditampilkan di layar (dibungkus checkbox selectable).
- * Muka depan dan muka belakang ditampilkan berdampingan — persis seperti dua
+ * Muka depan dan muka belakang ditampilkan berdampingan — persis seperti kedua
  * gambar referensi yang memamerkan sisi depan dan sisi belakang kartu.
  */
 export function EmployeeIdCard({ row, settings, units, selected, onToggle, selectable = true }) {
@@ -440,17 +511,27 @@ export function EmployeeIdCard({ row, settings, units, selected, onToggle, selec
       >
         {/* Tiap muka adalah container query-nya sendiri, supaya satuan "em"
             kartu dihitung dari lebar kartu — bukan lebar sepasang kartu. */}
-        <div
-          className="sp-card-frame min-w-0 flex-1 overflow-hidden rounded-lg shadow-sm"
-          style={{ aspectRatio: '53.98 / 85.6' }}
-        >
-          <CardFront row={row} settings={settings} unit={unit} palette={palette} />
+        <div className="min-w-0 flex-1 flex flex-col gap-1">
+          <div
+            className="sp-card-frame w-full overflow-hidden rounded-lg shadow-sm ring-1 ring-border/60"
+            style={{ aspectRatio: '53.98 / 85.6' }}
+          >
+            <CardFront row={row} settings={settings} unit={unit} palette={palette} />
+          </div>
+          <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Tampak Depan
+          </span>
         </div>
-        <div
-          className="sp-card-frame min-w-0 flex-1 overflow-hidden rounded-lg shadow-sm"
-          style={{ aspectRatio: '53.98 / 85.6' }}
-        >
-          <CardBack row={row} settings={settings} palette={palette} />
+        <div className="min-w-0 flex-1 flex flex-col gap-1">
+          <div
+            className="sp-card-frame w-full overflow-hidden rounded-lg shadow-sm ring-1 ring-border/60"
+            style={{ aspectRatio: '53.98 / 85.6' }}
+          >
+            <CardBack row={row} settings={settings} unit={unit} palette={palette} />
+          </div>
+          <span className="text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Tampak Belakang
+          </span>
         </div>
       </div>
 
@@ -480,9 +561,6 @@ export function EmployeeIdCard({ row, settings, units, selected, onToggle, selec
  *
  * `width` dipakai saat kartu ditampilkan di layar pada lebar sembarang
  * (mis. pratinjau mobile). Lebar asli dalam mm tetap dipakai ketika printing.
- *
- * `palette` opsional: area cetak sudah menghitung palet sekali untuk seluruh
- * lembar (CardPrintSheet), jadi kartu tidak perlu membaca provider per kartu.
  */
 export function EmployeeIdCardPrint({ row, settings, units, side = 'front', width, palette: paletteProp }) {
   const unit = units.find((u) => u.id === row.staff.unitId)
@@ -497,7 +575,7 @@ export function EmployeeIdCardPrint({ row, settings, units, side = 'front', widt
         : { width: '53.98mm', height: '85.6mm' }}
     >
       {side === 'back' ? (
-        <CardBack row={row} settings={settings} palette={palette} />
+        <CardBack row={row} settings={settings} unit={unit} palette={palette} />
       ) : (
         <CardFront row={row} settings={settings} unit={unit} palette={palette} />
       )}

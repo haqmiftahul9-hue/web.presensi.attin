@@ -95,7 +95,7 @@ function MobileLayout() {
                       </span>
                       <span
                         className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight ${
-                          isActive ? 'text-[var(--sp-min-navy)] dark:text-blue-200 font-bold' : 'text-slate-500 dark:text-slate-400 font-medium'
+                          isActive ? 'text-primary font-bold' : 'text-slate-500 dark:text-slate-400 font-medium'
                         }`}
                       >
                         {item.label}

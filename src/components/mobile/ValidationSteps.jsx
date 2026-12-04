@@ -8,7 +8,7 @@ const STATUS_STYLE = {
   },
   berjalan: {
     icon: 'progress_activity',
-    badge: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border border-[var(--sp-min-ice-border)]',
+    badge: 'bg-[var(--sp-min-ice)] text-primary border border-[var(--sp-min-ice-border)]',
     label: 'Memeriksa',
   },
   berhasil: {

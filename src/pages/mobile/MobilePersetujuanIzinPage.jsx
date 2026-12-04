@@ -303,7 +303,7 @@ function MobilePersetujuanIzinPage() {
               >
                 <span>{tab.label}</span>
                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  active ? 'bg-white/15 text-white' : 'bg-[var(--sp-min-muted)] text-slate-500'
+                  active ? 'bg-white/15 text-white' : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400'
                 }`}>
                   {tab.count}
                 </span>
@@ -354,7 +354,7 @@ function MobilePersetujuanIzinPage() {
                       <Icon name="calendar_month" className="text-[14px] shrink-0" />
                       <span className="font-medium text-sp-ink dark:text-slate-200">{item.periode}</span>
                       <span>•</span>
-                      <span className="font-semibold text-[var(--sp-min-navy)] dark:text-blue-300">{item.durasi}</span>
+                      <span className="font-semibold text-primary">{item.durasi}</span>
                     </div>
                   </div>
 
@@ -367,7 +367,7 @@ function MobilePersetujuanIzinPage() {
                   {isFormCutiEligible(item.jenis) && (
                     <div className="p-3 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-center justify-between gap-2.5">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-full bg-white dark:bg-card flex items-center justify-center text-[var(--sp-min-navy)] dark:text-blue-200 shrink-0">
+                        <div className="w-8 h-8 rounded-full bg-white dark:bg-card flex items-center justify-center text-primary shrink-0">
                           <Icon name="picture_as_pdf" className="text-[17px]" />
                         </div>
                         <div className="min-w-0">
@@ -420,7 +420,7 @@ function MobilePersetujuanIzinPage() {
                         <span>Lihat Bukti</span>
                       </button>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-slate-500 font-label-sm text-[10.5px] font-medium shrink-0">
+                      <span className="px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-slate-500 dark:text-slate-400 font-label-sm text-[10.5px] font-medium shrink-0">
                         Tanpa lampiran
                       </span>
                     )}
@@ -444,13 +444,13 @@ function MobilePersetujuanIzinPage() {
                         Tahap 2 (Superadmin):
                       </span>
                       <span className={`font-semibold text-[11px] ${
-                        approved ? 'text-status-success-text' : rejected ? 'text-status-danger-text' : 'text-[var(--sp-min-navy)] dark:text-blue-300'
+                        approved ? 'text-status-success-text' : rejected ? 'text-status-danger-text' : 'text-primary'
                       }`}>
                         {approved ? 'Disetujui Penuh' : rejected ? 'Ditolak' : 'Menunggu'}
                       </span>
                     </div>
                     {item.approvalKepsek?.catatan && (
-                      <p className="text-[10.5px] text-slate-500 italic mt-0.5">
+                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 italic mt-0.5">
                         &ldquo;{item.approvalKepsek.catatan}&rdquo;
                       </p>
                     )}
@@ -475,11 +475,11 @@ function MobilePersetujuanIzinPage() {
                     </div>
                   ) : isKepsekApproved && pending ? (
                     <div className="p-2.5 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-xs flex items-center justify-between gap-2">
-                      <span className="text-[var(--sp-min-navy)] dark:text-blue-200 text-[11px] font-semibold flex items-center gap-1.5">
+                      <span className="text-primary text-[11px] font-semibold flex items-center gap-1.5">
                         <Icon name="check_circle" className="text-[14px] shrink-0" />
                         Disetujui Kepala Sekolah • Menunggu Superadmin
                       </span>
-                      <span className="text-[var(--sp-min-navy)] dark:text-blue-200 font-bold text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-card shrink-0">
+                      <span className="text-primary font-bold text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-card shrink-0">
                         Tahap 2
                       </span>
                     </div>
@@ -489,7 +489,7 @@ function MobilePersetujuanIzinPage() {
                         <Icon name="check_circle" className="text-[14px]" />
                         Disetujui Penuh oleh Yayasan
                       </span>
-                      <span className="text-slate-500 text-[10px]">Selesai</span>
+                      <span className="text-slate-500 dark:text-slate-400 text-[10px]">Selesai</span>
                     </div>
                   ) : rejected ? (
                     <div className="p-2.5 rounded-2xl bg-status-danger-soft border border-status-danger-border text-xs flex items-center justify-between">
@@ -497,10 +497,10 @@ function MobilePersetujuanIzinPage() {
                         <Icon name="cancel" className="text-[14px]" />
                         Pengajuan Ditolak
                       </span>
-                      <span className="text-slate-500 text-[10px]">Selesai</span>
+                      <span className="text-slate-500 dark:text-slate-400 text-[10px]">Selesai</span>
                     </div>
                   ) : (
-                    <p className="font-label-sm text-[11px] text-slate-500">Menunggu persetujuan kepala sekolah / admin.</p>
+                    <p className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Menunggu persetujuan kepala sekolah / admin.</p>
                   )}
                 </li>
               )

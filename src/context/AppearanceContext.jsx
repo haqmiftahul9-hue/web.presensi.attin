@@ -58,6 +58,17 @@ export function AppearanceProvider({ children }) {
     const root = document.documentElement
     root.setAttribute('data-color-theme', c)
     root.setAttribute('data-font-theme', f)
+
+    const metaThemeColor = document.querySelector('meta[name="theme-color"]')
+    if (metaThemeColor) {
+      const isDark = root.classList.contains('dark')
+      if (isDark) {
+        metaThemeColor.setAttribute('content', '#090c12')
+      } else {
+        const primarySolid = getComputedStyle(root).getPropertyValue('--primary-solid').trim() || '#101f6a'
+        metaThemeColor.setAttribute('content', primarySolid)
+      }
+    }
   }, [])
 
   const setColorTheme = useCallback((newVal) => {

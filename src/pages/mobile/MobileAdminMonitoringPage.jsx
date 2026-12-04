@@ -41,12 +41,12 @@ export default function MobileAdminMonitoringPage() {
 
       let statusCategory = 'belum'
       let statusLabel = 'Belum Hadir'
-      let statusColor = 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
+      let statusColor = 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border-[var(--sp-min-line)]'
 
       if (hasApprovedLeave) {
         statusCategory = 'izin'
         statusLabel = 'Izin / Cuti'
-        statusColor = 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border-[var(--sp-min-ice-border)]'
+        statusColor = 'bg-[var(--sp-min-ice)] text-primary border-[var(--sp-min-ice-border)]'
       } else if (masuk) {
         if (isLate) {
           statusCategory = 'terlambat'

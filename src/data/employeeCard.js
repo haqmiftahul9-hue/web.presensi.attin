@@ -47,8 +47,8 @@ export const CARD_ORIENTATION = 'portrait'
 // "Cetak Terpilih" tidak mungkin berbeda proporsi.
 //
 // Syarat dimensi fisik yang dijaga:
-  // QR  10.2 em = 22.2 mm  (minimal untuk pemindaian cepat dari kartu saku)
-  // Bar  3.3 em  = 7.2 mm  (tinggi minimum Code 128 yang aman dipindai)
+//   QR  10.2 em = 22.2 mm  (minimal untuk pemindaian cepat dari kartu saku)
+//   Bar  3.3 em  = 7.2 mm  (tinggi minimum Code 128 yang aman dipindai)
 export const EM_PER_WIDTH = 24.78
 export const MM_PER_EM = CARD_SIZE_MM.width / EM_PER_WIDTH
 
@@ -61,77 +61,93 @@ export function mmToEm(mm) {
 }
 
 // Geometri dua muka.
-  //
-  // `front` — foto, identitas, logo, pita identitas. Tanpa QR & barcode.
-  // `back`  — QR 22 mm, barcode, wordmark, wave. Tanpa foto.
-  //
-  // Tinggi kartu = 85.6 mm = 39.30 em.
-  // Target geometry from reference designs (1 em = 2.178 mm).
-  export const CARD_GEOMETRY = {
-    front: {
-      padX: 0.9,
-      header: 4.2,
-      gap: 0.6,
+//
+// `front` — logo unit, foto tengah berwarna, nama, jabatan, NIY/NIP, unit.
+// `back`  — QR 22.2 mm, barcode 39.2 x 7.2 mm, wordmark, wave berlapis.
+//
+// Tinggi kartu = 85.6 mm = 39.30 em (1 em = 2.1781 mm).
+export const CARD_GEOMETRY = {
+  front: {
+    padX: 1.25,
+    header: 3.15,
+    headerTop: 1.85,
+    gap: 0.95,
 
-      // Header: chip logo + wordmark aplikasi
-      logo: 2.8,
-      headerLabel: 0.72,
-      headerTitle: 1.1,
+    // Logo unit + subjudul yayasan di header
+    logo: 2.55,
+    headerLabel: 0.56,
+    headerTitle: 0.92,
 
-      // Slot lanyard (seperti klip pada kedua gambar referensi)
-      slotW: 2.6,
-      slotH: 0.42,
+    // Slot lanyard terpusat di tepi atas kartu
+    slotTop: 0.85,
+    slotW: 3.1,
+    slotH: 0.55,
 
-      // Foto di sudut kanan-atas (rasio 4:5, potret) — 12.6 x 15.8 em = 27.4 x 34.4 mm
-      photoW: 12.6,
-      photoH: 15.8,
-      photoRadius: 0.8,
-      photoBorder: 0.15,
+    // Foto berwarna tepat di tengah (rasio potret modern) — 13.6 x 16.8 em = 29.6 x 36.6 mm
+    photoTop: 5.5,
+    photoW: 13.6,
+    photoH: 16.8,
+    photoRadius: 1.35,
+    photoBorder: 0.18,
 
-      // Teks vertikal di tepi kiri (jabatan)
-      sideText: 0.85,
-      sideTextX: 1.3,
+    // Teks vertikal tipis di tepi kiri (jabatan)
+    sideText: 0.68,
+    sideTextX: 1.05,
 
-      // Blok identitas di bawah foto
-      name: 1.62,
-      nameLine: 1.2,
-      role: 1.00,
-      meta: 0.80,
-      badge: 0.68,
+    // Blok identitas rata tengah di bawah foto
+    identityTop: 23.35,
+    name: 1.5,
+    nameLine: 1.18,
+    role: 0.9,
+    meta: 0.75,
+    badge: 0.68,
 
-      // Pil aksen di bawah nama
-      pill: 0.55,
-      pillW: 5.6,
-      pillGap: 0.26,
+    // Pil aksen di bawah nama
+    pill: 0.42,
+    pillW: 5.0,
+    pillGap: 0.36,
 
-      // Pita identitas di kaki kartu
-      validBar: 3.2,
-      validLabel: 0.72,
-      validValue: 0.95,
-    },
+    // Pita identitas di kaki kartu
+    validBar: 2.95,
+    validLabel: 0.62,
+    validValue: 0.82,
+  },
 
-    back: {
-      padX: 0.9,
-      gap: 0.6,
+  back: {
+    padX: 1.25,
+    gap: 0.55,
 
-      // QR 22 mm dengan quiet zone 4 modul (dibiarkan oleh QRCodeSvg)
-      qr: 10.2,
-      qrLabel: 0.48,
-      qrLabelGap: 0.14,
-      qrPanelPad: 0.6,
+    // Slot lanyard + header unit kompak di atas QR
+    slotTop: 0.85,
+    slotW: 3.1,
+    slotH: 0.55,
+    headerTop: 1.85,
+    logo: 2.15,
+    headerTitle: 0.86,
 
-      // Barcode 39.2 x 7.2 mm
-      barcodeW: 18.0,
-      barcodeH: 3.3,
-      barcodeText: 0.66,
+    // QR 22.2 mm dengan quiet zone 4 modul (dibiarkan oleh QRCodeSvg)
+    qrTop: 4.55,
+    qr: 10.2,
+    qrLabel: 0.52,
+    qrLabelGap: 0.45,
+    qrPanelPad: 0.55,
+    pillTop: 15.2,
+    pillW: 11.4,
+    pillH: 1.28,
 
-      // Wordmark + wave di kaki muka belakang
-      wordmark: 2.90,
-      tagline: 0.62,
-      wave: 8.4,
-      cardId: 0.7,
-    },
-  }
+    // Barcode 39.2 x 7.2 mm
+    barcodeTop: 17.1,
+    barcodeW: 18.0,
+    barcodeH: 3.3,
+    barcodeText: 0.66,
+
+    // Wordmark + wave berlapis di kaki muka belakang
+    wordmark: 2.6,
+    tagline: 0.58,
+    wave: 14.5,
+    cardId: 0.62,
+  },
+}
 
 // Masa berlaku default kartu pegawai.
 export const DEFAULT_VALIDITY_YEARS = 2
@@ -182,6 +198,22 @@ export function shortUnitCode(unit) {
     .split('-')
     .filter((part) => part && !/^UNT$/i.test(part) && !/^\d+$/.test(part))
   return parts.join('').slice(0, 3).toUpperCase() || 'U'
+}
+
+/**
+ * Resolusi URL logo unit pada kartu ID (satu sumber kebenaran DOM & PDF).
+ * Urutan prioritas:
+ *   1. settings.logoPerUnit[unit.id] (logo unit kustom di Pengaturan Global)
+ *   2. unit.logo
+ *   3. settings.logo (logo resmi institusi/aplikasi sebagai cadangan)
+ */
+export function resolveUnitLogo(unit, settings) {
+  const unitId = String(unit?.id || '').trim().toLowerCase()
+  const perUnit = unitId ? String(settings?.logoPerUnit?.[unitId] || '').trim() : ''
+  if (perUnit) return perUnit
+  const own = String(unit?.logo || '').trim()
+  if (own) return own
+  return String(settings?.logo || '').trim()
 }
 
 /**

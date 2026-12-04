@@ -29,7 +29,7 @@ function InstallPrompt() {
               <button
                 type="button"
                 onClick={pasang}
-                className="flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-4 py-2 font-label-md text-xs font-bold text-[var(--sp-min-navy)] transition-transform active:scale-[0.97]"
+                className="sp-preserve-white flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-4 py-2 font-label-md text-xs font-bold text-[var(--sp-min-navy)] transition-transform active:scale-[0.97]"
               >
                 <Icon name="install_mobile" className="text-[15px]" />
                 Pasang

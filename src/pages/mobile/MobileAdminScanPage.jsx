@@ -244,7 +244,7 @@ export default function MobileAdminScanPage() {
                 ? 'bg-status-success-soft text-status-success-bright border-status-success-border'
                 : pesanTipe === 'error'
                 ? 'bg-status-danger-soft text-status-danger-bright border-status-danger-border'
-                : 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border-[var(--sp-min-ice-border)]'
+                : 'bg-[var(--sp-min-ice)] text-primary border-[var(--sp-min-ice-border)]'
             }`}
           >
             <Icon
@@ -271,7 +271,7 @@ export default function MobileAdminScanPage() {
                 <span className="font-label-sm text-xs text-slate-500 dark:text-slate-400 leading-[1.35] truncate">
                   {staff.role || 'Guru/Pegawai'} • NIY {staff.niy}
                 </span>
-                <span className="font-label-sm text-[11px] text-[var(--sp-min-navy)] dark:text-blue-300 font-semibold leading-[1.3]">
+                <span className="font-label-sm text-[11px] text-primary font-semibold leading-[1.3]">
                   {selectUnitById(state, staff.unitId)?.nama || '-'}
                 </span>
               </div>
@@ -309,7 +309,7 @@ export default function MobileAdminScanPage() {
                 onClick={() => handlePresensi('pulang')}
                 className={`sp-btn flex-1 py-2.5 rounded-full font-label-md text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
                   sudahPulang
-                    ? 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 border border-[var(--sp-min-ice-border)]'
+                    ? 'bg-[var(--sp-min-ice)] text-primary border border-[var(--sp-min-ice-border)]'
                     : 'bg-[var(--sp-min-navy)] text-white'
                 }`}
               >

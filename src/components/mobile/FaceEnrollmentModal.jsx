@@ -589,7 +589,7 @@ export function FaceEnrollmentModal({
                     ? 'bg-status-success-soft text-status-success-text border-status-success-border'
                     : livenessStep === 1
                       ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
-                      : 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
+                      : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border-[var(--sp-min-line)]'
                 }`}>
                   1. Depan {livenessStep > 1 && '✓'}
                 </div>
@@ -598,7 +598,7 @@ export function FaceEnrollmentModal({
                     ? 'bg-status-success-soft text-status-success-text border-status-success-border'
                     : livenessStep === 2
                       ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
-                      : 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
+                      : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border-[var(--sp-min-line)]'
                 }`}>
                   2. Samping {livenessStep > 2 && '✓'}
                 </div>
@@ -607,7 +607,7 @@ export function FaceEnrollmentModal({
                     ? 'bg-status-success-soft text-status-success-text border-status-success-border'
                     : livenessStep === 3
                       ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
-                      : 'bg-[var(--sp-min-muted)] text-slate-500 border-[var(--sp-min-line)]'
+                      : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border-[var(--sp-min-line)]'
                 }`}>
                   3. Senyum {livenessPassed && '✓'}
                 </div>

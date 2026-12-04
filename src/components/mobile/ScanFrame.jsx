@@ -134,7 +134,7 @@ function BarcodeFrame({ videoRef, cameraAktif, qrValue, qrTerbaca, captured }) {
       <CameraLayer videoRef={videoRef} cameraAktif={cameraAktif} rounded="rounded-[20px]">
         {!cameraAktif && (
           <div className="relative w-32 h-32 rounded-2xl bg-white p-2.5 flex items-center justify-center">
-            <QRCodeSvg value={qrValue} className="h-full w-full text-[var(--sp-min-navy)] dark:text-[#101f6a]" title="QR Code kartu ID" />
+            <QRCodeSvg value={qrValue} className="h-full w-full text-[var(--sp-min-navy)]" title="QR Code kartu ID" />
           </div>
         )}
         <CornerBrackets />
@@ -221,7 +221,7 @@ function ScanFrame({
               <Icon name="progress_activity" className="text-[14px] animate-spin" />
               {mode === 'barcode' ? 'Membaca QR kartu ID' : 'Mencocokkan biometrik'}
             </span>
-            <span className="font-label-sm text-[11px] text-slate-500">jangan geser halaman</span>
+            <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">jangan geser halaman</span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-[var(--sp-min-muted)] overflow-hidden">
             <div className="h-full w-0 rounded-full bg-[var(--sp-min-navy)] animate-sp-fill" />

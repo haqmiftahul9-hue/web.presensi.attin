@@ -49,7 +49,7 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
         <span className="font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400">{label}</span>
         {waktu ? (
           <span className="font-display-lg-mobile text-[18px] font-bold text-sp-ink dark:text-white leading-tight tabular-nums mt-0.5">
-            {jamPendek(waktu)} <span className="font-body-sm text-[12px] font-normal text-slate-500">{zonaWaktu}</span>
+            {jamPendek(waktu)} <span className="font-body-sm text-[12px] font-normal text-slate-500 dark:text-slate-400">{zonaWaktu}</span>
           </span>
         ) : (
           <span className="font-body-md text-[13px] text-slate-400 dark:text-slate-500 mt-0.5">Belum presensi</span>
@@ -80,7 +80,7 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
           ? (lateMinutes > 0
             ? 'bg-status-warning-soft text-status-warning-bright border border-status-warning-border font-semibold'
             : 'bg-status-success-soft text-status-success-text border border-status-success-border font-semibold')
-          : 'bg-[var(--sp-min-muted)] text-slate-500 border border-[var(--sp-min-line)]',
+          : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border border-[var(--sp-min-line)]',
         masuk ? (lateMinutes > 0 ? 'schedule' : 'task_alt') : 'hourglass_empty',
         masuk ? statusMasuk : 'Belum Masuk',
       )}
@@ -92,7 +92,7 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
         pulang,
         pulang
           ? 'bg-status-success-soft text-status-success-text border border-status-success-border font-semibold'
-          : 'bg-[var(--sp-min-muted)] text-slate-500 border border-[var(--sp-min-line)]',
+          : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border border-[var(--sp-min-line)]',
         pulang ? 'task_alt' : 'hourglass_empty',
         pulang ? 'Sudah Absen' : (rules.pulangBebas ? 'Bebas' : `Menunggu ${rules.jamPulang}`),
       )}
@@ -110,7 +110,7 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
         </div>
       </div>
 
-      <div className="p-3 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-start gap-2.5 text-[var(--sp-min-navy)] dark:text-blue-200">
+      <div className="p-3 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-start gap-2.5 text-primary">
         <Icon name="info" className="text-[16px] shrink-0 mt-0.5" />
         <div className="flex flex-col gap-0.5 min-w-0">
           <span className="text-[12px] font-semibold leading-[1.3]">
@@ -974,7 +974,7 @@ function MobilePresensiPage() {
             <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.25]">Presensi</h1>
             <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate">{tanggalPanjang(now)}</span>
           </div>
-          <span className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-semibold text-[var(--sp-min-navy)] dark:text-blue-200 tabular-nums shrink-0">
+          <span className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-semibold text-primary tabular-nums shrink-0">
             {rules.jamKerja} {zonaWaktu}
           </span>
         </div>
@@ -1203,7 +1203,7 @@ function MobilePresensiPage() {
           <form onSubmit={verifikasiKodeManual} className="sp-card p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-headline-sm text-[14.5px] font-bold text-sp-ink dark:text-white">Kode Kartu ID</span>
-              <span className="font-mono text-[11px] text-slate-500 shrink-0">{CARD_QR_PREFIX}</span>
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">{CARD_QR_PREFIX}</span>
             </div>
             <div className="flex gap-2">
               <input
@@ -1224,7 +1224,7 @@ function MobilePresensiPage() {
             {pesanKode ? (
               <p className="font-label-sm text-[11.5px] text-status-danger-text leading-snug">{pesanKode}</p>
             ) : (
-              <p className="font-label-sm text-[11.5px] text-slate-500 leading-snug">
+              <p className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">
                 Dipakai saat kamera tidak dapat membaca QR. Kode di atas bisa disalin dari kartu ID fisik.
               </p>
             )}
@@ -1261,7 +1261,7 @@ function MobilePresensiPage() {
                 />
                 <span className="truncate leading-[1.2]">{labelTombolAksi}</span>
               </span>
-              <span className="w-7 h-7 rounded-full bg-white text-[var(--sp-min-navy)] dark:text-[#101f6a] flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-full bg-white text-[var(--sp-min-navy)] flex items-center justify-center shrink-0">
                 <Icon name="chevron_right" className="text-[16px]" />
               </span>
             </button>

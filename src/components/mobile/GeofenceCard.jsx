@@ -88,7 +88,7 @@ function GeofenceCard({ geofence, namaTitik, koordinatTeks }) {
             />
           </div>
           <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-            <Icon name="location_on" className="text-[14px] text-[var(--sp-min-navy)] dark:text-blue-300 shrink-0" />
+            <Icon name="location_on" className="text-[14px] text-primary shrink-0" />
             <span className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-medium leading-[1.35] truncate">{namaTitik}</span>
           </div>
         </div>

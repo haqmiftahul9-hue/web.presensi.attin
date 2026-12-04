@@ -17,7 +17,7 @@
 import { readFileSync } from 'node:fs'
 import { createTestServer, loadRender } from './_test-server.mjs'
 import {
-  employeeQrPayload, employeeQrInfo, cardQrValue, cardBarcodeValue,
+  employeeQrPayload, employeeQrInfo, cardQrValue, cardBarcodeValue, resolveUnitLogo,
   CARD_QR_PREFIX, CARD_QR_PREFIX_LABEL, CARD_SIZE_MM, CARD_ORIENTATION,
   PRINT_LAYOUTS, printLayoutByValue,
 } from '../src/data/employeeCard.js'
@@ -140,6 +140,7 @@ ujiBenar('Halaman Kartu ID: rasio CR80 potrait', htmlKartu.includes('53.98 / 85.
 ujiBenar('Halaman Kartu ID: ukuran CR80 potrait tertulis', htmlKartu.includes('53.98 × 85.6 mm') || htmlKartu.includes('53.98 &times; 85.6 mm'))
 ujiBenar('Halaman Kartu ID: tombol Download', htmlKartu.includes('Download Kartu ID'))
 ujiBenar('Halaman Kartu ID: tombol ke QR Presensi', htmlKartu.includes('QR Presensi'))
+ujiBenar('Halaman Kartu ID: tab Depan/Belakang/2 Sisi', htmlKartu.includes('Depan') && htmlKartu.includes('Belakang') && htmlKartu.includes('2 Sisi'))
 
 // --- QR Presensi ----------------------------------------------------------
 ujiBenar('Halaman QR: judul', htmlQr.includes('QR Presensi'))
@@ -231,6 +232,13 @@ ujiBenar('Muka depan TIDAK memuat status kepegawaian', !htmlDepan.includes('>Tet
 ujiBenar('Muka depan TIDAK memuat masa berlaku', !htmlDepan.includes('Berlaku s/d') && !htmlDepan.includes('BERLAKU S/D'))
 // Unit tetap tampil (logo unit di header); nama unit panjang dipersingkat di kartu.
 ujiBenar('Kartu memuat kode unit atau nama unit', htmlDepan.includes(baris.unit) || htmlDepan.includes(String(state.units?.[0]?.kode || '')), baris.unit)
+// Desain baru: foto berwarna (tanpa grayscale) dan posisi terpusat (mx-auto).
+ujiBenar('Muka depan: foto berwarna (tanpa filter grayscale)', !/grayscale\(100%\)/.test(htmlDepan))
+ujiBenar('Muka depan: foto diposisikan di tengah', htmlDepan.includes('mx-auto'))
+// Resolusi logo unit: logoPerUnit -> unit.logo -> settings.logo
+uji('resolveUnitLogo prioritas logoPerUnit', resolveUnitLogo({ id: 'sd', logo: '/u.png' }, { logo: '/app.png', logoPerUnit: { sd: '/sd.png' } }), '/sd.png')
+uji('resolveUnitLogo prioritas unit.logo jika logoPerUnit kosong', resolveUnitLogo({ id: 'sd', logo: '/u.png' }, { logo: '/app.png', logoPerUnit: {} }), '/u.png')
+uji('resolveUnitLogo fallback settings.logo', resolveUnitLogo({ id: 'sd' }, { logo: '/app.png', logoPerUnit: {} }), '/app.png')
 
 // ============================================================================
 // 6. TIDAK ADA PAYLOAD QR YANG DIBUAT ULANG DI HALAMAN
@@ -312,7 +320,7 @@ try {
     x: 0, y: 0, width: CARD_SIZE_MM.width, photoDataUrl: null, palette: paletUji,
   })
   tinggiBelakang = drawCardBack(docUji, baris, state.settings, {
-    x: 0, y: 0, width: CARD_SIZE_MM.width, palette: paletUji,
+    x: 0, y: 0, width: CARD_SIZE_MM.width, palette: paletUji, unit: unitUji,
   })
 } catch (error) {
   galatPdf = error?.message || String(error)

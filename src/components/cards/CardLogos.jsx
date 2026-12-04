@@ -1,4 +1,5 @@
-import { initialsForCard, shortUnitCode } from '../../data/employeeCard.js'
+import { useState } from 'react'
+import { initialsForCard, shortUnitCode, resolveUnitLogo } from '../../data/employeeCard.js'
 
 /**
  * Logo yayasan pada kartu.
@@ -11,11 +12,14 @@ import { initialsForCard, shortUnitCode } from '../../data/employeeCard.js'
 export function YayasanLogo({ settings, className = '', inkClass = 'text-primary' }) {
   const logo = String(settings?.logo || '').trim()
   const name = settings?.namaYayasan || 'Yayasan'
-  if (logo) {
+  const [failed, setFailed] = useState(false)
+
+  if (logo && !failed) {
     return (
       <img
         src={logo}
         alt={`Logo ${name}`}
+        onError={() => setFailed(true)}
         className={`object-contain ${className}`}
       />
     )
@@ -32,24 +36,35 @@ export function YayasanLogo({ settings, className = '', inkClass = 'text-primary
 }
 
 /**
- * Logo unit sekolah pada kartu: memakai `unit.logo` bila tersedia, kalau tidak
- * memakai kode singkat unit (mis. "SD" dari UNT-SD-02) supaya tiap unit tetap
- * bedakan secara visual.
+ * Logo unit sekolah pada kartu ID.
+ *
+ * Memakai resolusi terpusat `resolveUnitLogo(unit, settings)` (logo unit kustom
+ * di Pengaturan Global → `unit.logo` → `settings.logo`). Jika gambar tidak ada
+ * atau gagal dimuat, otomatis jatuh ke kode singkat unit ("TK", "SD", "SMP", "SMA").
  */
-export function UnitLogo({ unit, className = '' }) {
+export function UnitLogo({ unit, settings, className = '', inkClass = 'text-[var(--card-primary)]' }) {
   const nama = unit?.nama || 'Unit'
-  const logo = String(unit?.logo || '').trim()
-  if (logo) {
-    return <img src={logo} alt={`Logo ${nama}`} className={`object-cover ${className}`} />
+  const logo = resolveUnitLogo(unit, settings)
+  const [failed, setFailed] = useState(false)
+
+  if (logo && !failed) {
+    return (
+      <img
+        src={logo}
+        alt={`Logo ${nama}`}
+        onError={() => setFailed(true)}
+        className={`object-contain ${className}`}
+      />
+    )
   }
   const short = shortUnitCode(unit)
   return (
     <div
-      className={`flex items-center justify-center bg-secondary text-on-secondary ${className}`}
+      className={`flex items-center justify-center bg-white ${inkClass} ${className}`}
       title={nama}
       aria-label={`Logo unit ${nama}`}
     >
-      <span className="font-label-sm font-semibold leading-none text-[0.85em]">{short || 'U'}</span>
+      <span className="font-bold leading-none tracking-tight text-[0.82em]">{short || 'U'}</span>
     </div>
   )
 }

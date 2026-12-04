@@ -165,7 +165,7 @@ function MobileBerandaPage() {
       judul: 'Monitoring Presensi',
       sub: 'Live kehadiran',
       ikon: 'query_stats',
-      warna: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200',
+      warna: 'bg-[var(--sp-min-ice)] text-primary',
     })
 
     if (isPetugas) {
@@ -174,14 +174,14 @@ function MobileBerandaPage() {
         judul: 'Scan QR Pegawai',
         sub: 'Scanner pos',
         ikon: 'qr_code_scanner',
-        warna: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200',
+        warna: 'bg-[var(--sp-min-ice)] text-primary',
       })
       items.push({
         to: '/mobile/admin-presensi-manual',
         judul: 'Presensi Manual',
         sub: 'Input manual',
         ikon: 'edit_calendar',
-        warna: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200',
+        warna: 'bg-[var(--sp-min-ice)] text-primary',
       })
     }
 
@@ -190,7 +190,7 @@ function MobileBerandaPage() {
       judul: 'Portal Desktop',
       sub: 'Dashboard web',
       ikon: 'desktop_windows',
-      warna: 'bg-[var(--sp-min-muted)] text-[var(--sp-min-navy)] dark:text-blue-200 border border-[var(--sp-min-line)]',
+      warna: 'bg-[var(--sp-min-muted)] text-primary border border-[var(--sp-min-line)]',
     })
 
     return items
@@ -270,15 +270,15 @@ function MobileBerandaPage() {
 
             <div className="flex flex-wrap items-center gap-1.5 mt-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-medium text-sp-ink dark:text-slate-200 tabular-nums">
-                <Icon name="badge" className="text-[12px] text-[var(--sp-min-navy)] dark:text-blue-300 shrink-0" />
+                <Icon name="badge" className="text-[12px] text-primary shrink-0" />
                 <span>NIY {staff.niy}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-medium text-sp-ink dark:text-slate-200 max-w-full truncate">
-                <Icon name="domain" className="text-[12px] text-[var(--sp-min-navy)] dark:text-blue-300 shrink-0" />
+                <Icon name="domain" className="text-[12px] text-primary shrink-0" />
                 <span className="truncate">{unit?.nama || '-'}</span>
               </span>
               {roleBadgeStyle && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[10.5px] leading-[1.2] font-semibold text-[var(--sp-min-navy)] dark:text-blue-200">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[10.5px] leading-[1.2] font-semibold text-primary">
                   <Icon name={roleBadgeStyle.ikon} className="text-[11px]" />
                   <span>{roleBadgeStyle.label}</span>
                 </span>
@@ -346,10 +346,10 @@ function MobileBerandaPage() {
             {/* CTA Utama — Pil Putih (#FFFFFF) kontras tinggi dengan teks & panah Biru (#101F6A) */}
             <Link
               to="/mobile/presensi"
-              className="sp-btn sp-preserve-white w-full mt-0.5 py-2.5 pl-4 pr-2.5 bg-white hover:bg-white/95 text-[var(--sp-min-navy)] dark:text-[#101f6a] font-headline-sm text-[13.5px] font-bold flex items-center justify-between gap-2 rounded-full transition-all active:scale-[0.98]"
+              className="sp-btn sp-preserve-white w-full mt-0.5 py-2.5 pl-4 pr-2.5 bg-white hover:bg-white/95 text-[var(--sp-min-navy)] font-headline-sm text-[13.5px] font-bold flex items-center justify-between gap-2 rounded-full transition-all active:scale-[0.98]"
             >
               <span className="flex items-center gap-2 min-w-0">
-                <Icon name="face_retouch_natural" className="text-[18px] text-[var(--sp-min-navy)] dark:text-[#101f6a] shrink-0" />
+                <Icon name="face_retouch_natural" className="text-[18px] text-[var(--sp-min-navy)] shrink-0" />
                 <span className="truncate leading-[1.2]">
                   {presensi.sudahMasuk
                     ? (presensi.sudahPulang ? 'Lihat Presensi Hari Ini' : 'Ambil Presensi Pulang')
@@ -371,7 +371,7 @@ function MobileBerandaPage() {
             </span>
             <Link
               to="/mobile/riwayat"
-              className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-ice-border)] text-[11.5px] leading-[1.2] text-[var(--sp-min-navy)] dark:text-blue-200 font-semibold flex items-center gap-0.5 shrink-0 transition-colors"
+              className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-ice-border)] text-[11.5px] leading-[1.2] text-primary font-semibold flex items-center gap-0.5 shrink-0 transition-colors"
             >
               Riwayat
               <Icon name="chevron_right" className="text-[14px]" />
@@ -395,7 +395,7 @@ function MobileBerandaPage() {
             <div className="sp-bento-tile p-3.5 flex flex-col justify-between gap-2 min-w-0">
               <div className="flex items-center justify-between gap-1">
                 <span className="text-[11.5px] text-slate-600 dark:text-slate-300 font-medium leading-[1.25]">Jam Pulang</span>
-                <Icon name="logout" className="text-[14px] text-[var(--sp-min-navy)] dark:text-blue-300 shrink-0" />
+                <Icon name="logout" className="text-[14px] text-primary shrink-0" />
               </div>
               <span className="font-display-lg-mobile text-[22px] leading-[1.1] font-bold text-sp-ink dark:text-white tabular-nums">
                 {jamPulangTerpakai}
@@ -412,7 +412,7 @@ function MobileBerandaPage() {
 
           <div className="sp-bento-tile flex items-center justify-between gap-2.5 px-3.5 py-2.5">
             <span className="flex items-center gap-1.5 text-[11.5px] leading-[1.3] text-slate-600 dark:text-slate-300 min-w-0 font-medium">
-              <Icon name={badgePulang.ikon} className="text-[14px] shrink-0 text-[var(--sp-min-navy)] dark:text-blue-300" />
+              <Icon name={badgePulang.ikon} className="text-[14px] shrink-0 text-primary" />
               <span className="truncate">
                 {presensi.sudahPulang
                   ? 'Absen pulang tercatat'
@@ -446,7 +446,7 @@ function MobileBerandaPage() {
           <section className="sp-card p-4 flex flex-col gap-3.5 sp-rise sp-rise-2">
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--sp-min-line)]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+                <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                   <Icon name={isKepsek ? 'school' : 'admin_panel_settings'} className="text-[18px]" />
                 </span>
                 <div className="flex flex-col min-w-0">

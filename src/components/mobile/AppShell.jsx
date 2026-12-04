@@ -104,7 +104,7 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
         const defaultTone =
           i === 0 && !isCompact
             ? 'bg-[var(--sp-min-navy)] text-white shadow-[0_6px_14px_-4px_rgba(16,31,106,0.38)]'
-            : 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200'
+            : 'bg-[var(--sp-min-ice)] text-primary'
         return (
           <NavLink
             key={item.to + i}
@@ -144,7 +144,7 @@ export function SectionTitle({ ikon, judul, aksi }) {
     <div className="flex items-center justify-between gap-2 px-0.5">
       <span className="flex items-center gap-2 min-w-0">
         {ikon && (
-          <span className="w-7 h-7 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+          <span className="w-7 h-7 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
             <Icon name={ikon} className="text-[15px]" />
           </span>
         )}
@@ -167,7 +167,7 @@ export function Sensor({ ikon, label, nilai, tone = 'netral' }) {
   return (
     <div className="sp-bento-tile p-3 flex flex-col items-center gap-1.5 min-w-0">
       <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center shrink-0">
-        <Icon name={ikon} className="text-[17px] text-[var(--sp-min-navy)] dark:text-blue-200" />
+        <Icon name={ikon} className="text-[17px] text-primary" />
       </span>
       <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-[1.25]">{label}</span>
       <span className={`font-label-md text-[12px] font-semibold text-center leading-[1.3] break-words ${nilaiWarna}`}>

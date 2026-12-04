@@ -96,7 +96,7 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
             type="button"
             onClick={() => setTerbuka((v) => !v)}
             aria-expanded={terbuka}
-            className="font-label-sm text-[11.5px] text-[var(--sp-min-navy)] dark:text-blue-300 font-semibold flex items-center gap-1 shrink-0 px-3 py-2 -mr-1.5 rounded-full"
+            className="font-label-sm text-[11.5px] text-primary font-semibold flex items-center gap-1 shrink-0 px-3 py-2 -mr-1.5 rounded-full"
           >
             Detail presensi
             <Icon name={terbuka ? 'expand_less' : 'expand_more'} className="text-[14px]" />
@@ -397,7 +397,7 @@ function MobileRiwayatPage() {
               { label: 'Hadir', nilai: rekap.hadir, tone: 'text-sp-ink dark:text-white' },
               { label: 'Tepat', nilai: rekap.tepatWaktu, tone: 'text-status-success-text' },
               { label: 'Terlambat', nilai: rekap.terlambat, tone: 'text-status-warning-text' },
-              { label: 'Izin/Cuti', nilai: rekap.izin + rekap.cuti, tone: 'text-[var(--sp-min-navy)] dark:text-blue-300' },
+              { label: 'Izin/Cuti', nilai: rekap.izin + rekap.cuti, tone: 'text-primary' },
             ].map((item) => (
               <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col items-center gap-0.5 min-w-0">
                 <span className={`font-display-lg-mobile text-[20px] font-bold leading-[1.1] tabular-nums ${item.tone}`}>{item.nilai}</span>
@@ -424,7 +424,7 @@ function MobileRiwayatPage() {
         <section className="sp-card p-4 flex flex-col gap-2.5">
           <div className="sp-card-head-plain">
             <span className="font-body-md-medium text-[13.5px] font-semibold text-sp-ink dark:text-white leading-[1.3]">Periode aktif</span>
-            <span className="font-label-sm text-[11.5px] text-[var(--sp-min-navy)] dark:text-blue-200 font-semibold shrink-0">
+            <span className="font-label-sm text-[11.5px] text-primary font-semibold shrink-0">
               {periode.mode === MODE_BULANAN ? 'Bulanan' : 'Rentang tanggal'}
             </span>
           </div>

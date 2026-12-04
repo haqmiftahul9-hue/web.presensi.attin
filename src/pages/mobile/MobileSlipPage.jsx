@@ -94,7 +94,7 @@ function MobileSlipPage() {
               <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">Slip Kehadiran</h1>
             </div>
           </div>
-          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-[var(--sp-min-navy)] dark:text-blue-200 shrink-0">
+          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-primary shrink-0">
             <Icon name="receipt_long" className="text-[19px]" />
           </span>
         </div>
@@ -123,7 +123,7 @@ function MobileSlipPage() {
         <section className="sp-card p-4 sp-print-slip flex flex-col gap-4">
           <div className="sp-card-head">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-blue-200 flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="fingerprint" className="text-[18px]" />
               </span>
               <div className="flex flex-col min-w-0">
@@ -143,7 +143,7 @@ function MobileSlipPage() {
             <div className="flex flex-col min-w-0 flex-1">
               <span className="font-headline-sm text-[14px] text-sp-ink dark:text-white font-bold leading-[1.3] truncate">{staff.name}</span>
               <div className="flex items-center gap-2 mt-0.5">
-                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-card text-[var(--sp-min-navy)] dark:text-blue-200 font-label-sm text-[10.5px] leading-[1.2] font-semibold tabular-nums shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-card text-primary font-label-sm text-[10.5px] leading-[1.2] font-semibold tabular-nums shrink-0">
                   NIY {staff.niy}
                 </span>
                 <span className="font-label-sm text-[11px] text-slate-600 dark:text-slate-300 font-medium leading-[1.3] truncate">
@@ -158,7 +158,7 @@ function MobileSlipPage() {
               { label: 'Hadir', nilai: rekap.hadir, tone: 'text-status-success-text' },
               { label: 'Tepat', nilai: rekap.tepatWaktu, tone: 'text-sp-ink dark:text-white' },
               { label: 'Telat', nilai: rekap.terlambat, tone: 'text-status-warning-text' },
-              { label: 'Izin', nilai: disetujui.length, tone: 'text-[var(--sp-min-navy)] dark:text-blue-300' },
+              { label: 'Izin', nilai: disetujui.length, tone: 'text-primary' },
             ].map((item) => (
               <div key={item.label} className="sp-subtle-tile flex flex-col items-center gap-0.5 px-1 py-2.5">
                 <span className={`font-display-lg-mobile text-[18px] font-bold leading-[1.1] tabular-nums ${item.tone}`}>
