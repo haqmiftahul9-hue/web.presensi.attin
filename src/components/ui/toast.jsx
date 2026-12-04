@@ -34,9 +34,9 @@ function scheduleDismiss(id, duration) {
 }
 
 export const toast = {
-  add({ title, description, type = 'default', duration = DEFAULT_DURATION, actionProps } = {}) {
+  add({ id: customId, title, description, type = 'default', duration = DEFAULT_DURATION, actionProps, cancelProps } = {}) {
     counter += 1
-    const id = `toast-${Date.now()}-${counter}`
+    const id = customId || `toast-${Date.now()}-${counter}`
     const item = {
       id,
       title,
@@ -44,9 +44,10 @@ export const toast = {
       type,
       duration,
       actionProps,
+      cancelProps,
     }
 
-    toastsState = [item, ...toastsState].slice(0, MAX_TOASTS)
+    toastsState = [item, ...toastsState.filter((existing) => existing.id !== id)].slice(0, MAX_TOASTS)
     emit()
     scheduleDismiss(id, duration)
     return id
@@ -111,6 +112,20 @@ function ToastIcon({ type }) {
     )
   }
 
+  if (type === 'warning') {
+    return (
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-status-warning-soft text-status-warning-text border border-status-warning-border">
+        <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
+          <path
+            fillRule="evenodd"
+            d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </span>
+    )
+  }
+
   return (
     <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary border border-primary-border">
       <svg viewBox="0 0 20 20" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
@@ -141,68 +156,109 @@ export function Toaster({ className }) {
       {items.map((item) => {
         const isError = item.type === 'error' || item.type === 'destructive'
         const isSuccess = item.type === 'success'
+        const isWarning = item.type === 'warning'
+        const hasTwoActions = Boolean(item.cancelProps && item.actionProps)
         const {
           children: actionChildren,
           className: actionClassName,
           onClick: actionOnClick,
           ...restActionProps
         } = item.actionProps || {}
+        const {
+          children: cancelChildren,
+          className: cancelClassName,
+          onClick: cancelOnClick,
+          ...restCancelProps
+        } = item.cancelProps || {}
 
         return (
           <div
             key={item.id}
-            role={isError ? 'alert' : 'status'}
+            role={isError || isWarning ? 'alert' : 'status'}
             onMouseEnter={() => clearTimer(item.id)}
             onMouseLeave={() => scheduleDismiss(item.id, item.duration)}
             className={cn(
-              'pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-popover/95 p-3.5 text-popover-foreground shadow-lg backdrop-blur-md transition-all animate-sp-rise',
+              'pointer-events-auto flex w-full max-w-sm flex-col gap-3 rounded-2xl border bg-popover/95 p-3.5 text-popover-foreground shadow-lg backdrop-blur-md transition-all animate-sp-rise',
               isSuccess && 'border-status-success-border',
               isError && 'border-status-danger-border',
-              !isSuccess && !isError && 'border-border',
+              isWarning && 'border-status-warning-border',
+              !isSuccess && !isError && !isWarning && 'border-border',
             )}
           >
-            <ToastIcon type={item.type} />
-            <div className="min-w-0 flex-1">
-              {item.title && (
-                <p className="text-[13px] font-semibold leading-snug text-popover-foreground">
-                  {item.title}
-                </p>
+            <div className="flex items-start gap-3">
+              <ToastIcon type={item.type} />
+              <div className="min-w-0 flex-1">
+                {item.title && (
+                  <p className="text-[13px] font-semibold leading-snug text-popover-foreground">
+                    {item.title}
+                  </p>
+                )}
+                {item.description && (
+                  <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
+                    {item.description}
+                  </p>
+                )}
+              </div>
+              {item.actionProps && !hasTwoActions && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    actionOnClick?.(e)
+                  }}
+                  className={cn(
+                    'shrink-0 self-center rounded-xl border border-border bg-secondary px-2.5 py-1 text-[11.5px] font-semibold text-secondary-foreground transition-colors hover:bg-accent cursor-pointer',
+                    actionClassName,
+                  )}
+                  {...restActionProps}
+                >
+                  {actionChildren}
+                </button>
               )}
-              {item.description && (
-                <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
-                  {item.description}
-                </p>
-              )}
-            </div>
-            {item.actionProps && (
               <button
                 type="button"
-                onClick={(e) => {
-                  actionOnClick?.(e)
-                }}
-                className={cn(
-                  'shrink-0 self-center rounded-xl border border-border bg-secondary px-2.5 py-1 text-[11.5px] font-semibold text-secondary-foreground transition-colors hover:bg-accent cursor-pointer',
-                  actionClassName,
-                )}
-                {...restActionProps}
+                onClick={() => toast.close(item.id)}
+                aria-label="Tutup notifikasi"
+                className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
               >
-                {actionChildren}
+                <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
+                  <path
+                    fillRule="evenodd"
+                    d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                    clipRule="evenodd"
+                  />
+                </svg>
               </button>
+            </div>
+            {hasTwoActions && (
+              <div className="flex items-center justify-end gap-2 pl-9">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    cancelOnClick?.(e)
+                  }}
+                  className={cn(
+                    'rounded-xl border border-border bg-secondary px-3 py-1.5 text-[12px] font-semibold text-secondary-foreground transition-colors hover:bg-accent cursor-pointer',
+                    cancelClassName,
+                  )}
+                  {...restCancelProps}
+                >
+                  {cancelChildren}
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    actionOnClick?.(e)
+                  }}
+                  className={cn(
+                    'rounded-xl bg-destructive px-3 py-1.5 text-[12px] font-semibold text-destructive-foreground transition-opacity hover:opacity-90 cursor-pointer',
+                    actionClassName,
+                  )}
+                  {...restActionProps}
+                >
+                  {actionChildren}
+                </button>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => toast.close(item.id)}
-              aria-label="Tutup notifikasi"
-              className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
-            >
-              <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden="true">
-                <path
-                  fillRule="evenodd"
-                  d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                  clipRule="evenodd"
-                />
-              </svg>
-            </button>
           </div>
         )
       })}

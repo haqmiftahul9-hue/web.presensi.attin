@@ -159,8 +159,7 @@ function MobileProfilPage() {
     }
   }
 
-  async function handleQuickPhotoDelete() {
-    if (!window.confirm('Apakah Anda yakin ingin menghapus foto profil ini?')) return
+  async function executeQuickPhotoDelete() {
     setUploadingFoto(true)
     setPesan('Menghapus foto profil...')
     try {
@@ -194,6 +193,30 @@ function MobileProfilPage() {
     } finally {
       setUploadingFoto(false)
     }
+  }
+
+  function handleQuickPhotoDelete() {
+    const confirmId = 'confirm-delete-profile-photo'
+    toast.add({
+      id: confirmId,
+      title: 'Hapus foto profil?',
+      description: 'Apakah Anda yakin ingin menghapus foto profil ini?',
+      type: 'warning',
+      duration: Infinity,
+      cancelProps: {
+        children: 'Batal',
+        onClick() {
+          toast.close(confirmId)
+        },
+      },
+      actionProps: {
+        children: 'Ya, Hapus',
+        onClick() {
+          toast.close(confirmId)
+          executeQuickPhotoDelete()
+        },
+      },
+    })
   }
 
   function keluar() {

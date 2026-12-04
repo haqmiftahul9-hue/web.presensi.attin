@@ -109,8 +109,7 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
     }
   }
 
-  async function hapusFoto() {
-    if (!window.confirm('Apakah Anda yakin ingin menghapus foto profil ini?')) return
+  async function executeDeletePhoto() {
     setUploadingFoto(true)
     setPesan('Menghapus foto profil...')
     setGalat((g) => ({ ...g, foto: '' }))
@@ -153,6 +152,30 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
     } finally {
       setUploadingFoto(false)
     }
+  }
+
+  function hapusFoto() {
+    const confirmId = 'confirm-delete-form-photo'
+    toast.add({
+      id: confirmId,
+      title: 'Hapus foto profil?',
+      description: 'Apakah Anda yakin ingin menghapus foto profil ini?',
+      type: 'warning',
+      duration: Infinity,
+      cancelProps: {
+        children: 'Batal',
+        onClick() {
+          toast.close(confirmId)
+        },
+      },
+      actionProps: {
+        children: 'Ya, Hapus',
+        onClick() {
+          toast.close(confirmId)
+          executeDeletePhoto()
+        },
+      },
+    })
   }
 
   async function simpan(event) {
