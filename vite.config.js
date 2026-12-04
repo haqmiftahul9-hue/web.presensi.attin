@@ -2,6 +2,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 process.on('SIGINT', () => process.exit(0))
 
@@ -62,6 +65,11 @@ function pwaVersionPlugin() {
 
 export default defineConfig({
   plugins: [react(), pwaVersionPlugin()],
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+    },
+  },
   server: {
     port: 5173,
     strictPort: false,

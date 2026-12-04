@@ -537,14 +537,6 @@ function DesktopLoginForm({
           </button>
         </div>
       </form>
-
-      {/* Footer Bersih: Atribusi Developer */}
-      <div className="mt-8 pt-4 border-t border-white/15 dark:border-slate-800 text-center">
-        <p className="text-xs text-white/80 dark:text-slate-400 font-medium tracking-wide">
-          Developer:{' '}
-          <span className="font-bold text-white dark:text-slate-200">Miftahul haq, S.Pd</span>
-        </p>
-      </div>
     </div>
   )
 }
@@ -756,14 +748,6 @@ function MobileLoginForm({
           </button>
         </div>
       </form>
-
-      {/* Footer Bawah: Atribusi Developer */}
-      <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center transition-colors">
-        <p className="text-xs text-primary-muted dark:text-slate-400 font-medium tracking-wide">
-          Developer:{' '}
-          <span className="font-bold text-[#20243A] dark:text-slate-200">Miftahul haq, S.Pd</span>
-        </p>
-      </div>
     </div>
   )
 }

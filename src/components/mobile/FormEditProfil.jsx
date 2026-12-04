@@ -9,6 +9,7 @@ import { getEmployeeGreeting } from '../../data/sapaanPegawai.js'
 import { Spinner } from '../../components/mobile/Feedback.jsx'
 import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageService.js'
 import { useSimPresOptional } from '../../store/simPresStore.jsx'
+import { toast } from '@/components/ui/toast'
 
 const FIELD =
   'sp-field px-3.5 py-2.5 bg-white dark:bg-card border border-[var(--sp-min-line)] rounded-2xl text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] focus:ring-2 focus:ring-primary/20 transition-all'
@@ -46,14 +47,21 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
     const berkas = event.target.files?.[0]
     if (!berkas) return
     if (berkas.size > MAKS_FOTO_BYTES) {
+      const msg = `Ukuran foto maksimal ${Math.round(MAKS_FOTO_BYTES / (1024 * 1024))} MB.`
       setGalat((g) => ({
         ...g,
-        foto: `Ukuran foto maksimal ${Math.round(MAKS_FOTO_BYTES / (1024 * 1024))} MB.`,
+        foto: msg,
       }))
+      toast.add({
+        title: 'Ukuran foto terlalu besar',
+        description: msg,
+        type: 'error',
+      })
       if (event.target) event.target.value = ''
       return
     }
 
+    const isAdding = !foto && !staff?.foto
     setUploadingFoto(true)
     setPesan('Mengunggah foto profil ke Supabase...')
     setGalat((g) => ({ ...g, foto: '' }))
@@ -70,11 +78,31 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
           payload: { foto: finalFoto },
         })
       }
-      setPesan('Foto profil berhasil diperbarui dan tersimpan di Supabase.')
+      const successMsg = isAdding
+        ? 'Foto profil berhasil ditambahkan dan tersimpan di Supabase.'
+        : 'Foto profil berhasil diperbarui dan tersimpan di Supabase.'
+      setPesan(successMsg)
       setGalat((g) => ({ ...g, foto: '' }))
+      const id = toast.add({
+        title: isAdding ? 'Foto profil berhasil ditambahkan' : 'Foto profil berhasil diperbarui',
+        description: successMsg,
+        type: 'success',
+        actionProps: {
+          children: 'Tutup',
+          onClick() {
+            toast.close(id)
+          },
+        },
+      })
     } catch (error) {
       console.warn('Gagal membaca/mengunggah foto:', error)
-      setGalat((g) => ({ ...g, foto: error?.message || 'Foto gagal dibaca.' }))
+      const errMsg = error?.message || 'Foto gagal dibaca.'
+      setGalat((g) => ({ ...g, foto: errMsg }))
+      toast.add({
+        title: 'Gagal mengunggah foto profil',
+        description: errMsg,
+        type: 'error',
+      })
     } finally {
       setUploadingFoto(false)
       if (event.target) event.target.value = ''
@@ -102,9 +130,26 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
       }
       setPesan('Foto profil berhasil dihapus.')
       setGalat((g) => ({ ...g, foto: '' }))
+      const id = toast.add({
+        title: 'Foto profil berhasil dihapus',
+        description: 'Foto profil Anda telah dihapus.',
+        type: 'success',
+        actionProps: {
+          children: 'Tutup',
+          onClick() {
+            toast.close(id)
+          },
+        },
+      })
     } catch (error) {
       console.warn('Gagal menghapus foto profil:', error)
-      setGalat((g) => ({ ...g, foto: error?.message || 'Gagal menghapus foto profil.' }))
+      const errMsg = error?.message || 'Gagal menghapus foto profil.'
+      setGalat((g) => ({ ...g, foto: errMsg }))
+      toast.add({
+        title: 'Gagal menghapus foto profil',
+        description: errMsg,
+        type: 'error',
+      })
     } finally {
       setUploadingFoto(false)
     }
@@ -117,6 +162,11 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
     if (Object.values(galatFinal).some(Boolean)) {
       setGalat(galatFinal)
       setPesan('Periksa kembali isian yang ditandai.')
+      toast.add({
+        title: 'Periksa kembali isian',
+        description: 'Beberapa kolom yang wajib diisi masih belum valid.',
+        type: 'error',
+      })
       return
     }
 
@@ -126,7 +176,13 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
       await onSimpan({ ...isian, foto }, { foto })
       setPesan('Data pribadi berhasil diperbarui dan langsung masuk ke Data Guru/Pegawai.')
     } catch (error) {
-      setPesan(error?.message || 'Data gagal disimpan.')
+      const errMsg = error?.message || 'Data gagal disimpan.'
+      setPesan(errMsg)
+      toast.add({
+        title: 'Data gagal disimpan',
+        description: errMsg,
+        type: 'error',
+      })
     } finally {
       setSibuk(false)
     }

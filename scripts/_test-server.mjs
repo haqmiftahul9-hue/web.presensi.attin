@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { createServer } from 'vite'
+import path from 'node:path'
 
 /** Paket yang harus tetap di luar (tidak di-inline) module runner SSR. */
 export const SSR_EXTERNAL = [
@@ -39,6 +40,11 @@ export function createTestServer(overrides = {}) {
     logLevel: 'silent',
     server: { middlewareMode: true },
     appType: 'custom',
+    resolve: {
+      alias: {
+        '@': path.resolve(process.cwd(), 'src'),
+      },
+    },
     ssr: { external: [...SSR_EXTERNAL] },
     ...overrides,
   })

@@ -17,6 +17,7 @@ import { ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
 import { getRegisteredFaceData, getRegisteredFaceForVerification } from '../../services/faceRecognitionService.js'
 import { bacaFoto, MAKS_FOTO_BYTES } from '../../data/profilGuru.js'
 import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageService.js'
+import { toast } from '@/components/ui/toast'
 
 function Baris({ label, nilai }) {
   if (!nilai) return null
@@ -110,9 +111,16 @@ function MobileProfilPage() {
     const berkas = e.target.files?.[0]
     if (!berkas) return
     if (berkas.size > MAKS_FOTO_BYTES) {
-      setPesan(`Ukuran foto maksimal ${Math.round(MAKS_FOTO_BYTES / (1024 * 1024))} MB.`)
+      const msg = `Ukuran foto maksimal ${Math.round(MAKS_FOTO_BYTES / (1024 * 1024))} MB.`
+      setPesan(msg)
+      toast.add({
+        title: 'Ukuran foto terlalu besar',
+        description: msg,
+        type: 'error',
+      })
       return
     }
+    const isAdding = !staff.foto
     setUploadingFoto(true)
     setPesan('Mengunggah foto profil ke Supabase...')
     try {
@@ -122,9 +130,29 @@ function MobileProfilPage() {
         type: 'UPDATE_STAFF_PROFILE',
         payload: { foto: fotoUrl || dataUrl },
       })
-      setPesan('Foto profil berhasil diperbarui dan tersimpan di Supabase.')
+      const successMsg = isAdding
+        ? 'Foto profil berhasil ditambahkan dan tersimpan di Supabase.'
+        : 'Foto profil berhasil diperbarui dan tersimpan di Supabase.'
+      setPesan(successMsg)
+      const id = toast.add({
+        title: isAdding ? 'Foto profil berhasil ditambahkan' : 'Foto profil berhasil diperbarui',
+        description: successMsg,
+        type: 'success',
+        actionProps: {
+          children: 'Tutup',
+          onClick() {
+            toast.close(id)
+          },
+        },
+      })
     } catch (err) {
-      setPesan(err?.message || 'Gagal mengunggah foto profil.')
+      const errMsg = err?.message || 'Gagal mengunggah foto profil.'
+      setPesan(errMsg)
+      toast.add({
+        title: 'Gagal mengunggah foto profil',
+        description: errMsg,
+        type: 'error',
+      })
     } finally {
       setUploadingFoto(false)
       if (e.target) e.target.value = ''
@@ -144,8 +172,25 @@ function MobileProfilPage() {
         payload: { foto: '' },
       })
       setPesan('Foto profil berhasil dihapus.')
+      const id = toast.add({
+        title: 'Foto profil berhasil dihapus',
+        description: 'Foto profil Anda telah dihapus dari akun.',
+        type: 'success',
+        actionProps: {
+          children: 'Tutup',
+          onClick() {
+            toast.close(id)
+          },
+        },
+      })
     } catch (err) {
-      setPesan(err?.message || 'Gagal menghapus foto profil.')
+      const errMsg = err?.message || 'Gagal menghapus foto profil.'
+      setPesan(errMsg)
+      toast.add({
+        title: 'Gagal menghapus foto profil',
+        description: errMsg,
+        type: 'error',
+      })
     } finally {
       setUploadingFoto(false)
     }
@@ -393,7 +438,19 @@ function MobileProfilPage() {
                 onBatal={() => setBukaEdit(false)}
                 onSimpan={async (isian, tambahan) => {
                   dispatch({ type: 'UPDATE_STAFF_PROFILE', payload: { ...isian, ...tambahan } })
-                  setPesan('Data pribadi berhasil diperbarui dan langsung masuk ke Data Guru/Pegawai.')
+                  const msg = 'Data pribadi berhasil diperbarui dan langsung masuk ke Data Guru/Pegawai.'
+                  setPesan(msg)
+                  const id = toast.add({
+                    title: 'Profil berhasil diperbarui',
+                    description: msg,
+                    type: 'success',
+                    actionProps: {
+                      children: 'Tutup',
+                      onClick() {
+                        toast.close(id)
+                      },
+                    },
+                  })
                   setBukaEdit(false)
                 }}
               />

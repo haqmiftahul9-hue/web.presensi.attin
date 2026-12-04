@@ -40,6 +40,7 @@ import LoginPage from './pages/LoginPage.jsx'
 import AccessDeniedPage from './pages/AccessDeniedPage.jsx'
 import ProtectedRoute, { GuestOnlyRoute } from './components/ProtectedRoute.jsx'
 import { Toaster } from 'react-hot-toast'
+import { Toaster as ShadcnToaster } from '@/components/ui/toast'
 
 /**
  * Path lama tidak dihapus, hanya diarahkan ke path kanonik sesuai mode. Bookmark
@@ -67,6 +68,7 @@ function App() {
           className: '!bg-popover !text-popover-foreground !border !border-border !shadow-lg !text-xs !font-medium !rounded-xl',
         }}
       />
+      <ShadcnToaster />
       <Routes>
         <Route path="/login" element={<GuestOnlyRoute><LoginPage /></GuestOnlyRoute>} />
         {/* Bersihkan sesi lama lalu ke halaman login (bantu untuk pengujian). */}
