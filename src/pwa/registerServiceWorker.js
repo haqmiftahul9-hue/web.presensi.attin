@@ -11,6 +11,17 @@ const CURRENT_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__
 
 let isCheckingVersion = false
 let isReloading = false
+let allowControllerReload = false
+
+function markSkipBootSplashOnce() {
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem('simpres.skipBootSplashOnce', '1')
+    }
+  } catch {
+    /* ignore */
+  }
+}
 
 async function checkServerVersion(reg) {
   if (isCheckingVersion || isReloading) return
@@ -30,6 +41,8 @@ async function checkServerVersion(reg) {
     if (data?.version && CURRENT_VERSION !== 'dev' && data.version !== CURRENT_VERSION) {
       console.log(`[SIMPEG PWA] Versi baru server terdeteksi (${data.version} vs running ${CURRENT_VERSION}). Memperbarui aplikasi...`)
       isReloading = true
+      allowControllerReload = true
+      markSkipBootSplashOnce()
 
       // Trigger pembaruan service worker
       if (reg) {
@@ -84,6 +97,20 @@ export function registerServiceWorker() {
   }
 
   window.addEventListener('load', () => {
+    const hadController = Boolean(navigator.serviceWorker.controller)
+    let refreshing = false
+
+    // Reload hanya jika sebelumnya sudah ada controller DAN versi aplikasi yang
+    // sedang berjalan memang terdeteksi usang oleh checkServerVersion. Ini
+    // mencegah reload ganda saat kunjungan pertama (clients.claim) maupun saat
+    // sw.js diperbarui di latar belakang ketika HTML sudah versi terbaru.
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || !allowControllerReload || refreshing) return
+      refreshing = true
+      markSkipBootSplashOnce()
+      window.location.reload()
+    })
+
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((reg) => {
@@ -135,14 +162,6 @@ export function registerServiceWorker() {
         if (reg.waiting) {
           reg.waiting.postMessage('skipWaiting')
         }
-
-        // 7. Saat worker baru mengambil alih kendali, reload halaman otomatis
-        let refreshing = false
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) return
-          refreshing = true
-          window.location.reload()
-        })
       })
       .catch((salah) => {
         console.warn('[SIMPEG] service worker tidak terdaftar:', salah?.message || salah)

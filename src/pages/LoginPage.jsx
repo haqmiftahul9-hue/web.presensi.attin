@@ -107,12 +107,7 @@ function useLoginController() {
       try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
       setIsNavigating(true)
       toast.success('Login berhasil')
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('simpres:trigger-splash'))
-      }
-      setTimeout(() => {
-        navigate(result.path, { replace: true })
-      }, 350)
+      navigate(result.path, { replace: true })
     } else {
       const count = (loginAttempts.count || 0) + 1
       const lockedUntil = count >= 5 ? Date.now() + 5 * 60 * 1000 : 0

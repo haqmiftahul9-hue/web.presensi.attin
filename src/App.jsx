@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Routes, Route, useNavigate } from 'react-router-dom'
-import AppSplash from './components/AppSplash.jsx'
 import {
   useSimPres, selectAppHomePath, selectIsAuthenticated, performLogout,
 } from './store/simPresStore.jsx'
@@ -47,20 +46,14 @@ import { Toaster as ShadcnToaster } from '@/components/ui/toast'
  * lama tetap hidup, dan tidak ada dua nama untuk satu halaman.
  */
 function App() {
-  // Pembukaan awal web/PWA ditangani instan oleh #sp-boot-splash di index.html;
-  // AppSplash hanya diaktifkan ulang saat transisi login (simpres:trigger-splash).
-  const [showSplash, setShowSplash] = useState(false)
-
+  // Satu-satunya animasi masuk dikelola oleh #sp-boot-splash di index.html;
+  // ditutup sekali saat React siap tanpa splash kedua di dalam aplikasi.
   useEffect(() => {
     window.__dismissBootSplash?.()
-    const handleSplash = () => setShowSplash(true)
-    window.addEventListener('simpres:trigger-splash', handleSplash)
-    return () => window.removeEventListener('simpres:trigger-splash', handleSplash)
   }, [])
 
   return (
     <BrowserRouter>
-      <AppSplash show={showSplash} onDone={() => setShowSplash(false)} />
       <Toaster
         position="top-center"
         reverseOrder={true}

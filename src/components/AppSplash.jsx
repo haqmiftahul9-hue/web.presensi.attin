@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * Overlay splash screen untuk transisi masuk (mis. setelah login berhasil).
- * Memakai gaya .sp-app-splash* dari index.html agar identik dengan pre-React
- * boot splash: animasi singkat (~1,1 detik total), compositor-only, dan
- * menghormati prefers-reduced-motion.
+ * Overlay splash screen opsional yang memakai gaya .sp-app-splash* dari index.html.
+ * Disediakan agar konsisten dengan pre-React boot splash bila sewaktu-waktu dipanggil.
  */
-export default function AppSplash({ show, onDone, duration = 820 }) {
+export default function AppSplash({ show, onDone, duration = 680 }) {
   const [visible, setVisible] = useState(show)
   const [leaving, setLeaving] = useState(false)
   const visibleRef = useRef(visible)
@@ -18,8 +16,8 @@ export default function AppSplash({ show, onDone, duration = 820 }) {
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    const holdMs = reduced ? 160 : duration
-    const leaveMs = reduced ? 160 : 290
+    const holdMs = reduced ? 140 : duration
+    const leaveMs = reduced ? 160 : 280
 
     let holdTimer
     let leaveTimer
@@ -59,6 +57,7 @@ export default function AppSplash({ show, onDone, duration = 820 }) {
       aria-label="Memuat SIMPEG"
     >
       <div className="sp-splash-logo-wrap">
+        <div className="sp-splash-aura" aria-hidden="true" />
         <div className="sp-splash-ring" aria-hidden="true" />
         <div className="sp-splash-logo-card">
           <img
@@ -75,9 +74,6 @@ export default function AppSplash({ show, onDone, duration = 820 }) {
       <div className="sp-splash-text">
         <div className="sp-splash-title">SIMPEG</div>
         <div className="sp-splash-sub">Sistem Informasi Kepegawaian &amp; Presensi</div>
-      </div>
-      <div className="sp-splash-bar" aria-hidden="true">
-        <div className="sp-splash-bar-fill" />
       </div>
     </div>
   )
