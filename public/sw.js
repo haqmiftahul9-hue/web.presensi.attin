@@ -5,7 +5,7 @@ const OFFLINE_URL = "/offline.html";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(["/manifest.webmanifest", "/offline.html"])
+      cache.addAll(["/manifest.webmanifest", "/offline.html", "/icons/icon-192.png"])
     )
   );
   self.skipWaiting();

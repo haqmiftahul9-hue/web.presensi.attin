@@ -46,9 +46,12 @@ import { Toaster } from 'react-hot-toast'
  * lama tetap hidup, dan tidak ada dua nama untuk satu halaman.
  */
 function App() {
-  const [showSplash, setShowSplash] = useState(true)
+  // Pembukaan awal web/PWA ditangani instan oleh #sp-boot-splash di index.html;
+  // AppSplash hanya diaktifkan ulang saat transisi login (simpres:trigger-splash).
+  const [showSplash, setShowSplash] = useState(false)
 
   useEffect(() => {
+    window.__dismissBootSplash?.()
     const handleSplash = () => setShowSplash(true)
     window.addEventListener('simpres:trigger-splash', handleSplash)
     return () => window.removeEventListener('simpres:trigger-splash', handleSplash)
