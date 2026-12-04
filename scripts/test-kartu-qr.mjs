@@ -232,9 +232,14 @@ ujiBenar('Muka depan TIDAK memuat status kepegawaian', !htmlDepan.includes('>Tet
 ujiBenar('Muka depan TIDAK memuat masa berlaku', !htmlDepan.includes('Berlaku s/d') && !htmlDepan.includes('BERLAKU S/D'))
 // Unit tetap tampil (logo unit di header); nama unit panjang dipersingkat di kartu.
 ujiBenar('Kartu memuat kode unit atau nama unit', htmlDepan.includes(baris.unit) || htmlDepan.includes(String(state.units?.[0]?.kode || '')), baris.unit)
-// Desain baru: foto berwarna (tanpa grayscale) dan posisi terpusat (mx-auto).
-ujiBenar('Muka depan: foto berwarna (tanpa filter grayscale)', !/grayscale\(100%\)/.test(htmlDepan))
+// Desain baru: foto berwarna (tanpa grayscale), posisi terpusat, satu nama unit di footer, serta watermark logo yayasan lurus & sejajar hanya di muka belakang.
+const fotoImgTag = htmlDepan.match(/<img[^>]*alt="Foto [^"]*"[^>]*>/)?.[0] || ''
+ujiBenar('Muka depan: foto berwarna (tanpa filter grayscale)', Boolean(fotoImgTag) && !/grayscale/.test(fotoImgTag))
 ujiBenar('Muka depan: foto diposisikan di tengah', htmlDepan.includes('mx-auto'))
+ujiBenar('Muka depan footer: tidak menggandakan kode singkat unit di sebelah nama unit', !/>SMP<\/span>/.test(htmlDepan))
+ujiBenar('Muka depan TIDAK memuat pola watermark', !htmlDepan.includes('sp-card-watermark'))
+ujiBenar('Muka belakang memuat pola watermark logo yayasan', htmlBelakang.includes('sp-card-watermark'))
+ujiBenar('Muka belakang watermark lurus dan sejajar (tanpa rotasi miring)', !/rotate\(-16deg\)/.test(htmlBelakang))
 // Resolusi logo unit: logoPerUnit -> unit.logo -> settings.logo
 uji('resolveUnitLogo prioritas logoPerUnit', resolveUnitLogo({ id: 'sd', logo: '/u.png' }, { logo: '/app.png', logoPerUnit: { sd: '/sd.png' } }), '/sd.png')
 uji('resolveUnitLogo prioritas unit.logo jika logoPerUnit kosong', resolveUnitLogo({ id: 'sd', logo: '/u.png' }, { logo: '/app.png', logoPerUnit: {} }), '/u.png')

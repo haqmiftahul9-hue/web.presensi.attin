@@ -3,7 +3,7 @@ import QRCodeSvg from './QRCodeSvg.jsx'
 import BarcodeSvg from './BarcodeSvg.jsx'
 import { UnitLogo } from './CardLogos.jsx'
 import {
-  cardPhotoOf, formatDateID, shortUnitCode, CARD_QR_PREFIX_LABEL,
+  cardPhotoOf, formatDateID, CARD_QR_PREFIX_LABEL,
 } from '../../data/employeeCard.js'
 import { cardPalette, paletteToCssVars } from '../../data/cardPalette.js'
 import { useAppearanceOptional } from '../../context/AppearanceContext.jsx'
@@ -13,18 +13,92 @@ import { useAppearanceOptional } from '../../context/AppearanceContext.jsx'
  *
  * Kartu berdua muka mengikuti referensi desain modern:
  *   - Muka depan    : slot lanyard tengah atas, header Logo Unit + Yayasan,
- *                     foto berwarna asli tepat di tengah, nama lengkap, pil
- *                     aksen, jabatan, NIY/NIP minimalis, serta pita Unit.
- *   - Muka belakang : latar putih bersih di atas dengan Logo Unit, QR Code
+ *                     pola watermark opasitas logo Yayasan, foto berwarna
+ *                     asli tepat di tengah, nama lengkap, pil aksen, jabatan,
+ *                     NIY/NIP minimalis, serta satu nama sekolah di footer.
+ *   - Muka belakang : latar soft-tinted + aksen geometris sudut + pola
+ *                     watermark opasitas logo Yayasan, Logo Unit, QR Code
  *                     22.2 mm, pil "SIMPEG · SCAN KIOS", Scan Batang / Barcode
- *                     Code-128, serta gelombang berlapis modern dengan wordmark
- *                     di bagian bawah.
+ *                     Code-128 di panel putih bersih, serta gelombang berlapis
+ *                     modern dengan wordmark di bagian bawah.
  *
  * Seluruh ukuran memakai satuan `em` yang skalanya berasal dari lebar kartu
  * (lihat .sp-idcard di index.css + CARD_GEOMETRY di data/employeeCard.js).
  */
 
-/** Dekorasi geometris modern pada muka depan (faset diagonal + halo tengah). */
+const WATERMARK_ROWS = [0, 1, 2, 3, 4, 5]
+const WATERMARK_COLS = [0, 1, 2, 3]
+
+/**
+ * Pola watermark berulang logo Yayasan beropasitas halus hanya pada muka
+ * belakang, tersusun lurus dan sejajar dalam kisi rapi.
+ */
+function YayasanWatermark({ logoUrl }) {
+  const src = String(logoUrl || '/icons/logo-simpeg.png').trim()
+  const [failed, setFailed] = useState(false)
+
+  if (!src || failed) {
+    return (
+      <div
+        className="sp-card-watermark pointer-events-none absolute inset-0 overflow-hidden select-none"
+        aria-hidden="true"
+      >
+        <div className="grid h-full w-full grid-cols-4 grid-rows-6 place-items-center p-[0.65em]">
+          {WATERMARK_ROWS.flatMap((r) =>
+            WATERMARK_COLS.map((c) => (
+              <svg
+                key={`${r}-${c}`}
+                viewBox="0 0 24 24"
+                className="h-[2.3em] w-[2.3em]"
+                style={{
+                  color: 'var(--card-primary)',
+                  opacity: 0.06,
+                }}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <polygon points="12,2 15,9 22,9 17,14 19,21 12,17 5,21 7,14 2,9 9,9" />
+              </svg>
+            )),
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="sp-card-watermark pointer-events-none absolute inset-0 overflow-hidden select-none"
+      aria-hidden="true"
+    >
+      <div
+        className="grid h-full w-full grid-cols-4 grid-rows-6 place-items-center p-[0.65em]"
+        style={{
+          opacity: 0.065,
+          mixBlendMode: 'multiply',
+        }}
+      >
+        {WATERMARK_ROWS.flatMap((r) =>
+          WATERMARK_COLS.map((c) => (
+            <img
+              key={`${r}-${c}`}
+              src={src}
+              alt=""
+              onError={() => setFailed(true)}
+              className="h-[2.8em] w-[2.8em] object-contain"
+              style={{
+                filter: 'grayscale(100%) contrast(120%)',
+              }}
+            />
+          )),
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Dekorasi geometris modern pada muka depan (faset diagonal + halo tengah, tanpa watermark). */
 function FrontDecor() {
   return (
     <>
@@ -80,6 +154,32 @@ function FrontDecor() {
   )
 }
 
+/** Dekorasi geometris lembut pada bagian atas muka belakang (selaras dengan muka depan). */
+function BackDecor({ logoUrl }) {
+  return (
+    <>
+      <YayasanWatermark logoUrl={logoUrl} />
+      <svg
+        className="pointer-events-none absolute inset-0 h-full w-full"
+        viewBox="0 0 100 160"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        {/* Faset sudut kiri-atas & kanan-atas yang ringan */}
+        <polygon points="0,0 28,0 0,20" fill="var(--card-accent)" opacity="0.16" />
+        <polygon points="62,0 100,0 100,32" fill="var(--card-primary)" opacity="0.08" />
+        <polyline
+          points="62,0 100,32"
+          fill="none"
+          stroke="var(--card-accent)"
+          strokeWidth="0.65"
+          opacity="0.45"
+        />
+      </svg>
+    </>
+  )
+}
+
 /** Gelombang berlapis 3 tingkat di kaki muka belakang (gaya modern referensi). */
 function BackWave() {
   return (
@@ -110,7 +210,7 @@ function BackWave() {
   )
 }
 
-/** Muka depan: Logo Unit, Foto Full Color di tengah, Nama, Jabatan, NIY/NIP, Unit. */
+/** Muka depan: Logo Unit, Foto Full Color di tengah, Nama, Jabatan, NIY/NIP, dan satu Unit di footer. */
 function CardFront({ row, settings, unit, palette }) {
   const { staff } = row
   const photo = cardPhotoOf(staff)
@@ -118,7 +218,6 @@ function CardFront({ row, settings, unit, palette }) {
   const initials = row.initials || staff.name
   const namaUnit = unit?.nama || staff.unit || settings?.namaAplikasi || 'SIMPEG'
   const namaYayasan = settings?.namaYayasan || 'Yayasan Islam Attin Indonesia'
-  const unitCode = shortUnitCode(unit)
 
   return (
     <div
@@ -305,9 +404,9 @@ function CardFront({ row, settings, unit, palette }) {
         </div>
       </div>
 
-      {/* Pita unit di kaki kartu */}
+      {/* Pita unit di kaki kartu — hanya satu identitas sekolah rata tengah */}
       <div
-        className="relative z-[2] flex shrink-0 items-center justify-between gap-[0.5em]"
+        className="relative z-[2] flex shrink-0 items-center justify-center"
         style={{
           height: 'var(--sp-valid-bar)',
           paddingInline: 'var(--sp-pad-x)',
@@ -317,17 +416,7 @@ function CardFront({ row, settings, unit, palette }) {
         }}
       >
         <span
-          className="shrink-0 rounded px-[0.45em] py-[0.14em] font-bold uppercase tracking-[0.12em]"
-          style={{
-            fontSize: 'var(--sp-valid-label)',
-            background: 'var(--card-soft)',
-            color: 'var(--card-primary)',
-          }}
-        >
-          {unitCode}
-        </span>
-        <span
-          className="truncate text-right font-bold"
+          className="truncate text-center font-bold tracking-[0.01em]"
           style={{ fontSize: 'var(--sp-valid-value)', color: 'var(--card-ink)' }}
           title={unit?.nama || staff.unit || '-'}
         >
@@ -338,7 +427,7 @@ function CardFront({ row, settings, unit, palette }) {
   )
 }
 
-/** Muka belakang: latar putih bersih, Logo Unit, QR 22.2 mm, Scan Batang, dan Wave berlapis. */
+/** Muka belakang: latar soft-tinted, watermark logo Yayasan, aksen geometris, QR 22.2 mm, Scan Batang, dan Wave berlapis. */
 function CardBack({ row, settings, unit, palette }) {
   const { staff, card, qr, barcode } = row
   const namaAplikasi = settings?.namaAplikasi || 'SIMPEG'
@@ -347,13 +436,15 @@ function CardBack({ row, settings, unit, palette }) {
 
   return (
     <div
-      className="sp-idcard sp-card-back relative flex h-full w-full flex-col overflow-hidden bg-white"
+      className="sp-idcard sp-card-back relative flex h-full w-full flex-col overflow-hidden"
       style={{
         ...paletteToCssVars(palette),
+        background: 'linear-gradient(180deg, var(--card-soft) 0%, #ffffff 58%)',
         color: 'var(--card-ink)',
         boxShadow: 'inset 0 0 0 0.08em rgba(15, 23, 42, 0.08)',
       }}
     >
+      <BackDecor logoUrl={settings?.logo} />
       <BackWave />
 
       {/* Lubang klip lanyard di tengah atas */}
@@ -402,8 +493,8 @@ function CardBack({ row, settings, unit, palette }) {
         </span>
       </div>
 
-      {/* Kode QR 22.2 mm (quiet zone 4 modul dijaga oleh QRCodeSvg) */}
-      <div className="relative z-[2] flex shrink-0 flex-col items-center" style={{ marginTop: '0.55em' }}>
+      {/* Kode QR 22.2 mm (panel putih solid menjaga quiet zone 4 modul dari watermark) */}
+      <div className="relative z-[2] flex shrink-0 flex-col items-center" style={{ marginTop: '0.5em' }}>
         <div
           className="rounded-[0.85em] bg-white p-[0.28em]"
           style={{
@@ -434,21 +525,29 @@ function CardBack({ row, settings, unit, palette }) {
         </span>
       </div>
 
-      {/* Scan Batang / Barcode Code-128 (39.2 x 7.2 mm) */}
+      {/* Scan Batang / Barcode Code-128 (panel putih solid agar tetap tajam di atas watermark) */}
       <div
         className="relative z-[2] flex shrink-0 flex-col items-center"
-        style={{ marginTop: '0.62em', paddingInline: 'var(--sp-pad-x)' }}
+        style={{ marginTop: '0.48em', paddingInline: 'var(--sp-pad-x)' }}
       >
-        <BarcodeSvg
-          value={barcode}
-          className="h-[var(--sp-barcode-h)] w-[var(--sp-barcode-w)] text-black"
-        />
-        <span
-          className="font-mono font-bold tracking-[0.18em]"
-          style={{ fontSize: 'var(--sp-barcode-text)', color: 'var(--card-ink)', marginTop: '0.16em' }}
+        <div
+          className="flex flex-col items-center rounded-[0.65em] bg-white px-[0.45em] py-[0.26em]"
+          style={{
+            border: '0.07em solid var(--card-border)',
+            boxShadow: '0 0.25em 0.65em rgba(15, 23, 42, 0.06)',
+          }}
         >
-          {barcode}
-        </span>
+          <BarcodeSvg
+            value={barcode}
+            className="h-[var(--sp-barcode-h)] w-[var(--sp-barcode-w)] text-black"
+          />
+          <span
+            className="font-mono font-bold tracking-[0.18em]"
+            style={{ fontSize: 'var(--sp-barcode-text)', color: 'var(--card-ink)', marginTop: '0.12em' }}
+          >
+            {barcode}
+          </span>
+        </div>
       </div>
 
       {/* Wordmark + Tagline + Nomor Kartu di dalam gelombang bawah */}

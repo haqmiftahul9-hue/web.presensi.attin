@@ -121,6 +121,31 @@ function drawBarcode(doc, value, x, y, width, height) {
   }
 }
 
+/** Pola watermark berulang logo Yayasan beropasitas halus, lurus dan sejajar di muka belakang. */
+function drawWatermarkGrid(doc, watermarkDataUrl, x, y, width, height, { opacity = 0.065, em = 2.178 } = {}) {
+  if (!watermarkDataUrl) return
+  const cols = 4
+  const rows = 6
+  const pad = em * 0.65
+  const cellW = (width - pad * 2) / cols
+  const cellH = (height - pad * 2) / rows
+  const tileSize = em * 2.8
+
+  doc.setGState(new doc.GState({ opacity }))
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tx = x + pad + c * cellW + (cellW - tileSize) / 2
+      const ty = y + pad + r * cellH + (cellH - tileSize) / 2
+      try {
+        doc.addImage(watermarkDataUrl, 'PNG', tx, ty, tileSize, tileSize, undefined, 'FAST')
+      } catch {
+        // Lewati jika gambar gagal digambar
+      }
+    }
+  }
+  doc.setGState(new doc.GState({ opacity: 1 }))
+}
+
 /** Faset dekoratif modern pada muka depan — padanan dari <FrontDecor> di DOM. */
 function drawFrontDecor(doc, x, y, width, height, palette) {
   const strong = hexToRgb(palette.primaryStrong)
@@ -157,6 +182,27 @@ function drawFrontDecor(doc, x, y, width, height, palette) {
   doc.setDrawColor(accent[0], accent[1], accent[2])
   doc.setLineWidth(0.22)
   doc.line(x + width * 0.56, y, x + width, y + height * 0.3)
+
+  doc.setGState(new doc.GState({ opacity: 1 }))
+}
+
+/** Faset dekoratif sudut pada bagian atas muka belakang — padanan dari <BackDecor>. */
+function drawBackDecor(doc, x, y, width, height, palette) {
+  const primary = hexToRgb(palette.primary)
+  const accent = hexToRgb(palette.accent)
+
+  doc.setGState(new doc.GState({ opacity: 0.16 }))
+  doc.setFillColor(accent[0], accent[1], accent[2])
+  doc.triangle(x, y, x + width * 0.28, y, x, y + height * 0.125, 'F')
+
+  doc.setGState(new doc.GState({ opacity: 0.08 }))
+  doc.setFillColor(primary[0], primary[1], primary[2])
+  doc.triangle(x + width * 0.62, y, x + width, y, x + width, y + height * 0.2, 'F')
+
+  doc.setGState(new doc.GState({ opacity: 0.45 }))
+  doc.setDrawColor(accent[0], accent[1], accent[2])
+  doc.setLineWidth(0.22)
+  doc.line(x + width * 0.62, y, x + width, y + height * 0.2)
 
   doc.setGState(new doc.GState({ opacity: 1 }))
 }
@@ -255,8 +301,8 @@ function drawUnitChip(doc, chipX, chipY, logoSize, radius, { unit, logoDataUrl, 
 }
 
 /**
- * Muka depan: Logo Unit, Foto Full Color di tengah, Nama, Jabatan, NIY/NIP, Unit.
- * Tanpa QR dan tanpa barcode.
+ * Muka depan: Logo Unit, Foto Full Color di tengah, Nama, Jabatan, NIY/NIP,
+ * dan satu Unit di footer. Tanpa watermark, QR, maupun barcode.
  */
 function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, logoDataUrl, palette }) {
   const G = CARD_GEOMETRY.front
@@ -267,7 +313,6 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
   const primary = hexToRgb(palette.primary)
   const primaryDeep = hexToRgb(palette.primaryDeep)
   const accent = hexToRgb(palette.accent)
-  const soft = hexToRgb(palette.soft)
   const ink = hexToRgb(palette.ink)
   const white = [255, 255, 255]
 
@@ -321,7 +366,6 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
   const photoY = y + em * G.photoTop
   const photoR = em * G.photoRadius
 
-  // Bayangan lembut di belakang bingkai foto (sebelum menggambar foto)
   doc.setGState(new doc.GState({ opacity: 0.28 }))
   doc.setFillColor(0, 0, 0)
   doc.roundedRect(photoX + em * 0.12, photoY + em * 0.24, photoW, photoH, photoR, photoR, 'F')
@@ -379,7 +423,6 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
     style: 'bold',
   })
 
-  // Hitung tinggi blok identitas agar terpusat rapi antara foto dan pita unit bawah
   const barH = em * G.validBar
   const barY = y + height - barH
   const photoBottom = photoY + photoH
@@ -407,7 +450,6 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
     cursor += nameSize * G.nameLine * 0.5
   }
 
-  // Pil aksen terpusat di bawah nama
   cursor += pillGap
   const pillW = em * G.pillW
   const pillX = centerX - pillW / 2
@@ -430,7 +472,6 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
     cursor += roleSize * 1.22 * 0.5
   }
 
-  // Kapsul NIY / NIP terpusat
   cursor += em * 0.55
   const shownMeta = truncateToWidth(doc, metaText, maxContentW - em * 1.4, {
     size: em * G.meta, font: 'courier', style: 'bold',
@@ -450,38 +491,28 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
     size: em * G.meta, color: white, font: 'courier', style: 'bold', align: 'center',
   })
 
-  // ---- Pita unit di kaki kartu ----
+  // ---- Pita unit di kaki kartu — hanya satu identitas sekolah rata tengah ----
   doc.setFillColor(255, 255, 255)
   doc.rect(x, barY, width, barH, 'F')
   doc.setFillColor(accent[0], accent[1], accent[2])
   doc.rect(x, barY, width, em * 0.16, 'F')
 
-  const unitCode = shortUnitCode(unit)
-  const badgeW = Math.max(em * 2.1, unitCode.length * em * 0.65 + em * 0.8)
-  const badgeH = em * 1.45
-  const badgeY = barY + (barH - badgeH) / 2
-  doc.setFillColor(soft[0], soft[1], soft[2])
-  doc.roundedRect(x + padX, badgeY, badgeW, badgeH, em * 0.28, em * 0.28, 'F')
-  drawText(doc, unitCode, x + padX + badgeW / 2, barY + barH * 0.54, {
-    size: em * G.validLabel, color: primary, style: 'bold', align: 'center',
-  })
-
-  const footerMaxW = width - padX * 2 - badgeW - em * 0.6
-  const footerUnit = truncateToWidth(doc, unit?.nama || row.staff.unit || '-', footerMaxW, {
+  const footerUnit = truncateToWidth(doc, unit?.nama || row.staff.unit || '-', width - padX * 2, {
     size: em * G.validValue, style: 'bold',
   })
-  drawText(doc, footerUnit, x + width - padX, barY + barH * 0.54, {
-    size: em * G.validValue, color: ink, style: 'bold', align: 'right',
+  drawText(doc, footerUnit, centerX, barY + barH * 0.54, {
+    size: em * G.validValue, color: ink, style: 'bold', align: 'center',
   })
 
   return height
 }
 
 /**
- * Muka belakang: latar putih bersih, Logo Unit, QR 22.2 mm, pil Scan Kios,
- * Barcode 39.2 x 7.2 mm, dan wave berlapis dengan wordmark. Tanpa foto.
+ * Muka belakang: latar soft-tinted, watermark logo Yayasan, aksen geometris,
+ * Logo Unit, QR 22.2 mm, pil Scan Kios, Barcode 39.2 x 7.2 mm di panel putih,
+ * dan wave berlapis dengan wordmark. Tanpa foto.
  */
-function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, logoDataUrl = null } = {}) {
+function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, logoDataUrl = null, watermarkDataUrl = null } = {}) {
   const G = CARD_GEOMETRY.back
   const height = width * (CARD_SIZE_MM.height / CARD_SIZE_MM.width)
   const em = width / EM_PER_WIDTH
@@ -489,13 +520,18 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
 
   const primary = hexToRgb(palette.primary)
   const accent = hexToRgb(palette.accent)
+  const soft = hexToRgb(palette.soft)
   const border = hexToRgb(palette.border)
   const ink = hexToRgb(palette.ink)
   const white = [255, 255, 255]
 
-  // Bodi putih bersih + gelombang berlapis di bagian bawah
+  // Bodi soft-tinted di atas + gradien ke putih + pola watermark + dekorasi sudut + wave
+  fillVerticalGradientRounded(doc, x, y, width, height * 0.65, radius, soft, white, 16)
   doc.setFillColor(255, 255, 255)
-  doc.roundedRect(x, y, width, height, radius, radius, 'F')
+  doc.rect(x, y + height * 0.5, width, height * 0.5, 'F')
+
+  drawWatermarkGrid(doc, watermarkDataUrl, x, y, width, height, { opacity: 0.065, em })
+  drawBackDecor(doc, x, y, width, height, palette)
   drawWave(doc, x, y + height - em * G.wave, width, em * G.wave, palette)
 
   // Garis tepi halus agar batas kartu terlihat rapi di kertas A4 putih
@@ -533,7 +569,7 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
     size: em * G.headerTitle, color: ink, style: 'bold',
   })
 
-  // ---- QR Code 22.2 mm dengan frame tipis ----
+  // ---- QR Code 22.2 mm dengan panel putih solid ----
   const qrSize = em * G.qr
   const framePad = em * 0.28
   const qrBoxW = qrSize + framePad * 2
@@ -572,13 +608,22 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
     size: em * G.qrLabel, color: white, style: 'bold', align: 'center',
   })
 
-  // ---- Barcode 39.2 x 7.2 mm ----
+  // ---- Barcode 39.2 x 7.2 mm di dalam panel putih solid ----
   const barcodeW = em * G.barcodeW
   const barcodeH = em * G.barcodeH
+  const barPanelW = barcodeW + em * 0.9
+  const barPanelH = barcodeH + em * 0.52 + em * G.barcodeText * 1.3
+  const barPanelX = centerX - barPanelW / 2
+  const barPanelY = pillY + pillH + em * 0.48
+  doc.setFillColor(255, 255, 255)
+  doc.setDrawColor(border[0], border[1], border[2])
+  doc.setLineWidth(em * 0.07)
+  doc.roundedRect(barPanelX, barPanelY, barPanelW, barPanelH, em * 0.65, em * 0.65, 'FD')
+
   const barX = centerX - barcodeW / 2
-  const barY = pillY + pillH + em * 0.62
+  const barY = barPanelY + em * 0.26
   drawBarcode(doc, row.barcode, barX, barY, barcodeW, barcodeH)
-  drawText(doc, row.barcode, centerX, barY + barcodeH + em * 0.16 + em * G.barcodeText * 0.6, {
+  drawText(doc, row.barcode, centerX, barY + barcodeH + em * 0.12 + em * G.barcodeText * 0.6, {
     size: em * G.barcodeText, color: ink, font: 'courier', style: 'bold', align: 'center',
   })
 
@@ -606,10 +651,11 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
 }
 
 /**
- * Muat gambar menjadi data URL. Jika `aspectRatio` diberikan, gambar dipotong
- * rapi secara center-top (padanan `object-cover object-top`) agar tidak gepeng.
+ * Muat gambar menjadi data URL.
+ * - `aspectRatio`: crop center-top (`object-cover object-top`).
+ * - `watermarkRgb`: konversi ke aset watermark miring -16deg berlatar transparan.
  */
-function loadImageAsDataUrl(url, { aspectRatio = null } = {}) {
+function loadImageAsDataUrl(url, { aspectRatio = null, watermarkRgb = null } = {}) {
   return new Promise((resolve) => {
     if (!url) {
       resolve(null)
@@ -626,7 +672,31 @@ function loadImageAsDataUrl(url, { aspectRatio = null } = {}) {
           return
         }
         const canvas = document.createElement('canvas')
-        if (aspectRatio && aspectRatio > 0) {
+        if (watermarkRgb) {
+          const size = 144
+          canvas.width = size
+          canvas.height = size
+          const ctx = canvas.getContext('2d')
+          const pad = size * 0.06
+          ctx.drawImage(img, pad, pad, size - pad * 2, size - pad * 2)
+          const imgData = ctx.getImageData(0, 0, size, size)
+          const d = imgData.data
+          const [tr, tg, tb] = watermarkRgb
+          for (let i = 0; i < d.length; i += 4) {
+            const a = d[i + 3]
+            if (a === 0) continue
+            const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114)
+            if (lum > 235) {
+              d[i + 3] = 0
+            } else {
+              d[i] = tr
+              d[i + 1] = tg
+              d[i + 2] = tb
+              d[i + 3] = Math.round(a * (1 - lum / 255) * 1.15)
+            }
+          }
+          ctx.putImageData(imgData, 0, 0)
+        } else if (aspectRatio && aspectRatio > 0) {
           const srcRatio = srcW / srcH
           let sx = 0
           let sy = 0
@@ -637,7 +707,6 @@ function loadImageAsDataUrl(url, { aspectRatio = null } = {}) {
             sx = Math.round((srcW - sw) / 2)
           } else if (srcRatio < aspectRatio) {
             sh = Math.round(srcW / aspectRatio)
-            // Prioritaskan bagian atas wajah (object-top dengan sedikit margin)
             sy = Math.min(Math.round((srcH - sh) * 0.12), srcH - sh)
           }
           canvas.width = Math.min(sw, 800)
@@ -688,7 +757,6 @@ export async function exportCardsToPdf(rows, { settings, units, layout = 'cr80',
     rows.map((row) => loadImageAsDataUrl(cardPhotoOf(row.staff), { aspectRatio: photoAspect })),
   )
 
-  // Muat logo unit secara unik (cache per URL) untuk tiap kartu
   const uniqueLogoUrls = [...new Set(
     rows.map((row) => {
       const unit = (units || []).find((u) => u.id === row.staff.unitId)
@@ -699,6 +767,12 @@ export async function exportCardsToPdf(rows, { settings, units, layout = 'cr80',
     uniqueLogoUrls.map(async (url) => [url, await loadImageAsDataUrl(url)]),
   )
   const logoCache = new Map(logoEntries)
+
+  // Muat watermark logo Yayasan lurus & sejajar hanya untuk muka belakang
+  const yayasanLogoUrl = String(settings?.logo || '/icons/logo-simpeg.png').trim()
+  const backWatermarkDataUrl = await loadImageAsDataUrl(yayasanLogoUrl, {
+    watermarkRgb: hexToRgb(palette.primary),
+  })
 
   if (onProgress) onProgress({ stage: 'photo', done: rows.length, total: rows.length })
 
@@ -729,7 +803,13 @@ export async function exportCardsToPdf(rows, { settings, units, layout = 'cr80',
         const logoDataUrl = logoUrl ? (logoCache.get(logoUrl) || null) : null
         const pos = { x: originX + col * cardW, y: originY + line * cardH, width: cardW }
         if (side === 'back') {
-          drawCardBack(doc, row, settings, { ...pos, palette, unit, logoDataUrl })
+          drawCardBack(doc, row, settings, {
+            ...pos,
+            palette,
+            unit,
+            logoDataUrl,
+            watermarkDataUrl: backWatermarkDataUrl,
+          })
         } else {
           drawCardFront(doc, row, settings, unit, {
             ...pos,
