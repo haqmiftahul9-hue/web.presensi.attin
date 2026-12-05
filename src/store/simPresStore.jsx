@@ -1432,6 +1432,9 @@ function reducerDasar(state, action) {
       const updatedStaff = {
         ...targetStaff,
         faceDescriptor: action.payload.descriptor,
+        ...(Array.isArray(action.payload.descriptors) && action.payload.descriptors.length
+          ? { faceDescriptors: action.payload.descriptors }
+          : {}),
         faceRegisteredAt: action.payload.registeredAt || new Date().toISOString(),
         ...(action.payload.photo ? { facePhoto: action.payload.photo } : {}),
       }

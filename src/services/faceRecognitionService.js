@@ -15,7 +15,10 @@ import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
 
 let faceapiPromise = null
 let modelsLoaded = false
+let expressionModelLoaded = false
+let ssdModelLoaded = false
 let loadingModelsPromise = null
+let loadingSsdPromise = null
 
 const MODEL_BASE_PATH = '/models/face-api'
 const CDN_FALLBACK_PATH = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model'
@@ -36,34 +39,43 @@ export async function getFaceApi() {
 }
 
 /**
- * Memuat bobot model neural network TinyFaceDetector, Landmark68, dan FaceRecognition.
+ * Memuat bobot model neural network TinyFaceDetector, Landmark68, FaceRecognition,
+ * serta FaceExpressionNet (opsional non-blocking untuk deteksi senyuman liveness).
  */
 export async function loadFaceApiModels(onProgress) {
   if (modelsLoaded) return true
   if (loadingModelsPromise) return loadingModelsPromise
 
-loadingModelsPromise = (async () => {
+  loadingModelsPromise = (async () => {
     const faceapi = await getFaceApi()
     if (!faceapi) return false
 
     onProgress?.('Memuat model deteksi wajah...')
 
-    try {
+    const loadCoreAndExpression = async (basePath) => {
       await Promise.all([
-        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_BASE_PATH),
-        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_BASE_PATH),
-        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_BASE_PATH),
+        faceapi.nets.tinyFaceDetector.loadFromUri(basePath),
+        faceapi.nets.faceLandmark68Net.loadFromUri(basePath),
+        faceapi.nets.faceRecognitionNet.loadFromUri(basePath),
       ])
+      if (faceapi.nets.faceExpressionNet && !expressionModelLoaded) {
+        try {
+          await faceapi.nets.faceExpressionNet.loadFromUri(basePath)
+          expressionModelLoaded = true
+        } catch (exprErr) {
+          console.warn('[FaceRec] faceExpressionNet gagal dimuat (fallback geometri aktif):', exprErr)
+        }
+      }
+    }
+
+    try {
+      await loadCoreAndExpression(MODEL_BASE_PATH)
       modelsLoaded = true
       return true
     } catch (errLocal) {
       console.warn('Gagal memuat model lokal, mencoba CDN fallback...', errLocal)
       try {
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri(CDN_FALLBACK_PATH),
-          faceapi.nets.faceLandmark68Net.loadFromUri(CDN_FALLBACK_PATH),
-          faceapi.nets.faceRecognitionNet.loadFromUri(CDN_FALLBACK_PATH),
-        ])
+        await loadCoreAndExpression(CDN_FALLBACK_PATH)
         modelsLoaded = true
         return true
       } catch (errCdn) {
@@ -75,6 +87,41 @@ loadingModelsPromise = (async () => {
   })()
 
   return loadingModelsPromise
+}
+
+/**
+ * Muat model SSD MobileNet v1 secara lazy sebagai detektor cadangan saat
+ * TinyFaceDetector gagal membaca wajah di kondisi pencahayaan sulit.
+ */
+export async function ensureSsdMobilenetLoaded() {
+  if (ssdModelLoaded) return true
+  if (loadingSsdPromise) return loadingSsdPromise
+
+  loadingSsdPromise = (async () => {
+    const faceapi = await getFaceApi()
+    if (!faceapi?.nets?.ssdMobilenetv1) return false
+    try {
+      await faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_BASE_PATH)
+      ssdModelLoaded = true
+      return true
+    } catch {
+      try {
+        await faceapi.nets.ssdMobilenetv1.loadFromUri(CDN_FALLBACK_PATH)
+        ssdModelLoaded = true
+        return true
+      } catch (err) {
+        loadingSsdPromise = null
+        console.warn('[FaceRec] SSD MobileNet fallback gagal dimuat:', err)
+        return false
+      }
+    }
+  })()
+
+  return loadingSsdPromise
+}
+
+export function isFaceExpressionLoaded() {
+  return expressionModelLoaded
 }
 
 /**
@@ -170,6 +217,35 @@ export function faceEuclideanDistance(a, b) {
 }
 
 /**
+ * Memvalidasi dan menormalkan satu vektor descriptor 128 dimensi.
+ */
+export function normalizeDescriptor(vec) {
+  if (!vec || (!Array.isArray(vec) && !ArrayBuffer.isView(vec))) return null
+  if (vec.length !== 128) return null
+  const out = new Array(128)
+  for (let i = 0; i < 128; i += 1) {
+    const val = Number(vec[i])
+    if (!Number.isFinite(val)) return null
+    out[i] = val
+  }
+  return out
+}
+
+/**
+ * Menormalkan kumpulan vektor descriptor 128 dimensi.
+ */
+export function normalizeDescriptorList(list, maxItems = 6) {
+  if (!Array.isArray(list)) return []
+  const out = []
+  for (const item of list) {
+    const norm = normalizeDescriptor(item)
+    if (norm) out.push(norm)
+    if (out.length >= maxItems) break
+  }
+  return out
+}
+
+/**
  * Membandingkan descriptor wajah yang terdeteksi dengan descriptor yang sudah terdaftar.
  * @param {Array<number>|Float32Array} currentDescriptor
  * @param {Array<number>|Float32Array} registeredDescriptor
@@ -198,13 +274,18 @@ export async function compareFaceDescriptors(currentDescriptor, registeredDescri
   }
 
   const distance = faceEuclideanDistance(d1, d2)
+  if (!Number.isFinite(distance)) {
+    return {
+      match: false,
+      distance: 1.0,
+      confidence: 0,
+      reason: 'Nilai vektor deskriptor tidak valid',
+    }
+  }
+
   const match = distance <= threshold
 
   // Hitung persentase kecocokan (0 - 100%)
-  // Jarak 0.0 -> 100%
-  // Jarak 0.35 -> ~88%
-  // Jarak 0.55 (ambang batas) -> ~72%
-  // Jarak >= 0.85 -> 0%
   let confidence = Math.round(Math.max(0, Math.min(100, (1 - (distance / 0.85)) * 100)))
   if (match && confidence < 70) confidence = 70
 
@@ -217,13 +298,68 @@ export async function compareFaceDescriptors(currentDescriptor, registeredDescri
 }
 
 /**
+ * Membandingkan satu atau lebih descriptor wajah live terhadap rekaman wajah terdaftar
+ * (descriptor utama + daftar template pendukung seperti wajah netral & tersenyum).
+ * Mengambil kecocokan terbaik (jarak Euclidean terkecil).
+ */
+export async function verifyFaceAgainstRecord(
+  liveDescriptors,
+  registeredRecordOrDescriptor,
+  threshold = FACE_MATCH_THRESHOLD,
+) {
+  const liveList = Array.isArray(liveDescriptors) && Array.isArray(liveDescriptors[0])
+    ? normalizeDescriptorList(liveDescriptors, 4)
+    : (() => {
+        const single = normalizeDescriptor(liveDescriptors)
+        return single ? [single] : []
+      })()
+
+  if (!liveList.length) {
+    return {
+      match: false,
+      distance: 1.0,
+      confidence: 0,
+      threshold,
+      reason: 'Deskriptor wajah live tidak tersedia',
+    }
+  }
+
+  const templates = []
+  if (Array.isArray(registeredRecordOrDescriptor) || ArrayBuffer.isView(registeredRecordOrDescriptor)) {
+    const norm = normalizeDescriptor(registeredRecordOrDescriptor)
+    if (norm) templates.push(norm)
+  } else if (registeredRecordOrDescriptor && typeof registeredRecordOrDescriptor === 'object') {
+    const primary = normalizeDescriptor(registeredRecordOrDescriptor.descriptor)
+    if (primary) templates.push(primary)
+    const extras = normalizeDescriptorList(registeredRecordOrDescriptor.descriptors, 6)
+    for (const extra of extras) templates.push(extra)
+  }
+
+  if (!templates.length) {
+    return {
+      match: false,
+      distance: 1.0,
+      confidence: 0,
+      threshold,
+      reason: 'Deskriptor wajah terdaftar tidak lengkap',
+    }
+  }
+
+  let bestResult = null
+  for (const liveVec of liveList) {
+    for (const refVec of templates) {
+      const comp = await compareFaceDescriptors(liveVec, refVec, threshold)
+      if (!bestResult || comp.distance < bestResult.distance) {
+        bestResult = comp
+      }
+    }
+  }
+
+  return bestResult
+}
+
+/**
  * Deteksi wajah + landmark TANPA menjalankan face recognition net.
- *
- * Loop liveness (pendaftaran 3 langkah) memakai fungsi ini. Menjalankan
- * descriptor net (6,4 MB) di setiap frame membuat frame rate turun drastis
- * di ponsel sehingga kedip mata (yang hanya berlangsung ~100 ms) sering
- * terlewat. Landmark net saja jauh lebih ringan dan cukup untuk mengukur
- * orientasi kepala (yaw) serta keterbukaan mata (EAR).
  *
  * @param {HTMLVideoElement|HTMLImageElement|HTMLCanvasElement} inputElement
  * @param {object} options
@@ -275,24 +411,208 @@ export async function detectSingleFaceWithLandmarks(inputElement, options = {}) 
 }
 
 /**
+ * Deteksi wajah + landmark 68 + probabilitas ekspresi (happy/neutral/dll).
+ * Digunakan pada Tahap 3 (Senyum) pendaftaran wajah agar deteksi senyuman
+ * menggabungkan sinyal AI neural network dengan analisis geometri bibir.
+ */
+export async function detectSingleFaceWithLandmarksAndExpressions(inputElement, options = {}) {
+  const faceapi = await getFaceApi()
+  if (!faceapi) throw new Error('Face-api tidak tersedia pada lingkungan ini')
+
+  if (!modelsLoaded) {
+    await loadFaceApiModels()
+  }
+
+  const {
+    inputSize = 320,
+    scoreThreshold = 0.38,
+  } = options
+
+  const detectorOptions = new faceapi.TinyFaceDetectorOptions({
+    inputSize,
+    scoreThreshold,
+  })
+
+  let detection = null
+  if (expressionModelLoaded) {
+    detection = await faceapi
+      .detectSingleFace(inputElement, detectorOptions)
+      .withFaceLandmarks()
+      .withFaceExpressions()
+  } else {
+    detection = await faceapi
+      .detectSingleFace(inputElement, detectorOptions)
+      .withFaceLandmarks()
+  }
+
+  if (!detection) {
+    return {
+      detected: false,
+      box: null,
+      landmarks: null,
+      expressions: null,
+      score: 0,
+    }
+  }
+
+  const box = detection.detection.box
+  return {
+    detected: true,
+    score: detection.detection.score,
+    box: {
+      x: box.x,
+      y: box.y,
+      width: box.width,
+      height: box.height,
+    },
+    landmarks: detection.landmarks?.positions || detection.landmarks,
+    expressions: detection.expressions || null,
+  }
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Buat kanvas sementara dari video/image dengan peningkatan kontras & kecerahan
+ * ringan untuk membantu deteksi saat cahaya redup atau backlight.
+ */
+function buildEnhancedCanvas(inputElement) {
+  if (typeof document === 'undefined' || !inputElement) return null
+  const width = inputElement.videoWidth || inputElement.naturalWidth || inputElement.width || 0
+  const height = inputElement.videoHeight || inputElement.naturalHeight || inputElement.height || 0
+  if (!width || !height) return null
+
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  try {
+    ctx.filter = 'contrast(1.16) brightness(1.14)'
+  } catch {
+    // Abaikan jika browser tidak mendukung ctx.filter
+  }
+  ctx.drawImage(inputElement, 0, 0, width, height)
+  return canvas
+}
+
+/**
+ * Deteksi wajah tangguh untuk proses presensi (masuk/pulang/kios):
+ *   1. TinyFaceDetector inputSize 416 (scoreThreshold 0.35)
+ *   2. Retry singkat multi-frame pada inputSize 320 (scoreThreshold 0.28)
+ *   3. Fallback kanvas kontras ditingkatkan + SSD MobileNet v1 jika TinyFaceDetector gagal
+ */
+export async function detectFaceRobustly(inputElement, options = {}) {
+  const faceapi = await getFaceApi()
+  if (!faceapi) throw new Error('Face-api tidak tersedia pada lingkungan ini')
+
+  if (!modelsLoaded) {
+    await loadFaceApiModels()
+  }
+
+  const { maxRetries = 2, retryDelayMs = 110 } = options
+
+  const formatResult = (det, source = 'tiny') => {
+    const box = det.detection.box
+    return {
+      detected: true,
+      score: det.detection.score,
+      source,
+      box: {
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+      },
+      landmarks: det.landmarks?.positions || det.landmarks,
+      descriptor: Array.from(det.descriptor),
+      rawDescriptor: det.descriptor,
+    }
+  }
+
+  // Tahap 1: TinyFaceDetector resolusi tinggi (416)
+  const primaryDet = await faceapi
+    .detectSingleFace(inputElement, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
+    .withFaceLandmarks()
+    .withFaceDescriptor()
+  if (primaryDet?.descriptor) return formatResult(primaryDet, 'tiny-416')
+
+  // Tahap 2: Retry singkat antar-frame untuk mengantisipasi kedipan/motion blur
+  for (let i = 0; i < maxRetries; i += 1) {
+    await waitMs(retryDelayMs)
+    const retryDet = await faceapi
+      .detectSingleFace(inputElement, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.28 }))
+      .withFaceLandmarks()
+      .withFaceDescriptor()
+    if (retryDet?.descriptor) return formatResult(retryDet, `tiny-retry-${i + 1}`)
+  }
+
+  // Tahap 3: Kanvas peningkatan kontras/kecerahan + fallback SSD MobileNet v1
+  const enhancedCanvas = buildEnhancedCanvas(inputElement)
+  const targetInput = enhancedCanvas || inputElement
+
+  const enhancedTiny = await faceapi
+    .detectSingleFace(targetInput, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.24 }))
+    .withFaceLandmarks()
+    .withFaceDescriptor()
+  if (enhancedTiny?.descriptor) return formatResult(enhancedTiny, 'tiny-enhanced')
+
+  const ssdReady = await ensureSsdMobilenetLoaded()
+  if (ssdReady && faceapi.SsdMobilenetv1Options) {
+    const ssdDet = await faceapi
+      .detectSingleFace(targetInput, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.35 }))
+      .withFaceLandmarks()
+      .withFaceDescriptor()
+    if (ssdDet?.descriptor) return formatResult(ssdDet, 'ssd-mobilenet')
+  }
+
+  return {
+    detected: false,
+    descriptor: null,
+    box: null,
+    landmarks: null,
+    score: 0,
+  }
+}
+
+/**
  * Gabungkan beberapa descriptor wajah menjadi satu vektor acuan yang lebih
- * stabil. Averaging beberapa capture frontal mengurangi noise inferensi dan
- * membuat pencocokan saat presensi lebih andal.
+ * stabil. Bila tersedia >= 4 sampel, outlier terjauh dari centroid awal dibuang
+ * sebelum perataan akhir agar vektor acuan tetap bersih.
  *
  * @param {Array<Array<number>|Float32Array>} descriptors
  * @returns {number[]|null}
  */
 export function averageFaceDescriptors(descriptors) {
-  const valid = (descriptors || []).filter(
-    (d) => d && (Array.isArray(d) || ArrayBuffer.isView(d)) && d.length === 128,
-  )
+  const valid = normalizeDescriptorList(descriptors, 32)
   if (!valid.length) return null
+  if (valid.length === 1) return [...valid[0]]
 
-  const hasil = new Array(128).fill(0)
-  for (const d of valid) {
-    for (let i = 0; i < 128; i += 1) hasil[i] += d[i]
+  const calcMean = (list) => {
+    const sum = new Array(128).fill(0)
+    for (const d of list) {
+      for (let i = 0; i < 128; i += 1) sum[i] += d[i]
+    }
+    return sum.map((v) => v / list.length)
   }
-  return hasil.map((v) => v / valid.length)
+
+  let filtered = valid
+  if (valid.length >= 4) {
+    const centroid = calcMean(valid)
+    const withDist = valid
+      .map((d) => ({ d, dist: faceEuclideanDistance(d, centroid) }))
+      .sort((a, b) => a.dist - b.dist)
+    // Buang 1 outlier paling jauh jika jaraknya jauh melampaui median
+    const medianDist = withDist[Math.floor(withDist.length / 2)].dist
+    const furthest = withDist[withDist.length - 1]
+    if (furthest.dist > Math.max(0.28, medianDist * 1.65)) {
+      filtered = withDist.slice(0, withDist.length - 1).map((item) => item.d)
+    }
+  }
+
+  return calcMean(filtered)
 }
 
 /**
@@ -324,8 +644,6 @@ export function captureVideoFrame(videoElement, quality = 0.88, options = {}) {
   if (!ctx) return null
 
   if (mirror) {
-    // Balik secara horizontal: stream kamera depan tidak dicerminkan secara
-    // native, sedangkan penggunaLOBAL memandangi layar cermin.
     ctx.translate(canvas.width, 0)
     ctx.scale(-1, 1)
   }
@@ -336,18 +654,55 @@ export function captureVideoFrame(videoElement, quality = 0.88, options = {}) {
 // Key format untuk penyimpanan pendaftaran wajah di localStorage (fallback)
 const STORAGE_PREFIX = 'attin_face_reg_'
 
+function parseTimestampMs(isoOrDate) {
+  if (!isoOrDate) return 0
+  const ms = new Date(isoOrDate).getTime()
+  return Number.isFinite(ms) ? ms : 0
+}
+
+function readLocalStorageFaceRecord(staff) {
+  if (typeof window === 'undefined' || !staff) return null
+  try {
+    const keys = [
+      staff.niy ? `${STORAGE_PREFIX}${staff.niy}` : null,
+      staff.id != null ? `${STORAGE_PREFIX}${staff.id}` : null,
+    ].filter(Boolean)
+
+    for (const key of keys) {
+      const raw = window.localStorage.getItem(key)
+      if (!raw) continue
+      const parsed = JSON.parse(raw)
+      const descriptor = normalizeDescriptor(parsed?.descriptor)
+      if (descriptor) {
+        return {
+          ...parsed,
+          descriptor,
+          descriptors: normalizeDescriptorList(parsed?.descriptors, 6),
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Gagal membaca data pendaftaran wajah dari localStorage:', err)
+  }
+  return null
+}
+
+function writeLocalStorageFaceRecord(staff, record) {
+  if (typeof window === 'undefined' || !staff || !record) return
+  try {
+    const key = `${STORAGE_PREFIX}${staff.niy || staff.id}`
+    window.localStorage.setItem(key, JSON.stringify(record))
+  } catch (err) {
+    console.warn('[FaceRec] Gagal menyimpan cache wajah ke localStorage:', err)
+  }
+}
+
 // ============================================================================
 // SUPABASE DB: Baca & Tulis Face Descriptor ke tabel public.staff_faces
 // ============================================================================
 
 /**
  * Mengambil data descriptor wajah dari Supabase Database (tabel staff_faces).
- * Mengembalikan object { niy, staffId, name, descriptor, photo, registeredAt }
- * atau null jika belum terdaftar.
- *
- * Pencarian memakai staff_id; bila baris tidak ditemukan (mis. data pegawai
- * diimpor ulang sehingga id berubah) dicoba lagi memakai NIY yang merupakan
- * kunci bisnis yang stabil.
  *
  * @param {object} staff - objek staff dengan .id dan .niy
  * @returns {Promise<object|null>}
@@ -355,37 +710,27 @@ const STORAGE_PREFIX = 'attin_face_reg_'
 export async function getRegisteredFaceDataFromSupabase(staff) {
   if (!staff || !isSupabaseConfigured || !supabase) return null
 
-  const kolom = 'staff_id, niy, name, descriptor, photo_url, registered_at'
+  const kolom = 'staff_id, niy, name, descriptor, photo_url, registered_at, updated_at'
 
   const bentukkan = (data) => {
     if (!data) return null
-    const descriptor = Array.isArray(data.descriptor)
+    const rawDesc = Array.isArray(data.descriptor)
       ? data.descriptor
       : Object.values(data.descriptor || {})
-    if (!descriptor || descriptor.length !== 128) return null
+    const descriptor = normalizeDescriptor(rawDesc)
+    if (!descriptor) return null
     return {
       niy: data.niy,
       staffId: data.staff_id,
       name: data.name,
       descriptor,
       photo: data.photo_url || null,
-      registeredAt: data.registered_at || null,
+      registeredAt: data.updated_at || data.registered_at || null,
     }
   }
 
   try {
-    const { data, error } = await supabase
-      .from('staff_faces')
-      .select(kolom)
-      .eq('staff_id', staff.id)
-      .maybeSingle()
-
-    if (!error && data) {
-      const hasil = bentukkan(data)
-      if (hasil) return hasil
-    }
-
-    // Fallback: cari berdasarkan NIY (kunci bisnis yang tidak berubah).
+    // Utamakan pencarian berdasarkan NIY (kunci bisnis unik & stabil) lalu staff_id
     if (staff.niy) {
       const { data: byNiy, error: errNiy } = await supabase
         .from('staff_faces')
@@ -399,6 +744,19 @@ export async function getRegisteredFaceDataFromSupabase(staff) {
       }
     }
 
+    if (staff.id != null) {
+      const { data, error } = await supabase
+        .from('staff_faces')
+        .select(kolom)
+        .eq('staff_id', staff.id)
+        .maybeSingle()
+
+      if (!error && data) {
+        const hasil = bentukkan(data)
+        if (hasil) return hasil
+      }
+    }
+
     return null
   } catch (err) {
     console.warn('[FaceRec] Gagal membaca face descriptor dari Supabase:', err)
@@ -408,56 +766,98 @@ export async function getRegisteredFaceDataFromSupabase(staff) {
 
 /**
  * Pemuat unified untuk data biometrik wajah yang dipakai saat scan presensi.
- * Urutan sumber: Supabase (otoritatif, lintas perangkat) -> localStorage/store.
+ * Membandingkan timestamp registeredAt antara Supabase, simPresStore, dan localStorage
+ * sehingga pendaftaran terbaru selalu menjadi acuan utama, sekaligus mempertahankan
+ * daftar multi-template (descriptors) bila berasal dari pendaftaran yang sama.
  *
  * @param {object} staff
- * @returns {Promise<object|null>} record { descriptor, photo, ... } atau null
+ * @returns {Promise<object|null>} record { descriptor, descriptors, photo, ... } atau null
  */
 export async function getRegisteredFaceForVerification(staff) {
   if (!staff) return null
 
-  const dariSupabase = await getRegisteredFaceDataFromSupabase(staff)
-  if (dariSupabase?.descriptor) return dariSupabase
-
   const lokal = getRegisteredFaceData(staff)
-  if (lokal?.descriptor) return lokal
+  const dariSupabase = await getRegisteredFaceDataFromSupabase(staff)
 
-  return null
+  if (!dariSupabase?.descriptor && !lokal?.descriptor) return null
+  if (!dariSupabase?.descriptor) return lokal
+  if (!lokal?.descriptor) {
+    writeLocalStorageFaceRecord(staff, dariSupabase)
+    return dariSupabase
+  }
+
+  const supaMs = parseTimestampMs(dariSupabase.registeredAt)
+  const lokalMs = parseTimestampMs(lokal.registeredAt)
+
+  // Jika data lokal lebih baru daripada Supabase (mis. baru daftar saat sinkron tertunda), gunakan lokal
+  if (lokalMs > supaMs + 2000) {
+    return lokal
+  }
+
+  // Supabase otoritatif / lebih baru: gabungkan multi-template lokal jika descriptor utamanya sepadan
+  const extraTemplates = normalizeDescriptorList(lokal.descriptors, 6)
+  const combined = {
+    ...dariSupabase,
+    ...(extraTemplates.length ? { descriptors: extraTemplates } : {}),
+  }
+  writeLocalStorageFaceRecord(staff, combined)
+  return combined
 }
 
 /**
- * Menyimpan / memperbarui descriptor wajah ke Supabase Database (upsert).
- * Juga menyimpan ke localStorage sebagai cache lokal.
+ * Menyimpan / memperbarui descriptor wajah ke Supabase Database (upsert)
+ * dan selalu menyimpan cache lokal + multi-template agar siap dipakai presensi.
  *
- * @param {{ staff: object, descriptor: number[]|Float32Array, photo?: string|null }} param
+ * @param {{ staff: object, descriptor: number[]|Float32Array, descriptors?: Array, photo?: string|null }} param
  * @returns {Promise<object>} record yang tersimpan
  */
-export async function saveRegisteredFaceDataToSupabase({ staff, descriptor, photo }) {
+export async function saveRegisteredFaceDataToSupabase({ staff, descriptor, descriptors = [], photo }) {
   if (!staff) throw new Error('Data staff diperlukan untuk menyimpan face descriptor')
 
-  const descriptorArr = Array.isArray(descriptor) ? descriptor : Array.from(descriptor)
-  if (descriptorArr.length !== 128) {
-    throw new Error('Descriptor wajah harus 128 dimensi (Float32Array dari face-api.js)')
+  const descriptorArr = normalizeDescriptor(descriptor)
+  if (!descriptorArr) {
+    throw new Error('Descriptor wajah harus 128 dimensi valid (Float32Array dari face-api.js)')
   }
+
+  const normalizedTemplates = normalizeDescriptorList(descriptors, 6)
+  const nowIso = new Date().toISOString()
 
   const record = {
     niy: staff.niy,
     staffId: staff.id,
     name: staff.name,
     descriptor: descriptorArr,
+    descriptors: normalizedTemplates.length ? normalizedTemplates : [descriptorArr],
     photo: photo || null,
-    registeredAt: new Date().toISOString(),
+    registeredAt: nowIso,
   }
 
-  // 1. Simpan ke Supabase DB (utama)
+  // 1. Selalu simpan ke localStorage terlebih dahulu agar pendaftaran langsung siap dipakai
+  writeLocalStorageFaceRecord(staff, record)
+
+  // 2. Simpan ke Supabase DB (tabel public.staff_faces)
   if (isSupabaseConfigured && supabase) {
     try {
+      // Resolusi staff_id di Supabase via NIY agar aman jika ID lokal dan ID DB berbeda
+      let resolvedStaffId = staff.id
+      if (staff.niy) {
+        const { data: staffRow } = await supabase
+          .from('staff')
+          .select('id')
+          .eq('niy', staff.niy)
+          .maybeSingle()
+        if (staffRow?.id != null) {
+          resolvedStaffId = staffRow.id
+        }
+      }
+
       const payload = {
-        staff_id: staff.id,
+        staff_id: resolvedStaffId,
         niy: staff.niy,
         name: staff.name,
         descriptor: descriptorArr,
         photo_url: photo || null,
+        registered_at: nowIso,
       }
 
       const { error } = await supabase.from('staff_faces').upsert(payload, {
@@ -465,33 +865,27 @@ export async function saveRegisteredFaceDataToSupabase({ staff, descriptor, phot
       })
 
       if (error) {
-        // Upsert berdasarkan staff_id bisa gagal bila baris lama tersimpan
-        // dengan staff_id berbeda namun NIY sama. Coba perbarui via NIY.
-        console.warn('[FaceRec] Upsert Supabase gagal, mencoba pembaruan via NIY:', error.message)
-        const { error: errNiy } = await supabase
-          .from('staff_faces')
-          .update(payload)
-          .eq('niy', staff.niy)
+        console.warn('[FaceRec] Upsert via staff_id gagal, mencoba via NIY:', error.message)
+        const { error: errNiy } = await supabase.from('staff_faces').upsert(payload, {
+          onConflict: 'niy',
+        })
 
         if (errNiy) {
-          console.warn('[FaceRec] Upsert & pembaruan via NIY sama-sama gagal:', errNiy.message)
-          throw new Error(error.message || 'Gagal menyimpan wajah ke Supabase')
+          const { error: errUpdate } = await supabase
+            .from('staff_faces')
+            .update(payload)
+            .eq('niy', staff.niy)
+
+          if (errUpdate) {
+            console.warn('[FaceRec] Simpan ke Supabase gagal:', errUpdate.message)
+            throw new Error(errUpdate.message || error.message || 'Gagal menyimpan wajah ke Supabase')
+          }
         }
       }
     } catch (err) {
       console.warn('[FaceRec] Error upsert Supabase:', err)
       throw err instanceof Error ? err : new Error(String(err))
     }
-  }
-
-  // 2. Selalu simpan ke localStorage sebagai cache offline
-  try {
-    if (typeof window !== 'undefined') {
-      const key = `${STORAGE_PREFIX}${staff.niy || staff.id}`
-      window.localStorage.setItem(key, JSON.stringify(record))
-    }
-  } catch (err) {
-    console.warn('[FaceRec] Gagal menyimpan cache wajah ke localStorage:', err)
   }
 
   return record
@@ -502,64 +896,56 @@ export async function saveRegisteredFaceDataToSupabase({ staff, descriptor, phot
 // ============================================================================
 
 /**
- * Mengambil data pendaftaran wajah tersimpan (sinkron dari store/localStorage).
- * Untuk pengambilan dari Supabase gunakan getRegisteredFaceDataFromSupabase().
+ * Mengambil data pendaftaran wajah tersimpan (sinkron dari store/localStorage)
+ * dengan memilih yang paling baru berdasarkan registeredAt.
  */
 export function getRegisteredFaceData(staff) {
   if (typeof window === 'undefined' || !staff) return null
 
-  // 1. Cek dari field staff di store terlebih dahulu jika sudah ada
-  if (staff.faceDescriptor && Array.isArray(staff.faceDescriptor)) {
+  const fromStore = (() => {
+    const desc = normalizeDescriptor(staff.faceDescriptor)
+    if (!desc) return null
     return {
       niy: staff.niy,
       staffId: staff.id,
       name: staff.name,
-      descriptor: staff.faceDescriptor,
+      descriptor: desc,
+      descriptors: normalizeDescriptorList(staff.faceDescriptors, 6),
       photo: staff.facePhoto || staff.foto || null,
       registeredAt: staff.faceRegisteredAt || null,
     }
-  }
+  })()
 
-  // 2. Cek dari LocalStorage dengan kunci NIY (cache offline)
-  try {
-    const key = `${STORAGE_PREFIX}${staff.niy || staff.id}`
-    const raw = window.localStorage.getItem(key)
-    if (raw) {
-      const parsed = JSON.parse(raw)
-      if (parsed?.descriptor && Array.isArray(parsed.descriptor)) {
-        return parsed
-      }
-    }
-  } catch (err) {
-    console.warn('Gagal membaca data pendaftaran wajah dari localStorage:', err)
-  }
+  const fromLocal = readLocalStorageFaceRecord(staff)
 
-  return null
+  if (fromStore && fromLocal) {
+    return parseTimestampMs(fromLocal.registeredAt) >= parseTimestampMs(fromStore.registeredAt)
+      ? fromLocal
+      : fromStore
+  }
+  return fromLocal || fromStore || null
 }
 
 /**
  * Menyimpan data pendaftaran wajah ke LocalStorage (sinkron, untuk legacy/test).
- * Untuk penyimpanan ke Supabase, gunakan saveRegisteredFaceDataToSupabase().
  */
-export function saveRegisteredFaceData({ staff, descriptor, photo }) {
+export function saveRegisteredFaceData({ staff, descriptor, descriptors = [], photo }) {
   if (typeof window === 'undefined' || !staff) return null
+
+  const descriptorArr = normalizeDescriptor(descriptor) || (Array.isArray(descriptor) ? descriptor : Array.from(descriptor))
+  const normalizedTemplates = normalizeDescriptorList(descriptors, 6)
 
   const record = {
     niy: staff.niy,
     staffId: staff.id,
     name: staff.name,
-    descriptor: Array.isArray(descriptor) ? descriptor : Array.from(descriptor),
+    descriptor: descriptorArr,
+    descriptors: normalizedTemplates.length ? normalizedTemplates : [descriptorArr],
     photo: photo || null,
     registeredAt: new Date().toISOString(),
   }
 
-  try {
-    const key = `${STORAGE_PREFIX}${staff.niy || staff.id}`
-    window.localStorage.setItem(key, JSON.stringify(record))
-  } catch (err) {
-    console.warn('Gagal menyimpan pendaftaran wajah ke localStorage:', err)
-  }
-
+  writeLocalStorageFaceRecord(staff, record)
   return record
 }
 
@@ -569,8 +955,8 @@ export function saveRegisteredFaceData({ staff, descriptor, photo }) {
 export function deleteRegisteredFaceData(staff) {
   if (typeof window === 'undefined' || !staff) return false
   try {
-    const key = `${STORAGE_PREFIX}${staff.niy || staff.id}`
-    window.localStorage.removeItem(key)
+    if (staff.niy) window.localStorage.removeItem(`${STORAGE_PREFIX}${staff.niy}`)
+    if (staff.id != null) window.localStorage.removeItem(`${STORAGE_PREFIX}${staff.id}`)
     return true
   } catch {
     return false

@@ -76,11 +76,15 @@ await page.waitForFunction(() => window.__ready === true, { timeout: 30000 })
 // Muat model face-api dari /models/face-api (sama seperti aplikasi).
 const modelSiap = await page.evaluate(async () => {
   await window.__svc.loadFaceApiModels()
-  return window.__svc.isFaceApiLoaded()
+  return {
+    loaded: window.__svc.isFaceApiLoaded(),
+    exprLoaded: window.__svc.isFaceExpressionLoaded(),
+  }
 })
-uji('Model face-api berhasil dimuat di browser', modelSiap === true)
+uji('Model face-api berhasil dimuat di browser', modelSiap.loaded === true)
+uji('Model faceExpressionNet ikut dimuat di browser', modelSiap.exprLoaded === true)
 
-// Deteksi wajah pada setiap fixture: kumpulkan descriptor + landmark + kotak.
+// Deteksi wajah pada setiap fixture: kumpulkan descriptor + landmark + ekspresi + kotak.
 const hasil = await page.evaluate(async (daftar) => {
   const out = []
   for (const nomor of daftar) {
@@ -92,26 +96,32 @@ const hasil = await page.evaluate(async (daftar) => {
       inputSize: 320,
       scoreThreshold: 0.3,
     })
-    const lengkap = await window.__svc.detectSingleFaceAndDescriptor(img, {
+    const exprDet = await window.__svc.detectSingleFaceWithLandmarksAndExpressions(img, {
       inputSize: 320,
       scoreThreshold: 0.3,
     })
+    const lengkap = await window.__svc.detectFaceRobustly(img, { maxRetries: 1 })
 
+    const happy = exprDet.expressions?.happy ?? null
     out.push({
       nomor,
       lebarGambar: img.naturalWidth,
       tinggiGambar: img.naturalHeight,
       terdeteksi: lengkap.detected,
       skor: lengkap.score,
+      sumberDeteksi: lengkap.source || '',
       panjangDescriptor: lengkap.descriptor?.length ?? 0,
       descriptor: lengkap.descriptor,
       landmarks: landmarksOnly.landmarks,
       box: lengkap.box,
+      happy,
       pose: landmarksOnly.landmarks
         ? window.__live.analyzeFacePose(landmarksOnly.landmarks)
         : null,
       ear: landmarksOnly.landmarks ? window.__live.hitungEAR(landmarksOnly.landmarks) : null,
-      smile: landmarksOnly.landmarks ? window.__live.hitungSmileScore(landmarksOnly.landmarks) : null,
+      smile: landmarksOnly.landmarks
+        ? window.__live.hitungSmileScore(landmarksOnly.landmarks, { expressionHappy: happy })
+        : null,
     })
   }
   return out

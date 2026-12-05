@@ -4,11 +4,15 @@ import {
   loadFaceApiModels,
   isFaceApiLoaded,
   detectSingleFaceWithLandmarks,
+  detectSingleFaceWithLandmarksAndExpressions,
   detectSingleFaceAndDescriptor,
+  detectFaceRobustly,
   captureVideoFrame,
   saveRegisteredFaceDataToSupabase,
   saveRegisteredFaceData,
   averageFaceDescriptors,
+  verifyFaceAgainstRecord,
+  normalizeDescriptorList,
 } from '../../services/faceRecognitionService.js'
 import {
   analyzeFacePose,
@@ -18,9 +22,9 @@ import {
 
 /**
  * Berapa frame berturut-turut pose/gerakan tertentu harus bertahan sebelum
- * dianggap sah. Dengan tiga frame, satu frame noise tidak menggagalkan langkah.
+ * dianggap sah. Dengan beberapa frame, noise sesaat tidak menggagalkan langkah.
  */
-const FRAME_KEBERHASILAN = 3
+const FRAME_KEBERHASILAN = 4
 const FRAME_KEBERHASILAN_SAMPING = 2
 const MAKS_DESCRIPTOR = 8
 
@@ -155,6 +159,12 @@ export function FaceEnrollmentModal({
   const sideCountRef = useRef(0)
   // Kumpulan descriptor menghadap depan -> dirata-ratakan menjadi vektor acuan
   const frontalDescriptorsRef = useRef([])
+  // Sampel descriptor saat tersenyum untuk template pendamping
+  const smileDescriptorsRef = useRef([])
+  // Baseline ekspresi wajah netral dari Tahap 1 untuk perbandingan senyum personal
+  const neutralBaselineRef = useRef(null)
+  // Guard agar auto-save tidak terpanggil ganda
+  const autoSavedRef = useRef(false)
   // Foto bukti diambil satu kali, saat wajah sedang menghadap depan
   const photoRef = useRef(null)
   // Tracker senyuman dengan verifikasi multi-frame
@@ -216,6 +226,9 @@ export function FaceEnrollmentModal({
     frontalCountRef.current = 0
     sideCountRef.current = 0
     frontalDescriptorsRef.current = []
+    smileDescriptorsRef.current = []
+    neutralBaselineRef.current = null
+    autoSavedRef.current = false
     photoRef.current = null
     smileTrackerRef.current = createSmileTracker()
     setPoseInfo(null)
@@ -328,13 +341,14 @@ export function FaceEnrollmentModal({
         isDetecting = true
         try {
           // Tahap 1 butuh descriptor (data acuan biometrik) sehingga memakai
-          // jalur lengkap. Tahap 2 & 3 cukup landmark — jauh lebih ringan dan
-          // menjaga frame rate tinggi supaya proses deteksi liveness tetap
-          // responsif dan mulus di ponsel.
-          const butuhDescriptor = livenessStep === 1
-          const result = butuhDescriptor
-            ? await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.4 })
-            : await detectSingleFaceWithLandmarks(video, { inputSize: 320, scoreThreshold: 0.4 })
+          // jalur lengkap. Tahap 2 cukup landmark; Tahap 3 memakai landmark +
+          // AI ekspresi wajah (faceExpressionNet) agar senyuman tipis maupun
+          // lebar terdeteksi secara maksimal tanpa beban descriptor net.
+          const result = livenessStep === 1
+            ? await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.38 })
+            : livenessStep === 3
+              ? await detectSingleFaceWithLandmarksAndExpressions(video, { inputSize: 320, scoreThreshold: 0.35 })
+              : await detectSingleFaceWithLandmarks(video, { inputSize: 320, scoreThreshold: 0.35 })
 
           if (!isCancelled) {
             if (result.detected) {
@@ -355,7 +369,11 @@ export function FaceEnrollmentModal({
                       if (result.descriptor && frontalDescriptorsRef.current.length < MAKS_DESCRIPTOR) {
                         frontalDescriptorsRef.current.push(result.descriptor)
                       }
-                      if (frontalCountRef.current >= FRAME_KEBERHASILAN) {
+                      const baseline = smileTrackerRef.current.captureBaseline(landmarks)
+                      if (baseline) {
+                        neutralBaselineRef.current = baseline
+                      }
+                      if (frontalCountRef.current >= FRAME_KEBERHASILAN && frontalDescriptorsRef.current.length >= 2) {
                         // Wajah sedang menghadap depan pada frame ini, aman
                         // untuk mengambil foto bukti tanpa perlu me-reset.
                         if (!photoRef.current) {
@@ -383,7 +401,9 @@ export function FaceEnrollmentModal({
                       if (sideCountRef.current >= FRAME_KEBERHASILAN_SAMPING) {
                         sideCountRef.current = 0
                         frontalCountRef.current = 0
-                        smileTrackerRef.current = createSmileTracker()
+                        smileTrackerRef.current = createSmileTracker({
+                          baseline: neutralBaselineRef.current,
+                        })
                         setSmileInfo(null)
                         setLivenessStep(3)
                         setLivenessInstruction('Langkah 3/3: Hadap depan kembali lalu berikan senyuman.')
@@ -399,12 +419,15 @@ export function FaceEnrollmentModal({
 
                   // ---- TAHAP 3: Tersenyum ----
                   else if (livenessStep === 3) {
-                    const status = smileTrackerRef.current.update(landmarks, pose)
+                    const happyScore = typeof result.expressions?.happy === 'number'
+                      ? result.expressions.happy
+                      : null
+                    const status = smileTrackerRef.current.update(landmarks, pose, happyScore)
                     setSmileInfo(status)
                     if (status.smiling) {
                       setLivenessPassed(true)
                       setLivenessStep(4)
-                      setLivenessInstruction('Verifikasi 3/3 selesai! Wajah dan senyuman terverifikasi asli.')
+                      setLivenessInstruction('Verifikasi 3/3 selesai! Merekam data wajah biometrik...')
                     }
                   }
                 }
@@ -442,10 +465,14 @@ export function FaceEnrollmentModal({
     frontalCountRef.current = 0
     sideCountRef.current = 0
     frontalDescriptorsRef.current = []
+    smileDescriptorsRef.current = []
+    neutralBaselineRef.current = null
+    autoSavedRef.current = false
     photoRef.current = null
     smileTrackerRef.current = createSmileTracker()
     setPoseInfo(null)
     setSmileInfo(null)
+    setStatusMessage('')
     setLivenessStep(1)
     setLivenessPassed(false)
     setLivenessInstruction('Langkah 1/3: Silakan hadap wajah tegak ke depan.')
@@ -467,25 +494,50 @@ export function FaceEnrollmentModal({
     }
 
     setProcessing(true)
-    setStatusMessage('Mengekstrak vektor biometrik wajah...')
+    setStatusMessage('Merekam & memvalidasi vektor biometrik wajah...')
 
     try {
-      // Vektor acuan = rata-rata beberapa capture menghadap depan. Rata-rata
-      // ini membuat pencocokan saat presensi lebih andal daripada satu frame.
+      // Ambil 1 sampel tambahan saat wajah baru selesai verifikasi senyum (untuk multi-template)
+      try {
+        const smileDet = await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.35 })
+        if (smileDet?.detected && smileDet?.descriptor) {
+          smileDescriptorsRef.current.push(smileDet.descriptor)
+        }
+      } catch {
+        // Non-fatal jika frame akhir gagal ditangkap
+      }
+
+      // Vektor acuan = rata-rata beberapa capture menghadap depan (dengan pemfilteran outlier)
       let descriptor = averageFaceDescriptors(frontalDescriptorsRef.current)
       const photo = photoRef.current || captureVideoFrame(video, 0.85, { mirror: true, maxDimension: 480 })
 
-      // Cadangan: bila somehow belum ada descriptor (mis. frame frontal
-      // terlewat), ekstrak langsung dari video saat ini.
+      // Cadangan tangguh bila belum ada descriptor frontal
       if (!descriptor) {
-        const detection = await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.4 })
+        const detection = await detectFaceRobustly(video)
         if (detection?.detected && detection?.descriptor) {
           descriptor = Array.from(detection.descriptor)
         }
       }
 
-      if (!descriptor) {
+      if (!descriptor || descriptor.length !== 128) {
         setStatusMessage('Gagal mengekstrak fitur wajah. Posisikan wajah di dalam bingkai dan ulangi.')
+        setProcessing(false)
+        return
+      }
+
+      // Susun daftar multi-template (rata-rata utama + sampel frontal terbaik + sampel senyum)
+      const firstFrontal = frontalDescriptorsRef.current[0]
+      const lastSmile = smileDescriptorsRef.current[smileDescriptorsRef.current.length - 1]
+      const templates = normalizeDescriptorList(
+        [descriptor, firstFrontal, lastSmile].filter(Boolean),
+        4,
+      )
+
+      // Self-verification gate: pastikan data yang akan disimpan valid & cocok dengan sampel
+      const sampleToCheck = firstFrontal || lastSmile || descriptor
+      const selfCheck = await verifyFaceAgainstRecord(sampleToCheck, { descriptor, descriptors: templates })
+      if (!selfCheck?.match) {
+        setStatusMessage('Kualitas rekaman wajah kurang konsisten. Mohon ulangi pendaftaran di tempat lebih terang.')
         setProcessing(false)
         return
       }
@@ -493,11 +545,20 @@ export function FaceEnrollmentModal({
       // Simpan data pendaftaran ke Supabase DB (utama) dan localStorage (cache)
       let record
       try {
-        record = await saveRegisteredFaceDataToSupabase({ staff, descriptor, photo })
+        record = await saveRegisteredFaceDataToSupabase({
+          staff,
+          descriptor,
+          descriptors: templates,
+          photo,
+        })
       } catch (supabaseErr) {
         console.warn('[FaceEnrollment] Supabase save gagal, fallback ke localStorage:', supabaseErr)
-        // Fallback ke localStorage jika Supabase gagal atau tidak dikonfigurasi
-        record = saveRegisteredFaceData({ staff, descriptor, photo })
+        record = saveRegisteredFaceData({
+          staff,
+          descriptor,
+          descriptors: templates,
+          photo,
+        })
       }
 
       setSuccessData(record)
@@ -509,6 +570,13 @@ export function FaceEnrollmentModal({
       setProcessing(false)
     }
   }, [processing, staff, onSukses, livenessPassed])
+
+  // Auto-save langsung setelah Tahap 3 (Senyum) lulus agar data pasti terekam
+  useEffect(() => {
+    if (!terbuka || !livenessPassed || successData || processing || autoSavedRef.current) return
+    autoSavedRef.current = true
+    ambilDanDaftarkan()
+  }, [terbuka, livenessPassed, successData, processing, ambilDanDaftarkan])
 
   if (!terbuka) return null
 
@@ -759,13 +827,25 @@ export function FaceEnrollmentModal({
                   {cameraStage === 'focusing'
                     ? 'Pertahankan posisi ponsel Anda agar kamera fokus.'
                     : livenessPassed
-                      ? 'Wajah terverifikasi asli. Silakan tekan tombol daftar di bawah.'
+                      ? processing
+                        ? 'Menyimpan data biometrik wajah Anda sebagai acuan presensi...'
+                        : 'Wajah terverifikasi asli. Tekan tombol di bawah jika perlu menyimpan ulang.'
                       : livenessStep === 1
                         ? 'Posisikan wajah tepat di tengah oval menghadap lurus ke kamera.'
                         : livenessStep === 2
                           ? 'Tolehkan wajah Anda ke samping (kiri atau kanan) sampai jarum di gauge bergerak ke area amber.'
-                          : 'Tatap kamera dan berikan senyuman terbaik Anda.'}
+                          : 'Tatap kamera dan berikan senyuman alami Anda.'}
                 </span>
+
+                {statusMessage && (
+                  <span className={`font-label-sm text-[11px] font-semibold leading-snug ${
+                    statusMessage.startsWith('Gagal') || statusMessage.startsWith('Kualitas')
+                      ? 'text-status-danger-text'
+                      : 'text-primary'
+                  }`}>
+                    {statusMessage}
+                  </span>
+                )}
 
                 {/* Indikator kemiringan kepala: bantu pengguna pada langkah "hadap samping". */}
                 {cameraStage === 'ready' && !modelLoading && !livenessPassed && livenessStep <= 2 && (

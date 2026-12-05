@@ -522,7 +522,7 @@ function MobileProfilPage() {
               ikon="scan_face"
               judul="Pendaftaran Scan Wajah"
               sub={registeredFace ? 'Biometrik wajah terdaftar & aktif' : 'Wajah belum terdaftar — klik untuk mendaftar'}
-              onClick={() => navigate('/mobile/presensi?mode=face')}
+              onClick={() => navigate('/mobile/presensi?mode=face&enroll=1')}
             />
             {registeredFace?.registeredAt && (() => {
               const ms = Date.now() - new Date(registeredFace.registeredAt).getTime()

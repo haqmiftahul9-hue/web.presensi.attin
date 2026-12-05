@@ -13,8 +13,10 @@ import { readFileSync } from 'node:fs'
 import {
   saveRegisteredFaceData,
   getRegisteredFaceData,
+  getRegisteredFaceForVerification,
   deleteRegisteredFaceData,
   compareFaceDescriptors,
+  verifyFaceAgainstRecord,
   averageFaceDescriptors,
   faceEuclideanDistance,
   FACE_MATCH_THRESHOLD,
@@ -131,6 +133,37 @@ uji('Vektor rata-rata lebih dekat ke acuan daripada satu sampel', jarakRataKeAcu
   `rata=${jarakRataKeAcuan.toFixed(4)} satu=${jarakAwalKeAcuan.toFixed(4)}`)
 const cocokRata = await compareFaceDescriptors(wajahSama, rata)
 uji('Vektor rata-rata tetap dipakai sebagai acuan pencocokan', cocokRata.match === true)
+
+// Uji 8b: Outlier filtering pada averageFaceDescriptors & multi-template verifyFaceAgainstRecord
+const outlierVec = new Array(128).fill(0).map((_, i) => Math.cos(i * 0.75) * 1.5)
+const rataDenganOutlier = averageFaceDescriptors([acuan, acuan, acuan, acuan, outlierVec])
+const jarakBersih = faceEuclideanDistance(new Float32Array(rataDenganOutlier), new Float32Array(acuan))
+uji('Outlier terjauh disaring oleh averageFaceDescriptors', jarakBersih < 0.05, `jarak=${jarakBersih.toFixed(4)}`)
+
+const templateSenyum = acuan.map((v) => v + 0.015)
+const recMulti = saveRegisteredFaceData({
+  staff: { id: 77, niy: 'MULTI-01', name: 'Pegawai Multi' },
+  descriptor: acuan,
+  descriptors: [acuan, templateSenyum],
+  photo: null,
+})
+uji('Rekaman menyimpan daftar multi-template descriptors', Array.isArray(recMulti.descriptors) && recMulti.descriptors.length === 2)
+const verifPemilik = await verifyFaceAgainstRecord(templateSenyum, recMulti)
+const verifOrangLain = await verifyFaceAgainstRecord(wajahLain, recMulti)
+uji('verifyFaceAgainstRecord meloloskan wajah pemilik (termasuk variasi senyum)', verifPemilik.match === true && verifPemilik.distance < 0.01)
+uji('verifyFaceAgainstRecord menolak wajah orang berbeda', verifOrangLain.match === false && verifOrangLain.distance > FACE_MATCH_THRESHOLD)
+
+// Uji 8c: Data lokal lebih baru menang atas data store lama
+const stafUpdate = {
+  id: 88,
+  niy: 'BARU-88',
+  name: 'Pegawai Baru',
+  faceDescriptor: wajahLain,
+  faceRegisteredAt: '2025-01-01T00:00:00.000Z',
+}
+saveRegisteredFaceData({ staff: stafUpdate, descriptor: acuan, descriptors: [acuan], photo: null })
+const terbacaTerbaru = await getRegisteredFaceForVerification(stafUpdate)
+uji('Data pendaftaran terbaru menjadi acuan utama presensi', faceEuclideanDistance(terbacaTerbaru.descriptor, acuan) < 0.001)
 
 // Uji 9: Penjaga integritas alur scan di halaman presensi & kios admin.
 // Wajah yang TIDAK cocok harus ditolak dengan pesan yang jelas, dan tidak boleh

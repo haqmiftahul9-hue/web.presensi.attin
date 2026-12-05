@@ -23,8 +23,11 @@ import { FaceEnrollmentModal } from '../../components/mobile/FaceEnrollmentModal
 import {
   getRegisteredFaceData,
   getRegisteredFaceForVerification,
+  detectSingleFaceWithLandmarks,
   detectSingleFaceAndDescriptor,
+  detectFaceRobustly,
   compareFaceDescriptors,
+  verifyFaceAgainstRecord,
   loadFaceApiModels,
   isFaceApiLoaded,
   uploadFaceProofPhoto,
@@ -173,7 +176,7 @@ function MobilePresensiPage() {
   const loggedTamperKeyRef = useRef(null)
 
   // State Face Recognition
-  const [modalDaftarWajah, setModalDaftarWajah] = useState(false)
+  const [modalDaftarWajah, setModalDaftarWajah] = useState(() => searchParams.get('enroll') === '1')
   const [isModelLoaded, setIsModelLoaded] = useState(() => isFaceApiLoaded())
   const [registeredFace, setRegisteredFace] = useState(() => (staff ? getRegisteredFaceData(staff) : null))
   const [faceDetectedLive, setFaceDetectedLive] = useState(false)
@@ -185,6 +188,17 @@ function MobilePresensiPage() {
   // Kamera hanya hidup selama halaman ini dipakai; berpindah tab mematikan
   // stream supaya kamera perangkat tidak menyala di latar belakang.
   const kamera = useDeviceCamera({ facingMode: facing, aktif: true, onQrValue: setQrTerbaca })
+
+  // Buka modal pendaftaran otomatis jika diarahkan dari Profil (?enroll=1)
+  useEffect(() => {
+    if (searchParams.get('enroll') === '1') {
+      setMode('face')
+      setModalDaftarWajah(true)
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete('enroll')
+      setSearchParams(nextParams, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   // Preload model Face-api di latar belakang sejak halaman pertama kali dibuka
   useEffect(() => {
@@ -315,7 +329,7 @@ function MobilePresensiPage() {
         if (video && video.readyState >= 2 && !isDetecting) {
           isDetecting = true
           try {
-            const res = await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.4 })
+            const res = await detectSingleFaceWithLandmarks(video, { inputSize: 320, scoreThreshold: 0.35 })
             if (!cancelled) {
               if (res?.detected) {
                 missCount = 0
@@ -584,15 +598,19 @@ function MobilePresensiPage() {
       setStatusPenutup('jalan')
       setPesanPenutup('Mencocokkan wajah dengan AI Face-api.js...')
       try {
-        const det = await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.4 })
+        const det = await detectFaceRobustly(video)
         if (det.detected && det.descriptor) {
-          const comp = await compareFaceDescriptors(det.descriptor, curRegistered.descriptor)
-          // Retry 1x dengan threshold sedikit lebih longgar jika gagal (pencahayaan buruk)
-          let finalComp = comp
-          if (!comp.match) {
-            const retry = await compareFaceDescriptors(det.descriptor, curRegistered.descriptor, 0.62)
-            if (retry.match) finalComp = retry
+          let finalComp = await verifyFaceAgainstRecord(det.descriptor, curRegistered)
+          if (!finalComp.match) {
+            // Retry 1x dengan frame segar + threshold toleran (pencahayaan redup/ekspresi)
+            const retryDet = await detectFaceRobustly(video, { maxRetries: 1, retryDelayMs: 120 })
+            const liveSet = [det.descriptor, retryDet?.descriptor].filter(Boolean)
+            const retry = await verifyFaceAgainstRecord(liveSet, curRegistered, 0.62)
+            if (retry.match || retry.distance < finalComp.distance) {
+              finalComp = retry
+            }
           }
+          const comp = finalComp
           if (finalComp.match) {
             setFaceStatus('matched')
             setFaceConfidence(finalComp.confidence)
@@ -832,7 +850,7 @@ function MobilePresensiPage() {
       }
 
       try {
-        const det = await detectSingleFaceAndDescriptor(videoPulang, { inputSize: 320, scoreThreshold: 0.4 })
+        const det = await detectFaceRobustly(videoPulang)
         if (!det.detected || !det.descriptor) {
           setFaceStatus('idle')
           setStatusPenutup('gagal')
@@ -840,12 +858,16 @@ function MobilePresensiPage() {
           setSheetTerbuka(true)
           return
         }
-        const comp = await compareFaceDescriptors(det.descriptor, curRegistered.descriptor)
-        let finalComp = comp
-        if (!comp.match) {
-          const retry = await compareFaceDescriptors(det.descriptor, curRegistered.descriptor, 0.62)
-          if (retry.match) finalComp = retry
+        let finalComp = await verifyFaceAgainstRecord(det.descriptor, curRegistered)
+        if (!finalComp.match) {
+          const retryDet = await detectFaceRobustly(videoPulang, { maxRetries: 1, retryDelayMs: 120 })
+          const liveSet = [det.descriptor, retryDet?.descriptor].filter(Boolean)
+          const retry = await verifyFaceAgainstRecord(liveSet, curRegistered, 0.62)
+          if (retry.match || retry.distance < finalComp.distance) {
+            finalComp = retry
+          }
         }
+        const comp = finalComp
         if (!finalComp.match) {
           setFaceStatus('mismatched')
           setFaceConfidence(comp.confidence)
@@ -1440,6 +1462,9 @@ function MobilePresensiPage() {
               staffId: staff.id,
               niy: staff.niy,
               descriptor: rec.descriptor,
+              descriptors: rec.descriptors,
+              photo: rec.photo,
+              registeredAt: rec.registeredAt,
             },
           })
           setFaceStatus('idle')

@@ -13,7 +13,9 @@ import {
   loadFaceApiModels,
   isFaceApiLoaded,
   detectSingleFaceAndDescriptor,
+  detectFaceRobustly,
   compareFaceDescriptors,
+  verifyFaceAgainstRecord,
   getRegisteredFaceForVerification,
   getRegisteredFaceData,
 } from '../services/faceRecognitionService.js'
@@ -179,7 +181,7 @@ function AdminPresensiScanPage() {
 
         let det = null
         try {
-          det = await detectSingleFaceAndDescriptor(video, { inputSize: 320, scoreThreshold: 0.4 })
+          det = await detectFaceRobustly(video)
         } catch (err) {
           console.warn('[AdminKiosk] Deteksi wajah gagal:', err)
           setPesan(`Pencocokan wajah gagal: ${err?.message || 'terjadi kesalahan pada modul AI pengenalan wajah'}.`)
@@ -193,12 +195,19 @@ function AdminPresensiScanPage() {
           return
         }
 
-        const comp = await compareFaceDescriptors(det.descriptor, terdaftar.descriptor)
-        let finalComp = comp
-        if (!comp.match) {
-          const retry = await compareFaceDescriptors(det.descriptor, terdaftar.descriptor, 0.62)
-          if (retry.match) finalComp = retry
+        const compPrimary = await compareFaceDescriptors(det.descriptor, terdaftar.descriptor)
+        let finalComp = compPrimary.match
+          ? compPrimary
+          : await verifyFaceAgainstRecord(det.descriptor, terdaftar)
+        if (!finalComp.match) {
+          const retryDet = await detectFaceRobustly(video, { maxRetries: 1, retryDelayMs: 120 })
+          const liveSet = [det.descriptor, retryDet?.descriptor].filter(Boolean)
+          const retry = await verifyFaceAgainstRecord(liveSet, terdaftar, 0.62)
+          if (retry.match || retry.distance < finalComp.distance) {
+            finalComp = retry
+          }
         }
+        const comp = finalComp
 
         if (!finalComp.match) {
           setPesan(`Akses Ditolak/Wajah Tidak Cocok — wajah di depan kamera bukan ${staff.name} (NIY ${staff.niy}). Jarak Euclidean ${comp.distance}. Presensi tidak disimpan.`)

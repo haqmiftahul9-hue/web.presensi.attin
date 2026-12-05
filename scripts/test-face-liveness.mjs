@@ -336,6 +336,45 @@ uji('Buka mulut/menguap ditolak (tidak salah deteksi sebagai senyum)', skorMengu
 uji('hitungSmileScore null ditolak dengan aman', hitungSmileScore(null).valid === false)
 uji('hitungSmileScore landmark kurang dari 68 titik ditolak', hitungSmileScore(new Array(40).fill({ x: 1, y: 1 })).valid === false)
 
+// Senyum tipis / sopan (bibir tertutup) pada pengguna bermulut lebih sempit -> dengan baseline Tahap 1
+const netralMulutSempit = buatWajah({
+  bibirKiri: { x: 318, y: 320 },
+  bibirKanan: { x: 402, y: 320 }, // width = 84, widthRatio = 0.70
+  bibirAtas: { x: 360, y: 315 },
+  bibirBawah: { x: 360, y: 327 },
+})
+const senyumTipisSopan = buatWajah({
+  bibirKiri: { x: 310, y: 316 },
+  bibirKanan: { x: 410, y: 316 }, // width = 100, widthRatio = 0.833 (+0.133)
+  bibirAtas: { x: 360, y: 315 },
+  bibirBawah: { x: 360, y: 327 }, // mouthCenter.y = 321, lift = 5/120 = 0.0417
+})
+const trackerBaseline = createSmileTracker()
+trackerBaseline.captureBaseline(netralMulutSempit)
+const frameSenyumTipis1 = trackerBaseline.update(senyumTipisSopan)
+const frameSenyumTipis2 = trackerBaseline.update(senyumTipisSopan)
+uji(
+  'Senyum tipis/sopan terdeteksi lewat baseline personal & ambang kalibrasi',
+  frameSenyumTipis2.smiling === true && frameSenyumTipis1.score >= 0.52,
+  `score=${frameSenyumTipis1.score}`,
+)
+
+// Senyum + sinyal AI faceExpressionNet ("happy")
+const senyumDenganAI = hitungSmileScore(wajahNetral, { expressionHappy: 0.78 })
+uji(
+  'Fusi sinyal AI faceExpressionNet (happy) membantu senyuman terdeteksi mulus',
+  senyumDenganAI.isSmiling === true && senyumDenganAI.score >= 0.55,
+  `score=${senyumDenganAI.score}`,
+)
+
+// Menguap tetap ditolak walaupun AI sedikit ragu
+const menguapDenganAIRendah = hitungSmileScore(wajahMenguap, { expressionHappy: 0.30 })
+uji(
+  'Menguap tetap ditolak pada mode hybrid jika sudut bibir turun & happy rendah',
+  menguapDenganAIRendah.isSmiling === false && menguapDenganAIRendah.score <= 0.25,
+  `score=${menguapDenganAIRendah.score}`,
+)
+
 // --- 15. Smile Tracker (Multi-frame verification) ---------------------------
 const smileTracker = createSmileTracker({ consecutiveThreshold: 3, scoreThreshold: 0.65 })
 uji('Smile tracker awal belum tersenyum', smileTracker.smiled === false && smileTracker.consecutiveFrames === 0)
