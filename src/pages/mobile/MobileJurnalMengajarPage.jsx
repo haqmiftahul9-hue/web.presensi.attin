@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
@@ -621,9 +622,9 @@ function MobileJurnalMengajarPage() {
         {/* ===== TAB 1: JURNAL HARIAN GURU MAPEL ===== */}
         {activeTab === 'subject' && (
           <div className="space-y-3">
-            <Card className="p-3.5 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
+            <Card className="p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0 flex-1">
                   <p className="text-xs font-bold text-foreground">Jadwal Mengajar</p>
                   <p className="text-[11px] text-muted-foreground">
                     {dayLabel} • {schedulesForSelectedDate.length} sesi terjadwal
@@ -634,7 +635,7 @@ function MobileJurnalMengajarPage() {
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
                   aria-label="Pilih tanggal jurnal"
-                  className="w-[148px] shrink-0"
+                  className="w-full min-[360px]:w-[152px] shrink-0"
                 />
               </div>
 
@@ -673,7 +674,7 @@ function MobileJurnalMengajarPage() {
                     : { label: 'Belum Diisi', variant: 'warning' }
 
                   return (
-                    <Card key={sch.id} className="p-3.5 space-y-2.5">
+                    <Card key={sch.id} className="p-4 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -712,7 +713,7 @@ function MobileJurnalMengajarPage() {
                   Jurnal Manual / Guru Pengganti Hari Ini
                 </p>
                 {invalJournalsForSelectedDate.map((j) => (
-                    <Card key={j.id} className="p-3.5 flex items-center justify-between gap-3">
+                    <Card key={j.id} className="p-4 flex items-center justify-between gap-3">
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <Badge variant="purple">
@@ -744,9 +745,9 @@ function MobileJurnalMengajarPage() {
               </Card>
             ) : (
               <form onSubmit={handleSaveHomeroomJournal} className="space-y-3">
-                <Card className="p-3.5 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
+                <Card className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-semibold text-muted-foreground">Kelas Binaan Wali Kelas</p>
                       {homeroomClasses.length > 1 ? (
                         <Select
@@ -771,7 +772,7 @@ function MobileJurnalMengajarPage() {
                       value={selectedDate}
                       onChange={(e) => setSelectedDate(e.target.value)}
                       aria-label="Tanggal jurnal wali kelas"
-                      className="w-[148px] shrink-0"
+                      className="w-full min-[360px]:w-[152px] shrink-0"
                     />
                   </div>
 
@@ -846,7 +847,7 @@ function MobileJurnalMengajarPage() {
                 </Card>
 
                 {/* Pembiasaan Harian Kelas */}
-                <Card className="p-3.5 space-y-2.5">
+                <Card className="p-4 space-y-2.5">
                   <p className="text-xs font-bold text-foreground">Kegiatan Pembiasaan / Harian Kelas</p>
                   <div className="grid grid-cols-1 gap-1.5">
                     {HOMEROOM_HABITUATION_DEFAULTS.map((item) => {
@@ -887,7 +888,7 @@ function MobileJurnalMengajarPage() {
                 </Card>
 
                 {/* Kondisi & Suasana Kelas */}
-                <Card className="p-3.5 space-y-2">
+                <Card className="p-4 space-y-2">
                   <label className="text-xs font-bold text-foreground block">
                     Ringkasan Kondisi &amp; Suasana Kelas <span className="text-red-500">*</span>
                   </label>
@@ -902,7 +903,7 @@ function MobileJurnalMengajarPage() {
                 </Card>
 
                 {/* Catatan Khusus Siswa */}
-                <Card className="p-3.5 space-y-2.5">
+                <Card className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-foreground">Catatan Khusus Siswa</p>
@@ -932,7 +933,7 @@ function MobileJurnalMengajarPage() {
                               <button
                                 type="button"
                                 onClick={() => removeStudentNoteRow(note.id)}
-                                className="text-red-600 text-[11px] font-semibold inline-flex items-center gap-0.5"
+                                className="px-2 py-1 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 text-[11px] font-semibold inline-flex items-center gap-0.5"
                               >
                                 <Icon name="delete" className="text-[13px]" /> Hapus
                               </button>
@@ -980,7 +981,7 @@ function MobileJurnalMengajarPage() {
                 </Card>
 
                 {/* Foto Dokumentasi */}
-                <Card className="p-3.5 space-y-2.5">
+                <Card className="p-4 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-bold text-foreground">Foto Dokumentasi (Maks. 2)</p>
@@ -1015,7 +1016,7 @@ function MobileJurnalMengajarPage() {
                               <button
                                 type="button"
                                 onClick={() => removePhoto(p.id, 'homeroom')}
-                                className="text-red-600 font-semibold"
+                                className="px-2 py-1 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold"
                               >
                                 Hapus
                               </button>
@@ -1041,7 +1042,7 @@ function MobileJurnalMengajarPage() {
         {/* ===== TAB 3: RIWAYAT & CETAK PRIBADI ===== */}
         {activeTab === 'history' && (
           <div className="space-y-3">
-            <Card className="p-3.5 space-y-2.5">
+            <Card className="p-4 space-y-2.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <p className="text-xs font-bold text-foreground">Filter &amp; Unduh Jurnal Pribadi</p>
                 <div className="flex items-center gap-1.5">
@@ -1075,13 +1076,14 @@ function MobileJurnalMengajarPage() {
                   value={historyMonth}
                   onChange={(e) => setHistoryMonth(e.target.value)}
                   aria-label="Filter bulan riwayat"
+                  className="col-span-2"
                 />
                 <Select value={historyType} onChange={(e) => setHistoryType(e.target.value)}>
                   <option value="all">Semua Jenis</option>
                   <option value="teaching">Jurnal Mapel</option>
                   <option value="homeroom">Jurnal Wali Kelas</option>
                 </Select>
-                <Select value={historyClassId} onChange={(e) => setHistoryClassId(e.target.value)} className="col-span-2">
+                <Select value={historyClassId} onChange={(e) => setHistoryClassId(e.target.value)}>
                   <option value="all">Semua Kelas</option>
                   {unitClasses.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1110,7 +1112,7 @@ function MobileJurnalMengajarPage() {
             ) : (
               <div className="space-y-2.5">
                 {filteredHistory.map((item) => (
-                    <Card key={item.id} className="p-3.5 space-y-2">
+                    <Card key={item.id} className="p-4 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1182,9 +1184,21 @@ function MobileJurnalMengajarPage() {
       </div>
 
       {/* ===== SHEET INPUT JURNAL MAPEL ===== */}
-      {subjectFormOpen && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center">
-          <div className="w-full max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-card border border-border p-4 pb-7 space-y-3 shadow-xl">
+      {subjectFormOpen && (() => {
+        const mobileColumn =
+          typeof document !== 'undefined' ? document.querySelector('.sp-mobile-column') : null
+        const backdropCls = mobileColumn
+          ? 'absolute inset-0 z-[60]'
+          : 'fixed inset-0 z-[60]'
+        const sheetNode = (
+          <div
+            className={`${backdropCls} bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 sm:p-4`}
+            onClick={() => setSubjectFormOpen(false)}
+          >
+            <div
+              className="w-full max-w-lg max-h-[84dvh] overflow-y-auto overscroll-contain rounded-2xl bg-card border border-border p-4 pb-6 space-y-3 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between gap-2 sticky top-0 bg-card pb-2.5 border-b border-border z-10">
               <div>
                 <h3 className="text-sm font-bold text-foreground">
@@ -1495,7 +1509,7 @@ function MobileJurnalMengajarPage() {
                             <button
                               type="button"
                               onClick={() => removePhoto(p.id, 'teaching')}
-                              className="text-red-600 font-semibold"
+                              className="px-2 py-1 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold"
                             >
                               Hapus
                             </button>
@@ -1518,9 +1532,12 @@ function MobileJurnalMengajarPage() {
                 </div>
               )}
             </form>
+            </div>
           </div>
-        </div>
-      )}
+        )
+        if (typeof document === 'undefined') return sheetNode
+        return createPortal(sheetNode, mobileColumn || document.body)
+      })()}
     </div>
   )
 }

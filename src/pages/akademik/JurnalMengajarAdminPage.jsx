@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
@@ -326,7 +327,13 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   }
 
   return (
-    <div className={compactMobile ? 'sp-page pb-24' : 'space-y-5'}>
+    <div
+      className={
+        compactMobile
+          ? 'sp-page pb-24'
+          : 'px-4 sm:px-6 lg:px-space-xl py-space-lg flex flex-col gap-5 w-full min-w-0 max-w-[1600px] mx-auto'
+      }
+    >
       {/* ===== HEADER ===== */}
       {compactMobile ? (
         <section className="sp-hero sp-page-container pt-3 pb-3 space-y-3">
@@ -456,7 +463,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
 
         {/* Kontrol Tanggal Referensi + KPI */}
         <div className="space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3">
+          <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-foreground">Tanggal Pemantauan</p>
               <p className="text-[11px] text-muted-foreground">Ringkasan harian &amp; jadwal belum terisi</p>
@@ -466,9 +473,9 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
               value={monitorDate}
               onChange={(e) => setMonitorDate(e.target.value)}
               aria-label="Tanggal pemantauan"
-              className="w-[152px] shrink-0"
+              className="w-full min-[360px]:w-[156px] shrink-0"
             />
-          </div>
+          </Card>
 
           {/* KPI Grid: 2x2 di compactMobile (tidak pernah terjepit 4 kolom!) */}
           <div className={compactMobile ? 'grid grid-cols-2 gap-2.5' : 'grid grid-cols-2 lg:grid-cols-4 gap-3'}>
@@ -558,8 +565,8 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
             </div>
 
             {showFilters && (
-              <Card className="p-3.5 space-y-2.5">
-                <div className={compactMobile ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 lg:grid-cols-4 gap-2.5'}>
+              <Card className="p-4 space-y-2.5">
+                <div className={compactMobile ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5'}>
                   <Select value={filterKind} onChange={(e) => setFilterKind(e.target.value)}>
                     <option value="all">Semua Jenis Jurnal</option>
                     <option value="teaching">Jurnal Mapel</option>
@@ -589,7 +596,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                       </option>
                     ))}
                   </Select>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className={compactMobile ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-2 gap-2.5 sm:col-span-2 lg:col-span-2'}>
                     <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="Dari tanggal" />
                     <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Sampai tanggal" />
                   </div>
@@ -904,9 +911,23 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
       </div>
 
       {/* ===== MODAL DETAIL & VERIFIKASI ===== */}
-      {detailItem && (
-        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full max-w-2xl max-h-[88dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl bg-card border border-border p-5 pb-7 space-y-4 shadow-xl">
+      {detailItem && (() => {
+        const mobileColumn =
+          compactMobile && typeof document !== 'undefined'
+            ? document.querySelector('.sp-mobile-column')
+            : null
+        const backdropCls = mobileColumn
+          ? 'absolute inset-0 z-[60]'
+          : 'fixed inset-0 z-[60]'
+        const modalNode = (
+          <div
+            className={`${backdropCls} bg-black/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3 sm:p-4`}
+            onClick={() => setDetailItem(null)}
+          >
+            <div
+              className="w-full max-w-2xl max-h-[84dvh] overflow-y-auto overscroll-contain rounded-2xl bg-card border border-border p-4 sm:p-5 space-y-4 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -1059,9 +1080,12 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                 </Card>
               )
             )}
+            </div>
           </div>
-        </div>
-      )}
+        )
+        if (typeof document === 'undefined') return modalNode
+        return createPortal(modalNode, mobileColumn || document.body)
+      })()}
     </div>
   )
 }
