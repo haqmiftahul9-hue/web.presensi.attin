@@ -17,6 +17,7 @@ import {
 import { DAYS_OF_WEEK, DEFAULT_ACADEMIC_YEAR } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import UnitFilterBar from '../../components/UnitFilterBar.jsx'
 
 function AkademikJadwalPage() {
   const { state, dispatch } = useSimPres()
@@ -35,6 +36,8 @@ function AkademikJadwalPage() {
 
   const [filterDay, setFilterDay] = useState('all')
   const [filterClassId, setFilterClassId] = useState('all')
+  const [filterTeacherId, setFilterTeacherId] = useState('all')
+  const [filterSubjectId, setFilterSubjectId] = useState('all')
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
@@ -56,6 +59,11 @@ function AkademikJadwalPage() {
 
   const classMap = useMemo(() => new Map((state.classes || []).map((c) => [c.id, c])), [state.classes])
   const subjectMap = useMemo(() => new Map((state.subjects || []).map((s) => [s.id, s])), [state.subjects])
+  const unitMap = useMemo(() => new Map((state.units || []).map((u) => [u.id, u])), [state.units])
+  const scopedTeachers = useMemo(() => {
+    const uid = activeUnitId
+    return (state.staff || []).filter((s) => s.status === 'Aktif' && (uid === ALL_UNITS || s.unitId === uid))
+  }, [state.staff, activeUnitId])
 
   const filtered = useMemo(() => {
     const q = String(searchTerm || '').trim().toLowerCase()
@@ -63,6 +71,8 @@ function AkademikJadwalPage() {
       .filter((sch) => {
         if (filterDay !== 'all' && Number(sch.dayOfWeek) !== Number(filterDay)) return false
         if (filterClassId !== 'all' && sch.classId !== filterClassId) return false
+        if (filterTeacherId !== 'all' && String(sch.teacherId) !== String(filterTeacherId)) return false
+        if (filterSubjectId !== 'all' && sch.subjectId !== filterSubjectId) return false
         if (!q) return true
         const clsName = classMap.get(sch.classId)?.name || ''
         const subName = subjectMap.get(sch.subjectId)?.name || ''
@@ -74,7 +84,7 @@ function AkademikJadwalPage() {
         )
       })
       .sort((a, b) => a.dayOfWeek - b.dayOfWeek || String(a.startTime).localeCompare(String(b.startTime)))
-  }, [schedules, filterDay, filterClassId, searchTerm, classMap, subjectMap])
+  }, [schedules, filterDay, filterClassId, filterTeacherId, filterSubjectId, searchTerm, classMap, subjectMap])
 
   const unitClasses = useMemo(
     () => (state.classes || []).filter((c) => c.unitId === form.unitId && c.isActive !== false),
@@ -231,6 +241,17 @@ function AkademikJadwalPage() {
         </div>
       </div>
 
+      {/* Unit Filter Bar (Superadmin interaktif / Unit terkunci) */}
+      <UnitFilterBar
+        items={state.classSchedules || []}
+        countLabel="jadwal"
+        onUnitChange={() => {
+          setFilterClassId('all')
+          setFilterTeacherId('all')
+          setFilterSubjectId('all')
+        }}
+      />
+
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-3.5 shadow-2xs">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -241,7 +262,7 @@ function AkademikJadwalPage() {
               value={searchTerm}
               onChange={(e) => dispatch({ type: 'SET_SEARCH_TERM', payload: e.target.value })}
               placeholder="Cari kelas, mapel, atau guru..."
-              className="h-9 pl-9 pr-3 w-64 max-w-full rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+              className="h-9 pl-9 pr-3 w-56 max-w-full rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
             />
           </div>
           <select
@@ -264,6 +285,40 @@ function AkademikJadwalPage() {
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
+          <select
+            value={filterSubjectId}
+            onChange={(e) => setFilterSubjectId(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+          >
+            <option value="all">Semua Mapel</option>
+            {subjects.map((sub) => (
+              <option key={sub.id} value={sub.id}>{sub.name}</option>
+            ))}
+          </select>
+          <select
+            value={filterTeacherId}
+            onChange={(e) => setFilterTeacherId(e.target.value)}
+            className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+          >
+            <option value="all">Semua Guru</option>
+            {scopedTeachers.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+          {(filterDay !== 'all' || filterClassId !== 'all' || filterSubjectId !== 'all' || filterTeacherId !== 'all') && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterDay('all')
+                setFilterClassId('all')
+                setFilterSubjectId('all')
+                setFilterTeacherId('all')
+              }}
+              className="h-9 px-3 rounded-xl text-xs font-semibold text-primary hover:underline cursor-pointer"
+            >
+              Reset Filter
+            </button>
+          )}
         </div>
         <div className="text-xs text-muted-foreground">
           Menampilkan <span className="font-semibold text-foreground">{filtered.length}</span> sesi pelajaran
@@ -307,7 +362,10 @@ function AkademikJadwalPage() {
                       </td>
                       <td className="py-3 px-4">
                         <div className="font-semibold text-foreground">{cls?.name || '-'}</div>
-                        <div className="text-[11px] text-muted-foreground">{cls?.roomName || ''}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {activeUnitId === ALL_UNITS ? `${unitMap.get(sch.unitId)?.nama || sch.unitId?.toUpperCase()} • ` : ''}
+                          {cls?.roomName || ''}
+                        </div>
                       </td>
                       <td className="py-3 px-4">
                         <div className="font-semibold text-foreground">{sub?.name || '-'}</div>

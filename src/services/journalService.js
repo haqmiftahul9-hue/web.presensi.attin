@@ -18,6 +18,105 @@ import {
   enqueueModuleSyncOp,
   clearModuleSyncOp,
 } from './schoolModulesService.js'
+import { resolveAttendancePeriodRange } from './studentAttendanceRecapService.js'
+
+export const JOURNAL_PERIOD_OPTIONS = [
+  { value: 'daily', label: 'Harian' },
+  { value: 'weekly', label: 'Mingguan' },
+  { value: 'monthly', label: 'Bulanan' },
+  { value: 'semester_ganjil', label: 'Sem. Ganjil' },
+  { value: 'semester_genap', label: 'Sem. Genap' },
+  { value: 'custom', label: 'Kustom' },
+]
+
+/**
+ * Menghitung rentang tanggal [startDate, endDate] dan label periode untuk Jurnal Guru:
+ * Harian, Mingguan (Senin-Sabtu), Bulanan, Semester Ganjil, Semester Genap, atau Rentang Kustom.
+ */
+export function resolveJournalPeriodRange({
+  periodType = 'monthly',
+  date = '',
+  month = '',
+  academicYear = '2026/2027',
+  dateFrom = '',
+  dateTo = '',
+} = {}) {
+  if (periodType === 'custom') {
+    const startDate = String(dateFrom || '').slice(0, 10)
+    const endDate = String(dateTo || '').slice(0, 10)
+    const fmt = (iso) => {
+      const [y, m, d] = String(iso || '').split('-')
+      return y && m && d ? `${d}/${m}/${y}` : iso
+    }
+    const label = startDate && endDate
+      ? `Rentang (${fmt(startDate)} - ${fmt(endDate)})`
+      : startDate
+        ? `Mulai ${fmt(startDate)}`
+        : endDate
+          ? `Sampai ${fmt(endDate)}`
+          : 'Semua Tanggal'
+    return { periodType: 'custom', startDate, endDate, label }
+  }
+  return resolveAttendancePeriodRange({ periodType, date, month, academicYear })
+}
+
+/**
+ * Rekonsiliasi live kehadiran siswa dari tabel student_attendances untuk satu entri jurnal,
+ * sekaligus menghasilkan daftar siswa yang tidak hadir (Sakit / Izin / Alpa).
+ */
+export function enrichJournalWithLiveAttendance(
+  journal,
+  { kind = 'teaching', studentAttendances = [], studentMap = new Map() } = {}
+) {
+  if (!journal) {
+    return {
+      summary: { hadir: 0, sakit: 0, izin: 0, alpa: 0, source: 'manual', isAttendanceComplete: false },
+      absentStudents: [],
+    }
+  }
+  const date = String(journal.journalDate || '').slice(0, 10)
+  const matchedRows = (studentAttendances || []).filter((a) => {
+    if (a.classId !== journal.classId || a.attendanceDate !== date) return false
+    if (kind === 'homeroom') return a.attendanceMode === 'homeroom_daily'
+    if (journal.scheduleId && a.scheduleId) return a.attendanceMode === 'subject' && a.scheduleId === journal.scheduleId
+    if (journal.subjectId) return a.attendanceMode === 'subject' && a.subjectId === journal.subjectId
+    return a.attendanceMode === 'subject'
+  })
+
+  if (matchedRows.length === 0) {
+    return {
+      summary: journal.attendanceSummary || { hadir: 0, sakit: 0, izin: 0, alpa: 0, source: 'manual', isAttendanceComplete: false },
+      absentStudents: [],
+    }
+  }
+
+  const counts = { hadir: 0, sakit: 0, izin: 0, alpa: 0 }
+  const absentStudents = []
+  matchedRows.forEach((r) => {
+    const key = String(r.status || '').toLowerCase()
+    if (counts[key] !== undefined) counts[key] += 1
+    if (r.status && r.status !== 'Hadir') {
+      const std = studentMap instanceof Map ? studentMap.get(r.studentId) : null
+      absentStudents.push({
+        studentId: r.studentId,
+        name: std?.fullName || 'Siswa',
+        nis: std?.nis || '-',
+        status: r.status,
+        notes: r.notes || '',
+      })
+    }
+  })
+
+  return {
+    summary: {
+      ...(journal.attendanceSummary || {}),
+      ...counts,
+      source: 'auto',
+      isAttendanceComplete: true,
+    },
+    absentStudents,
+  }
+}
 
 export const JOURNAL_PHOTOS_BUCKET = 'journal-photos'
 const ALLOWED_IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp']
@@ -387,10 +486,13 @@ export function exportPersonalJournalPdf({
   yayasanName = '',
   principalName = '',
   yearMonth = '',
+  periodLabel = '',
   teachingJournals = [],
   homeroomJournals = [],
   classMap = new Map(),
   subjectMap = new Map(),
+  studentAttendances = [],
+  studentMap = new Map(),
 }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const kop = resolveOfficialKopData({
@@ -400,11 +502,12 @@ export function exportPersonalJournalPdf({
     unitLabel: unitName,
     principalName,
   })
+  const resolvedPeriodText = periodLabel || formatBulanIndo(yearMonth)
 
   let cursorY = drawOfficialKopSuratPdf(doc, kop)
   cursorY = drawOfficialTitleAndMetaPdf(doc, {
     title: 'BUKU JURNAL HARIAN MENGAJAR GURU & WALI KELAS',
-    subtitle: `Periode: ${formatBulanIndo(yearMonth)}`,
+    subtitle: `Periode: ${resolvedPeriodText}`,
     startY: cursorY,
     metaPairs: [
       { label: 'Nama Guru', value: teacherName || '-' },
@@ -418,35 +521,48 @@ export function exportPersonalJournalPdf({
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(9.5)
     doc.setTextColor(15, 23, 42)
-    doc.text('A. Jurnal Mata Pelajaran', 15, cursorY)
+    doc.text('A. Jurnal Mata Pelajaran (Mendetail)', 15, cursorY)
     autoTable(doc, {
       ...OFFICIAL_PDF_TABLE_STYLES,
       startY: cursorY + 3,
       margin: { left: 15, right: 15 },
       tableWidth: 267,
-      head: [['No', 'Tanggal / Jam', 'Kelas', 'Mata Pelajaran', 'Pelaksanaan, Materi Pokok & Kegiatan', 'Kehadiran (H/S/I/A)', 'Capaian']],
+      head: [['No', 'Tanggal / Jam', 'Kelas', 'Mata Pelajaran', 'Pelaksanaan, Materi, Kegiatan & Kendala', 'Kehadiran & Tidak Hadir', 'Capaian & Pembinaan']],
       body: teachingJournals.map((j, i) => {
-        const att = j.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(j, { kind: 'teaching', studentAttendances, studentMap })
+        const att = live.summary
         const clsName = classMap.get(j.classId)?.name || '-'
         const subName = subjectMap.get(j.subjectId)?.name || '-'
+        const absentText = live.absentStudents.length > 0
+          ? `\n(${live.absentStudents.map((a) => `${a.name}: ${a.status}`).join('; ')})`
+          : ''
+        const detailLines = [
+          `[${j.executionStatus || 'Terlaksana'}] ${j.topic || '-'}`,
+          j.activitiesMethods ? `Kegiatan: ${j.activitiesMethods}` : '',
+          j.notesObstacles ? `Kendala: ${j.notesObstacles}` : '',
+        ].filter(Boolean).join('\n')
+        const capLines = [
+          j.learningOutcome || '-',
+          j.supervisionNote ? `Pembinaan: ${j.supervisionNote}` : '',
+        ].filter(Boolean).join('\n')
         return [
           i + 1,
-          `${j.journalDate}\n${j.timeSlot || '-'}${j.isSubstitute ? '\n(Inval)' : ''}`,
+          `${j.journalDate}\n${j.timeSlot || '-'}${j.isSubstitute ? `\n(Inval: ${j.replacedTeacherName || '-'})` : ''}`,
           clsName,
           subName,
-          `[${j.executionStatus || 'Terlaksana'}] ${j.topic || '-'}${j.activitiesMethods ? `\nKegiatan: ${j.activitiesMethods}` : ''}`,
-          `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}`,
-          j.learningOutcome || '-',
+          detailLines,
+          `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}${absentText}`,
+          capLines,
         ]
       }),
       columnStyles: {
         0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 34, halign: 'center' },
+        1: { cellWidth: 32, halign: 'center' },
         2: { cellWidth: 20, halign: 'center' },
-        3: { cellWidth: 36, halign: 'left' },
-        4: { cellWidth: 111, halign: 'left' },
-        5: { cellWidth: 28, halign: 'center' },
-        6: { cellWidth: 28, halign: 'center' },
+        3: { cellWidth: 34, halign: 'left' },
+        4: { cellWidth: 101, halign: 'left' },
+        5: { cellWidth: 36, halign: 'center' },
+        6: { cellWidth: 34, halign: 'left' },
       },
     })
     cursorY = (doc.lastAutoTable?.finalY || cursorY) + 8
@@ -466,30 +582,35 @@ export function exportPersonalJournalPdf({
       startY: cursorY + 3,
       margin: { left: 15, right: 15 },
       tableWidth: 267,
-      head: [['No', 'Tanggal', 'Kelas', 'Pembiasaan Harian', 'Kondisi Kelas & Catatan Siswa', 'Kehadiran (H/S/I/A)']],
+      head: [['No', 'Tanggal', 'Kelas', 'Pembiasaan Harian', 'Kondisi Kelas, Catatan Siswa & Pembinaan', 'Kehadiran (H/S/I/A)']],
       body: homeroomJournals.map((h, i) => {
-        const att = h.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(h, { kind: 'homeroom', studentAttendances, studentMap })
+        const att = live.summary
         const clsName = classMap.get(h.classId)?.name || '-'
         const habits = [...(h.habituationItems || []), h.additionalHabituation].filter(Boolean).join(', ')
         const sNotes = (h.studentNotes || [])
-          .map((n) => `• ${n.studentName} [${n.category}]: ${n.description}`)
+          .map((n) => `• ${n.studentName} [${n.category}]: ${n.description}${n.followUp ? ` (TL: ${n.followUp})` : ''}`)
           .join('\n')
+        const supLine = h.supervisionNote ? `\n\nPembinaan Kepsek: ${h.supervisionNote}` : ''
+        const absentText = live.absentStudents.length > 0
+          ? `\n(${live.absentStudents.map((a) => `${a.name}: ${a.status}`).join('; ')})`
+          : ''
         return [
           i + 1,
           h.journalDate,
           clsName,
           habits || '-',
-          `${h.classCondition}${sNotes ? `\n\nCatatan Siswa:\n${sNotes}` : ''}`,
-          `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}`,
+          `${h.classCondition}${sNotes ? `\n\nCatatan Siswa:\n${sNotes}` : ''}${supLine}`,
+          `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}${absentText}`,
         ]
       }),
       columnStyles: {
         0: { cellWidth: 10, halign: 'center' },
         1: { cellWidth: 26, halign: 'center' },
         2: { cellWidth: 22, halign: 'center' },
-        3: { cellWidth: 65, halign: 'left' },
-        4: { cellWidth: 116, halign: 'left' },
-        5: { cellWidth: 28, halign: 'center' },
+        3: { cellWidth: 60, halign: 'left' },
+        4: { cellWidth: 113, halign: 'left' },
+        5: { cellWidth: 36, halign: 'center' },
       },
     })
   }
@@ -505,7 +626,8 @@ export function exportPersonalJournalPdf({
   drawPdfPageNumbers(doc)
 
   const safeName = String(teacherName || 'Guru').replace(/[^a-zA-Z0-9]+/g, '_')
-  doc.save(`Jurnal_Mengajar_${safeName}_${yearMonth || 'Semua'}.pdf`)
+  const safePeriod = String(resolvedPeriodText || yearMonth || 'Semua').replace(/[^a-zA-Z0-9]+/g, '_')
+  doc.save(`Jurnal_Mengajar_${safeName}_${safePeriod}.pdf`)
 }
 
 /**
@@ -521,10 +643,13 @@ export function buildPersonalJournalWordHtml({
   yayasanName = '',
   principalName = '',
   yearMonth = '',
+  periodLabel = '',
   teachingJournals = [],
   homeroomJournals = [],
   classMap = new Map(),
   subjectMap = new Map(),
+  studentAttendances = [],
+  studentMap = new Map(),
 }) {
   const kop = resolveOfficialKopData({
     settings: yayasanName ? { ...settings, namaYayasan: yayasanName } : settings,
@@ -533,24 +658,33 @@ export function buildPersonalJournalWordHtml({
     unitLabel: unitName,
     principalName,
   })
+  const resolvedPeriodText = periodLabel || formatBulanIndo(yearMonth)
   const parts = []
 
   if (teachingJournals.length > 0) {
     const rowsHtml = teachingJournals
       .map((j, i) => {
-        const att = j.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(j, { kind: 'teaching', studentAttendances, studentMap })
+        const att = live.summary
         const clsName = classMap.get(j.classId)?.name || '-'
         const subName = subjectMap.get(j.subjectId)?.name || '-'
+        const absentHtml = live.absentStudents.length > 0
+          ? `<br/><span style="color:#475569;font-size:8.5pt;">(${escapeHtml(live.absentStudents.map((a) => `${a.name}: ${a.status}`).join(', '))})</span>`
+          : ''
         return `
           <tr class="${i % 2 === 1 ? 'alt' : ''}">
             <td style="text-align:center;">${i + 1}</td>
-            <td style="text-align:center;">${escapeHtml(j.journalDate)}<br/>${escapeHtml(j.timeSlot || '-')}${j.isSubstitute ? '<br/><b>(Inval)</b>' : ''}</td>
+            <td style="text-align:center;">${escapeHtml(j.journalDate)}<br/>${escapeHtml(j.timeSlot || '-')}${j.isSubstitute ? `<br/><b>(Inval: ${escapeHtml(j.replacedTeacherName || '-')})</b>` : ''}</td>
             <td style="text-align:center;">${escapeHtml(clsName)}</td>
             <td>${escapeHtml(subName)}</td>
             <td><b>[${escapeHtml(j.executionStatus || 'Terlaksana')}]</b> ${escapeHtml(j.topic)}${
               j.activitiesMethods ? `<br/><span style="color:#475569;">Kegiatan: ${escapeHtml(j.activitiesMethods)}</span>` : ''
+            }${
+              j.notesObstacles ? `<br/><span style="color:#b45309;">Kendala: ${escapeHtml(j.notesObstacles)}</span>` : ''
+            }${
+              j.supervisionNote ? `<br/><span style="color:#1e293b;"><b>Pembinaan:</b> ${escapeHtml(j.supervisionNote)}</span>` : ''
             }</td>
-            <td style="text-align:center;">${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}</td>
+            <td style="text-align:center;">${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}${absentHtml}</td>
             <td style="text-align:center;">${escapeHtml(j.learningOutcome || '-')}</td>
           </tr>
         `
@@ -574,7 +708,7 @@ export function buildPersonalJournalWordHtml({
             <th style="text-align:center;">Tanggal / Jam</th>
             <th style="text-align:center;">Kelas</th>
             <th>Mata Pelajaran</th>
-            <th>Pelaksanaan, Materi Pokok &amp; Kegiatan</th>
+            <th>Pelaksanaan, Materi, Kegiatan &amp; Pembinaan</th>
             <th style="text-align:center;">H/S/I/A</th>
             <th style="text-align:center;">Capaian</th>
           </tr>
@@ -587,11 +721,12 @@ export function buildPersonalJournalWordHtml({
   if (homeroomJournals.length > 0) {
     const hRowsHtml = homeroomJournals
       .map((h, i) => {
-        const att = h.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(h, { kind: 'homeroom', studentAttendances, studentMap })
+        const att = live.summary
         const clsName = classMap.get(h.classId)?.name || '-'
         const habits = [...(h.habituationItems || []), h.additionalHabituation].filter(Boolean).join(', ')
         const sNotes = (h.studentNotes || [])
-          .map((n) => `• ${n.studentName} [${n.category}]: ${n.description}`)
+          .map((n) => `• ${escapeHtml(n.studentName)} [${escapeHtml(n.category)}]: ${escapeHtml(n.description)}${n.followUp ? ` (TL: ${escapeHtml(n.followUp)})` : ''}`)
           .join('<br/>')
         return `
           <tr class="${i % 2 === 1 ? 'alt' : ''}">
@@ -599,7 +734,9 @@ export function buildPersonalJournalWordHtml({
             <td style="text-align:center;">${escapeHtml(h.journalDate)}</td>
             <td style="text-align:center;">${escapeHtml(clsName)}</td>
             <td>${escapeHtml(habits || '-')}</td>
-            <td>${escapeHtml(h.classCondition)}${sNotes ? `<br/><br/><b>Catatan Siswa:</b><br/>${sNotes}` : ''}</td>
+            <td>${escapeHtml(h.classCondition)}${sNotes ? `<br/><br/><b>Catatan Siswa:</b><br/>${sNotes}` : ''}${
+              h.supervisionNote ? `<br/><br/><b>Pembinaan Kepsek:</b> ${escapeHtml(h.supervisionNote)}` : ''
+            }</td>
             <td style="text-align:center;">${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}</td>
           </tr>
         `
@@ -622,7 +759,7 @@ export function buildPersonalJournalWordHtml({
             <th style="text-align:center;">Tanggal</th>
             <th style="text-align:center;">Kelas</th>
             <th>Pembiasaan Harian</th>
-            <th>Kondisi Kelas &amp; Catatan Siswa</th>
+            <th>Kondisi Kelas, Catatan Siswa &amp; Pembinaan</th>
             <th style="text-align:center;">H/S/I/A</th>
           </tr>
         </thead>
@@ -635,7 +772,7 @@ export function buildPersonalJournalWordHtml({
   return buildWordHtmlDocument({
     kopData: kop,
     title: 'BUKU JURNAL HARIAN MENGAJAR GURU & WALI KELAS',
-    subtitle: `Periode: ${formatBulanIndo(yearMonth)}`,
+    subtitle: `Periode: ${resolvedPeriodText}`,
     orientation: 'landscape',
     metaPairs: [
       { label: 'Nama Guru', value: teacherName || '-' },
@@ -656,83 +793,146 @@ export function buildPersonalJournalWordHtml({
 }
 
 /**
- * Ekspor Buku Jurnal Mengajar Bulanan Pribadi Guru ke Microsoft Word (.doc) Landscape.
+ * Ekspor Buku Jurnal Mengajar Pribadi Guru ke Microsoft Word (.doc) Landscape.
  */
 export function exportPersonalJournalWord(params) {
   const html = buildPersonalJournalWordHtml(params)
   const safeName = String(params?.teacherName || 'Guru').replace(/[^a-zA-Z0-9]+/g, '_')
+  const safePeriod = String(params?.periodLabel || params?.yearMonth || 'Semua').replace(/[^a-zA-Z0-9]+/g, '_')
   downloadWordDocument({
     html,
-    filename: `Jurnal_Mengajar_${safeName}_${params?.yearMonth || 'Semua'}.doc`,
+    filename: `Jurnal_Mengajar_${safeName}_${safePeriod}.doc`,
   })
 }
 
 /**
  * Membangun struktur data sheet Excel untuk pratinjau di layar maupun ekspor XLSX.
+ * Mendukung mode detail maupun ringkas, periode fleksibel, serta rekonsiliasi siswa tidak hadir.
  */
 export function buildSchoolJournalExcelSheets({
   teachingJournals = [],
   homeroomJournals = [],
   complianceRows = [],
+  unfilledSchedules = [],
   classMap = new Map(),
   subjectMap = new Map(),
+  unitMap = new Map(),
+  studentAttendances = [],
+  studentMap = new Map(),
+  detailMode = 'detailed',
 } = {}) {
   const complianceRowsData = complianceRows.map((c, i) => ({
     No: i + 1,
+    Unit: unitMap.get(c.unitId)?.nama || String(c.unitId || '-').toUpperCase(),
     NIY: c.niy || '-',
     'Nama Guru': c.name,
-    'Total Jadwal Rutin/Minggu': c.weeklySchedules,
+    'Jadwal Rutin/Minggu': c.weeklySchedules,
+    'Target Sesi Periode': c.expectedTeachingSessions ?? c.weeklySchedules,
     'Jurnal Mapel Terisi': c.teachingCount,
-    'Jurnal Wali Kelas Terisi': c.homeroomCount,
+    'Inval/Pengganti': c.substituteCount ?? 0,
+    'Jurnal Wali Kelas': c.homeroomCount,
+    'Sesi Belum Diisi': c.missingTeachingSessions ?? 0,
     'Total Jurnal': c.totalJournals,
+    'Kepatuhan (%)': c.complianceRate != null ? `${c.complianceRate}%` : '-',
+    'Sudah Dibina': c.supervisedCount ?? 0,
   }))
 
-  const mapelRowsData = teachingJournals.map((j, i) => ({
-    No: i + 1,
-    Tanggal: j.journalDate,
-    Jam: j.timeSlot,
-    Guru: j.teacherName,
-    'Inval/Pengganti': j.isSubstitute ? `Ya (${j.replacedTeacherName || '-'})` : 'Tidak',
-    Kelas: classMap.get(j.classId)?.name || '-',
-    'Mata Pelajaran': subjectMap.get(j.subjectId)?.name || '-',
-    Pelaksanaan: j.executionStatus,
-    Materi: j.topic,
-    Capaian: j.learningOutcome,
-    Hadir: j.attendanceSummary?.hadir ?? 0,
-    Sakit: j.attendanceSummary?.sakit ?? 0,
-    Izin: j.attendanceSummary?.izin ?? 0,
-    Alpa: j.attendanceSummary?.alpa ?? 0,
-    'Catatan Pembinaan': j.supervisionNote || '-',
-  }))
+  const mapelRowsData = teachingJournals.map((j, i) => {
+    const live = enrichJournalWithLiveAttendance(j, { kind: 'teaching', studentAttendances, studentMap })
+    const att = live.summary
+    const absentStr = live.absentStudents.map((a) => `${a.name} (${a.status}${a.notes ? `: ${a.notes}` : ''})`).join('; ')
+    const base = {
+      No: i + 1,
+      Unit: unitMap.get(j.unitId)?.nama || String(j.unitId || '-').toUpperCase(),
+      Tanggal: j.journalDate,
+      Jam: j.timeSlot,
+      Guru: j.teacherName,
+      'Inval/Pengganti': j.isSubstitute ? `Ya (${j.replacedTeacherName || '-'})` : 'Tidak',
+      Kelas: classMap.get(j.classId)?.name || '-',
+      'Mata Pelajaran': subjectMap.get(j.subjectId)?.name || '-',
+      Pelaksanaan: j.executionStatus,
+      Materi: j.topic,
+    }
+    if (detailMode === 'detailed') {
+      base['Kegiatan & Metode'] = j.activitiesMethods || '-'
+      base['Kendala / Tindak Lanjut'] = j.notesObstacles || '-'
+    }
+    return {
+      ...base,
+      Capaian: j.learningOutcome,
+      Hadir: att?.hadir ?? 0,
+      Sakit: att?.sakit ?? 0,
+      Izin: att?.izin ?? 0,
+      Alpa: att?.alpa ?? 0,
+      ...(detailMode === 'detailed' ? { 'Siswa Tidak Hadir': absentStr || '-' } : {}),
+      'Catatan Pembinaan': j.supervisionNote || '-',
+      'Pembina / Author': j.noteAuthor || '-',
+    }
+  })
 
-  const waliRowsData = homeroomJournals.map((h, i) => ({
-    No: i + 1,
-    Tanggal: h.journalDate,
-    'Wali Kelas': h.homeroomTeacherName,
-    Kelas: classMap.get(h.classId)?.name || '-',
-    Pembiasaan: (h.habituationItems || []).join(', '),
-    'Kondisi Kelas': h.classCondition,
-    'Jumlah Catatan Siswa': (h.studentNotes || []).length,
-    'Catatan Pembinaan': h.supervisionNote || '-',
-  }))
+  const waliRowsData = homeroomJournals.map((h, i) => {
+    const live = enrichJournalWithLiveAttendance(h, { kind: 'homeroom', studentAttendances, studentMap })
+    const att = live.summary
+    const studentNotesDetail = (h.studentNotes || [])
+      .map((n) => `${n.studentName} [${n.category}]: ${n.description}${n.followUp ? ` (TL: ${n.followUp})` : ''}`)
+      .join(' | ')
+    const base = {
+      No: i + 1,
+      Unit: unitMap.get(h.unitId)?.nama || String(h.unitId || '-').toUpperCase(),
+      Tanggal: h.journalDate,
+      'Wali Kelas': h.homeroomTeacherName,
+      Kelas: classMap.get(h.classId)?.name || '-',
+      Pembiasaan: [...(h.habituationItems || []), h.additionalHabituation].filter(Boolean).join(', '),
+      'Kondisi Kelas': h.classCondition,
+      Hadir: att?.hadir ?? 0,
+      Sakit: att?.sakit ?? 0,
+      Izin: att?.izin ?? 0,
+      Alpa: att?.alpa ?? 0,
+      'Jumlah Catatan Siswa': (h.studentNotes || []).length,
+    }
+    if (detailMode === 'detailed') {
+      base['Rincian Catatan Siswa'] = studentNotesDetail || '-'
+    }
+    base['Catatan Pembinaan'] = h.supervisionNote || '-'
+    return base
+  })
 
-  return [
+  const sheets = [
     {
       name: 'Rekap Kepatuhan',
-      columns: ['No', 'NIY', 'Nama Guru', 'Total Jadwal Rutin/Minggu', 'Jurnal Mapel Terisi', 'Jurnal Wali Kelas Terisi', 'Total Jurnal'],
+      columns: ['No', 'Unit', 'NIY', 'Nama Guru', 'Jadwal Rutin/Minggu', 'Target Sesi Periode', 'Jurnal Mapel Terisi', 'Inval/Pengganti', 'Jurnal Wali Kelas', 'Sesi Belum Diisi', 'Total Jurnal', 'Kepatuhan (%)', 'Sudah Dibina'],
       rows: complianceRowsData,
     },
     {
       name: 'Jurnal Mapel',
-      columns: ['No', 'Tanggal', 'Jam', 'Guru', 'Inval/Pengganti', 'Kelas', 'Mata Pelajaran', 'Pelaksanaan', 'Materi', 'Capaian', 'Hadir', 'Sakit', 'Izin', 'Alpa', 'Catatan Pembinaan'],
+      columns: Object.keys(mapelRowsData[0] || { No: 1, Unit: '', Tanggal: '', Jam: '', Guru: '', 'Inval/Pengganti': '', Kelas: '', 'Mata Pelajaran': '', Pelaksanaan: '', Materi: '', 'Kegiatan & Metode': '', 'Kendala / Tindak Lanjut': '', Capaian: '', Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0, 'Siswa Tidak Hadir': '', 'Catatan Pembinaan': '', 'Pembina / Author': '' }),
       rows: mapelRowsData,
     },
     {
       name: 'Jurnal Wali Kelas',
-      columns: ['No', 'Tanggal', 'Wali Kelas', 'Kelas', 'Pembiasaan', 'Kondisi Kelas', 'Jumlah Catatan Siswa', 'Catatan Pembinaan'],
+      columns: Object.keys(waliRowsData[0] || { No: 1, Unit: '', Tanggal: '', 'Wali Kelas': '', Kelas: '', Pembiasaan: '', 'Kondisi Kelas': '', Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0, 'Jumlah Catatan Siswa': 0, 'Rincian Catatan Siswa': '', 'Catatan Pembinaan': '' }),
       rows: waliRowsData,
     },
   ]
+
+  if (unfilledSchedules.length > 0) {
+    sheets.push({
+      name: 'Jadwal Belum Diisi',
+      columns: ['No', 'Unit', 'Tanggal', 'Hari', 'Jam', 'Guru Pengampu', 'Kelas', 'Mata Pelajaran'],
+      rows: unfilledSchedules.map((sch, i) => ({
+        No: i + 1,
+        Unit: unitMap.get(sch.unitId)?.nama || String(sch.unitId || '-').toUpperCase(),
+        Tanggal: sch.missingDate || '-',
+        Hari: sch.dayName || '-',
+        Jam: `${sch.startTime || ''} - ${sch.endTime || ''}`,
+        'Guru Pengampu': sch.teacherName || '-',
+        Kelas: classMap.get(sch.classId)?.name || '-',
+        'Mata Pelajaran': subjectMap.get(sch.subjectId)?.name || '-',
+      })),
+    })
+  }
+
+  return sheets
 }
 
 /**
@@ -742,23 +942,38 @@ export function exportSchoolJournalExcel({
   teachingJournals = [],
   homeroomJournals = [],
   complianceRows = [],
+  unfilledSchedules = [],
   classMap = new Map(),
   subjectMap = new Map(),
+  unitMap = new Map(),
+  studentAttendances = [],
+  studentMap = new Map(),
+  detailMode = 'detailed',
   yearMonth = '',
+  periodLabel = '',
+  selectedTeacherName = '',
 }) {
   const wb = XLSX.utils.book_new()
   const sheets = buildSchoolJournalExcelSheets({
     teachingJournals,
     homeroomJournals,
     complianceRows,
+    unfilledSchedules,
     classMap,
     subjectMap,
+    unitMap,
+    studentAttendances,
+    studentMap,
+    detailMode,
   })
   sheets.forEach((sh) => {
-    const ws = XLSX.utils.json_to_sheet(sh.rows)
+    const data = sh.rows.length > 0 ? sh.rows : [{ Keterangan: `Tidak ada data pada sheet ${sh.name}` }]
+    const ws = XLSX.utils.json_to_sheet(data)
     XLSX.utils.book_append_sheet(wb, ws, sh.name)
   })
-  XLSX.writeFile(wb, `Rekap_Jurnal_Mengajar_${yearMonth || new Date().toISOString().slice(0, 7)}.xlsx`)
+  const scopeTag = selectedTeacherName ? `${selectedTeacherName.replace(/[^a-zA-Z0-9]+/g, '_')}_` : ''
+  const periodTag = String(periodLabel || yearMonth || new Date().toISOString().slice(0, 7)).replace(/[^a-zA-Z0-9]+/g, '_')
+  XLSX.writeFile(wb, `Rekap_Jurnal_Mengajar_${scopeTag}${periodTag}.xlsx`)
 }
 
 /**
@@ -770,24 +985,34 @@ export function exportSchoolCompliancePdf({
   unitObj = null,
   settings = {},
   yearMonth = '',
+  periodLabel = '',
+  selectedTeacher = null,
+  detailMode = 'detailed',
   complianceRows = [],
   teachingJournals = [],
   homeroomJournals = [],
   classMap = new Map(),
   subjectMap = new Map(),
+  studentAttendances = [],
+  studentMap = new Map(),
   principalName = '',
 }) {
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
   const kop = resolveOfficialKopData({ settings, unitObj, unitId, unitLabel, principalName })
+  const resolvedPeriod = periodLabel || formatBulanIndo(yearMonth)
 
   let cursorY = drawOfficialKopSuratPdf(doc, kop)
   cursorY = drawOfficialTitleAndMetaPdf(doc, {
-    title: 'REKAP KEPATUHAN & JURNAL MENGAJAR GURU',
-    subtitle: `Periode: ${formatBulanIndo(yearMonth)}`,
+    title: selectedTeacher
+      ? 'LAPORAN JURNAL MENGAJAR & KEPATUHAN GURU (INDIVIDUAL)'
+      : 'REKAP KEPATUHAN & JURNAL MENGAJAR GURU',
+    subtitle: `Periode: ${resolvedPeriod}${detailMode === 'detailed' ? ' • Mode Mendetail' : ''}`,
     startY: cursorY,
     metaPairs: [
       { label: 'Unit Sekolah', value: kop.unitNama },
-      { label: 'Total Guru', value: `${complianceRows.length} Orang` },
+      selectedTeacher
+        ? { label: 'Guru / Pegawai', value: `${selectedTeacher.name} (${selectedTeacher.niy || '-'})` }
+        : { label: 'Total Guru', value: `${complianceRows.length} Orang` },
       { label: 'Jurnal Mapel', value: `${teachingJournals.length} Laporan` },
       { label: 'Jurnal Wali', value: `${homeroomJournals.length} Laporan` },
     ],
@@ -803,24 +1028,28 @@ export function exportSchoolCompliancePdf({
       startY: cursorY + 3,
       margin: { left: 15, right: 15 },
       tableWidth: 267,
-      head: [['No', 'NIY', 'Nama Guru / Pegawai', 'Jadwal/Minggu', 'Jurnal Mapel', 'Jurnal Wali', 'Total Jurnal']],
+      head: [['No', 'NIY', 'Nama Guru / Pegawai', 'Jadwal/Mg', 'Target Sesi', 'Jurnal Mapel', 'Jurnal Wali', 'Belum Isi', 'Total & Kepatuhan']],
       body: complianceRows.map((c, i) => [
         i + 1,
         c.niy || '-',
         c.name,
         c.weeklySchedules,
-        c.teachingCount,
+        c.expectedTeachingSessions ?? c.weeklySchedules,
+        `${c.teachingCount}${c.substituteCount ? ` (+${c.substituteCount} inval)` : ''}`,
         c.homeroomCount,
-        c.totalJournals,
+        c.missingTeachingSessions ?? 0,
+        `${c.totalJournals} (${c.complianceRate != null ? `${c.complianceRate}%` : '-'})`,
       ]),
       columnStyles: {
-        0: { cellWidth: 12, halign: 'center' },
-        1: { cellWidth: 34, halign: 'center' },
-        2: { cellWidth: 95, halign: 'left' },
-        3: { cellWidth: 32, halign: 'center' },
-        4: { cellWidth: 32, halign: 'center' },
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 28, halign: 'center' },
+        2: { cellWidth: 73, halign: 'left' },
+        3: { cellWidth: 22, halign: 'center' },
+        4: { cellWidth: 24, halign: 'center' },
         5: { cellWidth: 32, halign: 'center' },
-        6: { cellWidth: 30, halign: 'center', fontStyle: 'bold' },
+        6: { cellWidth: 24, halign: 'center' },
+        7: { cellWidth: 22, halign: 'center' },
+        8: { cellWidth: 32, halign: 'center', fontStyle: 'bold' },
       },
     })
     cursorY = (doc.lastAutoTable?.finalY || cursorY) + 8
@@ -834,33 +1063,46 @@ export function exportSchoolCompliancePdf({
     doc.setTextColor(15, 23, 42)
     doc.setFontSize(9.5)
     doc.setFont('helvetica', 'bold')
-    doc.text('B. Rincian Jurnal Mata Pelajaran', 15, cursorY)
+    doc.text(`B. Rincian Jurnal Mata Pelajaran${detailMode === 'detailed' ? ' (Mendetail)' : ''}`, 15, cursorY)
     autoTable(doc, {
       ...OFFICIAL_PDF_TABLE_STYLES,
       startY: cursorY + 3,
       margin: { left: 15, right: 15 },
       tableWidth: 267,
-      head: [['No', 'Tanggal / Jam', 'Guru', 'Kelas', 'Mata Pelajaran', 'Pelaksanaan & Materi Pokok', 'H/S/I/A']],
+      head: [['No', 'Tanggal / Jam', 'Guru', 'Kelas', 'Mata Pelajaran', 'Pelaksanaan, Materi, Kegiatan & Kendala', 'H/S/I/A & Siswa Absen']],
       body: teachingJournals.map((j, i) => {
-        const att = j.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(j, { kind: 'teaching', studentAttendances, studentMap })
+        const att = live.summary
+        const absentText = detailMode === 'detailed' && live.absentStudents.length > 0
+          ? `\n(${live.absentStudents.map((a) => `${a.name}: ${a.status}`).join('; ')})`
+          : ''
+        const detailText = detailMode === 'detailed'
+          ? [
+              `[${j.executionStatus || 'Terlaksana'}] ${j.topic || '-'}`,
+              j.activitiesMethods ? `Kegiatan: ${j.activitiesMethods}` : '',
+              `Capaian: ${j.learningOutcome || '-'}`,
+              j.notesObstacles ? `Kendala: ${j.notesObstacles}` : '',
+              j.supervisionNote ? `Pembinaan Kepsek: ${j.supervisionNote}` : '',
+            ].filter(Boolean).join('\n')
+          : `[${j.executionStatus || 'Terlaksana'}] ${j.topic || '-'}`
         return [
           i + 1,
           `${j.journalDate}${j.timeSlot ? `\n${j.timeSlot}` : ''}`,
-          j.teacherName || '-',
+          `${j.teacherName || '-'}${j.isSubstitute ? `\n(Inval ${j.replacedTeacherName || '-'})` : ''}`,
           classMap.get(j.classId)?.name || '-',
           subjectMap.get(j.subjectId)?.name || '-',
-          `[${j.executionStatus || 'Terlaksana'}] ${j.topic || '-'}`,
-          `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}`,
+          detailText,
+          `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}${absentText}`,
         ]
       }),
       columnStyles: {
         0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 32, halign: 'center' },
-        2: { cellWidth: 46, halign: 'left' },
+        1: { cellWidth: 28, halign: 'center' },
+        2: { cellWidth: 40, halign: 'left' },
         3: { cellWidth: 20, halign: 'center' },
-        4: { cellWidth: 38, halign: 'left' },
-        5: { cellWidth: 93, halign: 'left' },
-        6: { cellWidth: 28, halign: 'center' },
+        4: { cellWidth: 32, halign: 'left' },
+        5: { cellWidth: 101, halign: 'left' },
+        6: { cellWidth: 36, halign: 'center' },
       },
     })
     cursorY = (doc.lastAutoTable?.finalY || cursorY) + 8
@@ -874,30 +1116,43 @@ export function exportSchoolCompliancePdf({
     doc.setTextColor(15, 23, 42)
     doc.setFontSize(9.5)
     doc.setFont('helvetica', 'bold')
-    doc.text('C. Rincian Jurnal Wali Kelas', 15, cursorY)
+    doc.text(`C. Rincian Jurnal Wali Kelas${detailMode === 'detailed' ? ' (Mendetail)' : ''}`, 15, cursorY)
     autoTable(doc, {
       ...OFFICIAL_PDF_TABLE_STYLES,
       startY: cursorY + 3,
       margin: { left: 15, right: 15 },
       tableWidth: 267,
-      head: [['No', 'Tanggal', 'Wali Kelas', 'Kelas', 'Kondisi Kelas & Pembiasaan', 'H/S/I/A']],
+      head: [['No', 'Tanggal', 'Wali Kelas', 'Kelas', 'Pembiasaan, Kondisi Kelas & Catatan Siswa', 'H/S/I/A']],
       body: homeroomJournals.map((h, i) => {
-        const att = h.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(h, { kind: 'homeroom', studentAttendances, studentMap })
+        const att = live.summary
+        const habits = [...(h.habituationItems || []), h.additionalHabituation].filter(Boolean).join(', ')
+        const sNotes = (h.studentNotes || [])
+          .map((n) => `• ${n.studentName} [${n.category}]: ${n.description}${n.followUp ? ` (TL: ${n.followUp})` : ''}`)
+          .join('\n')
+        const detailBody = detailMode === 'detailed'
+          ? [
+              habits ? `Pembiasaan: ${habits}` : '',
+              `Kondisi: ${h.classCondition || '-'}`,
+              sNotes ? `Catatan Siswa:\n${sNotes}` : '',
+              h.supervisionNote ? `Pembinaan Kepsek: ${h.supervisionNote}` : '',
+            ].filter(Boolean).join('\n')
+          : (h.classCondition || '-')
         return [
           i + 1,
           h.journalDate,
           h.homeroomTeacherName || '-',
           classMap.get(h.classId)?.name || '-',
-          h.classCondition || '-',
+          detailBody,
           `${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}`,
         ]
       }),
       columnStyles: {
         0: { cellWidth: 10, halign: 'center' },
         1: { cellWidth: 26, halign: 'center' },
-        2: { cellWidth: 50, halign: 'left' },
+        2: { cellWidth: 46, halign: 'left' },
         3: { cellWidth: 22, halign: 'center' },
-        4: { cellWidth: 131, halign: 'left' },
+        4: { cellWidth: 135, halign: 'left' },
         5: { cellWidth: 28, halign: 'center' },
       },
     })
@@ -908,12 +1163,14 @@ export function exportSchoolCompliancePdf({
     leftRole: `Kepala ${kop.unitNama},`,
     leftName: kop.principalName,
     rightCity: kop.city,
-    rightRole: 'Admin Akademik / Operator,',
-    rightName: '_______________________',
+    rightRole: selectedTeacher ? 'Guru / Pegawai,' : 'Admin Akademik / Operator,',
+    rightName: selectedTeacher?.name || '_______________________',
   })
   drawPdfPageNumbers(doc)
 
-  doc.save(`Rekap_Jurnal_Sekolah_${yearMonth || 'Bulanan'}.pdf`)
+  const scopeTag = selectedTeacher ? `${String(selectedTeacher.name).replace(/[^a-zA-Z0-9]+/g, '_')}_` : ''
+  const periodTag = String(resolvedPeriod || yearMonth || 'Bulanan').replace(/[^a-zA-Z0-9]+/g, '_')
+  doc.save(`Rekap_Jurnal_Sekolah_${scopeTag}${periodTag}.pdf`)
 }
 
 /**
@@ -925,14 +1182,20 @@ export function buildSchoolComplianceWordHtml({
   unitObj = null,
   settings = {},
   yearMonth = '',
+  periodLabel = '',
+  selectedTeacher = null,
+  detailMode = 'detailed',
   complianceRows = [],
   teachingJournals = [],
   homeroomJournals = [],
   classMap = new Map(),
   subjectMap = new Map(),
+  studentAttendances = [],
+  studentMap = new Map(),
   principalName = '',
 }) {
   const kop = resolveOfficialKopData({ settings, unitObj, unitId, unitLabel, principalName })
+  const resolvedPeriod = periodLabel || formatBulanIndo(yearMonth)
   const sections = []
 
   if (complianceRows.length > 0) {
@@ -944,9 +1207,11 @@ export function buildSchoolComplianceWordHtml({
           <td style="text-align:center;">${escapeHtml(c.niy || '-')}</td>
           <td>${escapeHtml(c.name)}</td>
           <td style="text-align:center;">${c.weeklySchedules}</td>
+          <td style="text-align:center;">${c.expectedTeachingSessions ?? c.weeklySchedules}</td>
           <td style="text-align:center;">${c.teachingCount}</td>
           <td style="text-align:center;">${c.homeroomCount}</td>
-          <td style="text-align:center;font-weight:bold;">${c.totalJournals}</td>
+          <td style="text-align:center;">${c.missingTeachingSessions ?? 0}</td>
+          <td style="text-align:center;font-weight:bold;">${c.totalJournals} (${c.complianceRate != null ? `${c.complianceRate}%` : '-'})</td>
         </tr>
       `,
       )
@@ -955,13 +1220,15 @@ export function buildSchoolComplianceWordHtml({
       <h2 class="sec-title">A. Rekap Kepatuhan Pengisian Jurnal Guru</h2>
       <table class="data-table">
         <colgroup>
-          <col style="width:5%;" />
-          <col style="width:14%;" />
-          <col style="width:35%;" />
+          <col style="width:4%;" />
           <col style="width:12%;" />
+          <col style="width:28%;" />
+          <col style="width:9%;" />
+          <col style="width:9%;" />
+          <col style="width:9%;" />
+          <col style="width:9%;" />
+          <col style="width:9%;" />
           <col style="width:11%;" />
-          <col style="width:11%;" />
-          <col style="width:12%;" />
         </colgroup>
         <thead>
           <tr>
@@ -969,9 +1236,11 @@ export function buildSchoolComplianceWordHtml({
             <th style="text-align:center;">NIY</th>
             <th>Nama Guru / Pegawai</th>
             <th style="text-align:center;">Jadwal/Mg</th>
+            <th style="text-align:center;">Target</th>
             <th style="text-align:center;">Mapel</th>
             <th style="text-align:center;">Wali Kelas</th>
-            <th style="text-align:center;">Total</th>
+            <th style="text-align:center;">Belum Isi</th>
+            <th style="text-align:center;">Total (%)</th>
           </tr>
         </thead>
         <tbody>${cRows}</tbody>
@@ -982,31 +1251,44 @@ export function buildSchoolComplianceWordHtml({
   if (teachingJournals.length > 0) {
     const tRows = teachingJournals
       .map((j, i) => {
-        const att = j.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(j, { kind: 'teaching', studentAttendances, studentMap })
+        const att = live.summary
+        const absentHtml = detailMode === 'detailed' && live.absentStudents.length > 0
+          ? `<br/><span style="color:#475569;font-size:8.5pt;">(${escapeHtml(live.absentStudents.map((a) => `${a.name}: ${a.status}`).join(', '))})</span>`
+          : ''
+        const detailHtml = detailMode === 'detailed'
+          ? `<b>[${escapeHtml(j.executionStatus || 'Terlaksana')}]</b> ${escapeHtml(j.topic || '-')}${
+              j.activitiesMethods ? `<br/><span style="color:#475569;">Kegiatan: ${escapeHtml(j.activitiesMethods)}</span>` : ''
+            }<br/><span style="color:#0f172a;">Capaian: ${escapeHtml(j.learningOutcome || '-')}</span>${
+              j.notesObstacles ? `<br/><span style="color:#b45309;">Kendala: ${escapeHtml(j.notesObstacles)}</span>` : ''
+            }${
+              j.supervisionNote ? `<br/><span style="color:#1e293b;"><b>Pembinaan:</b> ${escapeHtml(j.supervisionNote)}</span>` : ''
+            }`
+          : `<b>[${escapeHtml(j.executionStatus || 'Terlaksana')}]</b> ${escapeHtml(j.topic || '-')}`
         return `
           <tr class="${i % 2 === 1 ? 'alt' : ''}">
             <td style="text-align:center;">${i + 1}</td>
             <td style="text-align:center;">${escapeHtml(j.journalDate)}${j.timeSlot ? `<br/>${escapeHtml(j.timeSlot)}` : ''}</td>
-            <td>${escapeHtml(j.teacherName || '-')}</td>
+            <td>${escapeHtml(j.teacherName || '-')}${j.isSubstitute ? `<br/><b>(Inval: ${escapeHtml(j.replacedTeacherName || '-')})</b>` : ''}</td>
             <td style="text-align:center;">${escapeHtml(classMap.get(j.classId)?.name || '-')}</td>
             <td>${escapeHtml(subjectMap.get(j.subjectId)?.name || '-')}</td>
-            <td><b>[${escapeHtml(j.executionStatus || 'Terlaksana')}]</b> ${escapeHtml(j.topic || '-')}</td>
-            <td style="text-align:center;">${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}</td>
+            <td>${detailHtml}</td>
+            <td style="text-align:center;">${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}${absentHtml}</td>
           </tr>
         `
       })
       .join('')
     sections.push(`
-      <h2 class="sec-title">B. Rincian Jurnal Mata Pelajaran</h2>
+      <h2 class="sec-title">B. Rincian Jurnal Mata Pelajaran${detailMode === 'detailed' ? ' (Mendetail)' : ''}</h2>
       <table class="data-table">
         <colgroup>
           <col style="width:4%;" />
           <col style="width:12%;" />
-          <col style="width:17%;" />
+          <col style="width:16%;" />
           <col style="width:8%;" />
-          <col style="width:14%;" />
+          <col style="width:13%;" />
           <col style="width:34%;" />
-          <col style="width:11%;" />
+          <col style="width:13%;" />
         </colgroup>
         <thead>
           <tr>
@@ -1015,7 +1297,7 @@ export function buildSchoolComplianceWordHtml({
             <th>Guru</th>
             <th style="text-align:center;">Kelas</th>
             <th>Mata Pelajaran</th>
-            <th>Pelaksanaan &amp; Materi Pokok</th>
+            <th>Pelaksanaan, Materi, Kegiatan &amp; Pembinaan</th>
             <th style="text-align:center;">H/S/I/A</th>
           </tr>
         </thead>
@@ -1027,21 +1309,31 @@ export function buildSchoolComplianceWordHtml({
   if (homeroomJournals.length > 0) {
     const hRows = homeroomJournals
       .map((h, i) => {
-        const att = h.attendanceSummary || {}
+        const live = enrichJournalWithLiveAttendance(h, { kind: 'homeroom', studentAttendances, studentMap })
+        const att = live.summary
+        const habits = [...(h.habituationItems || []), h.additionalHabituation].filter(Boolean).join(', ')
+        const sNotes = (h.studentNotes || [])
+          .map((n) => `• ${escapeHtml(n.studentName)} [${escapeHtml(n.category)}]: ${escapeHtml(n.description)}${n.followUp ? ` (TL: ${escapeHtml(n.followUp)})` : ''}`)
+          .join('<br/>')
+        const detailHtml = detailMode === 'detailed'
+          ? `${habits ? `<b>Pembiasaan:</b> ${escapeHtml(habits)}<br/>` : ''}<b>Kondisi:</b> ${escapeHtml(h.classCondition || '-')}${
+              sNotes ? `<br/><br/><b>Catatan Siswa:</b><br/>${sNotes}` : ''
+            }${h.supervisionNote ? `<br/><br/><b>Pembinaan Kepsek:</b> ${escapeHtml(h.supervisionNote)}` : ''}`
+          : escapeHtml(h.classCondition || '-')
         return `
           <tr class="${i % 2 === 1 ? 'alt' : ''}">
             <td style="text-align:center;">${i + 1}</td>
             <td style="text-align:center;">${escapeHtml(h.journalDate)}</td>
             <td>${escapeHtml(h.homeroomTeacherName || '-')}</td>
             <td style="text-align:center;">${escapeHtml(classMap.get(h.classId)?.name || '-')}</td>
-            <td>${escapeHtml(h.classCondition || '-')}</td>
+            <td>${detailHtml}</td>
             <td style="text-align:center;">${att.hadir ?? 0}/${att.sakit ?? 0}/${att.izin ?? 0}/${att.alpa ?? 0}</td>
           </tr>
         `
       })
       .join('')
     sections.push(`
-      <h2 class="sec-title">C. Rincian Jurnal Wali Kelas</h2>
+      <h2 class="sec-title">C. Rincian Jurnal Wali Kelas${detailMode === 'detailed' ? ' (Mendetail)' : ''}</h2>
       <table class="data-table">
         <colgroup>
           <col style="width:4%;" />
@@ -1057,7 +1349,7 @@ export function buildSchoolComplianceWordHtml({
             <th style="text-align:center;">Tanggal</th>
             <th>Wali Kelas</th>
             <th style="text-align:center;">Kelas</th>
-            <th>Kondisi Kelas</th>
+            <th>Pembiasaan, Kondisi Kelas &amp; Catatan Siswa</th>
             <th style="text-align:center;">H/S/I/A</th>
           </tr>
         </thead>
@@ -1069,12 +1361,16 @@ export function buildSchoolComplianceWordHtml({
   const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
   return buildWordHtmlDocument({
     kopData: kop,
-    title: 'REKAP KEPATUHAN & JURNAL MENGAJAR GURU',
-    subtitle: `Periode: ${formatBulanIndo(yearMonth)}`,
+    title: selectedTeacher
+      ? 'LAPORAN JURNAL MENGAJAR & KEPATUHAN GURU (INDIVIDUAL)'
+      : 'REKAP KEPATUHAN & JURNAL MENGAJAR GURU',
+    subtitle: `Periode: ${resolvedPeriod}${detailMode === 'detailed' ? ' • Mode Mendetail' : ''}`,
     orientation: 'landscape',
     metaPairs: [
       { label: 'Unit Sekolah', value: kop.unitNama },
-      { label: 'Total Guru', value: `${complianceRows.length} Orang` },
+      selectedTeacher
+        ? { label: 'Guru / Pegawai', value: `${selectedTeacher.name} (${selectedTeacher.niy || '-'})` }
+        : { label: 'Total Guru', value: `${complianceRows.length} Orang` },
       { label: 'Jurnal Mapel', value: `${teachingJournals.length} Laporan` },
       { label: 'Jurnal Wali', value: `${homeroomJournals.length} Laporan` },
     ],
@@ -1084,8 +1380,8 @@ export function buildSchoolComplianceWordHtml({
       leftRole: `Kepala ${kop.unitNama},`,
       leftName: kop.principalName,
       rightTop: `${kop.city}, ${tglCetak}`,
-      rightRole: 'Admin Akademik / Operator,',
-      rightName: '_______________________',
+      rightRole: selectedTeacher ? 'Guru / Pegawai,' : 'Admin Akademik / Operator,',
+      rightName: selectedTeacher?.name || '_______________________',
     },
   })
 }
@@ -1095,8 +1391,10 @@ export function buildSchoolComplianceWordHtml({
  */
 export function exportSchoolComplianceWord(params) {
   const html = buildSchoolComplianceWordHtml(params)
+  const scopeTag = params?.selectedTeacher ? `${String(params.selectedTeacher.name).replace(/[^a-zA-Z0-9]+/g, '_')}_` : ''
+  const periodTag = String(params?.periodLabel || params?.yearMonth || 'Bulanan').replace(/[^a-zA-Z0-9]+/g, '_')
   downloadWordDocument({
     html,
-    filename: `Rekap_Jurnal_Sekolah_${params?.yearMonth || 'Bulanan'}.doc`,
+    filename: `Rekap_Jurnal_Sekolah_${scopeTag}${periodTag}.doc`,
   })
 }

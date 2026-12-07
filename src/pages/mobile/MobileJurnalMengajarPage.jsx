@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
 import DocumentPreviewPanel from '../../components/DocumentPreviewPanel.jsx'
@@ -24,6 +24,7 @@ import {
 } from '../../store/simPresStore.jsx'
 import {
   DAYS_OF_WEEK,
+  DEFAULT_ACADEMIC_YEAR,
   JOURNAL_EXECUTION_STATUSES,
   JOURNAL_LEARNING_OUTCOMES,
   HOMEROOM_HABITUATION_DEFAULTS,
@@ -31,6 +32,8 @@ import {
 } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
 import {
+  JOURNAL_PERIOD_OPTIONS,
+  resolveJournalPeriodRange,
   compressJournalPhoto,
   uploadJournalPhoto,
   exportPersonalJournalPdf,
@@ -85,6 +88,7 @@ function emptyHomeroomForm(defaultDate, classId, unitId) {
 
 function MobileJurnalMengajarPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { state, dispatch } = useSimPres()
   const staff = selectSelfStaff(state)
   const currentUser = selectCurrentUser(state)
@@ -95,27 +99,37 @@ function MobileJurnalMengajarPage() {
   const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
+  const initialTabParam = searchParams.get('tab')
+  const initialDateParam = searchParams.get('date')
+  const initialClassParam = searchParams.get('classId')
+  const initialScheduleParam = searchParams.get('scheduleId')
+
   const initialTab = useMemo(() => {
+    if (initialTabParam === 'homeroom' && (detectedMode === 'homeroom_only' || detectedMode === 'both')) return 'homeroom'
+    if (initialTabParam === 'subject' && detectedMode !== 'homeroom_only') return 'subject'
     if (detectedMode === 'homeroom_only') return 'homeroom'
     return 'subject'
-  }, [detectedMode])
+  }, [detectedMode, initialTabParam])
 
   const [activeTab, setActiveTab] = useState(initialTab)
-  const [selectedDate, setSelectedDate] = useState(today)
+  const [selectedDate, setSelectedDate] = useState(() => initialDateParam || today)
 
   // Sheet form Mapel
   const [subjectFormOpen, setSubjectFormOpen] = useState(false)
-  const [subjectForm, setSubjectForm] = useState(() => emptySubjectForm(today, staff, staff?.unitId))
+  const [subjectForm, setSubjectForm] = useState(() => emptySubjectForm(initialDateParam || today, staff, staff?.unitId))
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
 
   // Form Wali Kelas
-  const [selectedHomeroomClassId, setSelectedHomeroomClassId] = useState(() => homeroomClasses[0]?.id || '')
+  const [selectedHomeroomClassId, setSelectedHomeroomClassId] = useState(() => initialClassParam || homeroomClasses[0]?.id || '')
   const [homeroomForm, setHomeroomForm] = useState(() =>
-    emptyHomeroomForm(today, homeroomClasses[0]?.id || '', staff?.unitId),
+    emptyHomeroomForm(initialDateParam || today, initialClassParam || homeroomClasses[0]?.id || '', staff?.unitId),
   )
 
   // Filter Riwayat & Cetak
+  const [historyPeriodType, setHistoryPeriodType] = useState('monthly')
+  const [historyRefDate, setHistoryRefDate] = useState(today)
   const [historyMonth, setHistoryMonth] = useState(currentMonth)
+  const [historyAcademicYear, setHistoryAcademicYear] = useState(DEFAULT_ACADEMIC_YEAR)
   const [historyType, setHistoryType] = useState('all')
   const [historyClassId, setHistoryClassId] = useState('all')
   const [previewFormat, setPreviewFormat] = useState(null) // null | 'word' | 'pdf'
@@ -503,6 +517,17 @@ function MobileJurnalMengajarPage() {
     toast.success('Jurnal berhasil dihapus')
   }
 
+  const historyPeriodRange = useMemo(
+    () =>
+      resolveJournalPeriodRange({
+        periodType: historyPeriodType,
+        date: historyRefDate,
+        month: historyMonth,
+        academicYear: historyAcademicYear,
+      }),
+    [historyPeriodType, historyRefDate, historyMonth, historyAcademicYear],
+  )
+
   const filteredHistory = useMemo(() => {
     const combined = []
     if (historyType === 'all' || historyType === 'teaching') {
@@ -513,20 +538,28 @@ function MobileJurnalMengajarPage() {
     }
     return combined
       .filter((item) => {
-        if (historyMonth && !String(item.journalDate || '').startsWith(historyMonth)) return false
+        const d = String(item.journalDate || '').slice(0, 10)
+        if (historyPeriodRange.startDate && d < historyPeriodRange.startDate) return false
+        if (historyPeriodRange.endDate && d > historyPeriodRange.endDate) return false
         if (historyClassId !== 'all' && item.classId !== historyClassId) return false
         return true
       })
       .sort((a, b) => String(b.journalDate).localeCompare(String(a.journalDate)))
-  }, [myTeachingJournals, myHomeroomJournals, historyType, historyMonth, historyClassId])
+  }, [myTeachingJournals, myHomeroomJournals, historyType, historyPeriodRange, historyClassId])
 
   const personalExportPayload = useMemo(() => {
-    const tList = myTeachingJournals.filter((j) =>
-      historyMonth ? String(j.journalDate || '').startsWith(historyMonth) : true,
-    )
-    const hList = myHomeroomJournals.filter((h) =>
-      historyMonth ? String(h.journalDate || '').startsWith(historyMonth) : true,
-    )
+    const tList = myTeachingJournals.filter((j) => {
+      const d = String(j.journalDate || '').slice(0, 10)
+      if (historyPeriodRange.startDate && d < historyPeriodRange.startDate) return false
+      if (historyPeriodRange.endDate && d > historyPeriodRange.endDate) return false
+      return true
+    })
+    const hList = myHomeroomJournals.filter((h) => {
+      const d = String(h.journalDate || '').slice(0, 10)
+      if (historyPeriodRange.startDate && d < historyPeriodRange.startDate) return false
+      if (historyPeriodRange.endDate && d > historyPeriodRange.endDate) return false
+      return true
+    })
     const unitObj = unitMap.get(staff?.unitId || 'sd')
     return {
       teacherName: staff?.name || currentUser?.name || 'Guru',
@@ -537,12 +570,18 @@ function MobileJurnalMengajarPage() {
       unitName: unitObj?.nama || unitObj?.name || 'SDIT Attin Sumbar',
       principalName: unitObj?.kepalaSekolah || '',
       yearMonth: historyMonth || currentMonth,
+      periodLabel: historyPeriodRange.label,
       teachingJournals: tList,
       homeroomJournals: hList,
       classMap,
       subjectMap,
+      studentAttendances: state.studentAttendances || [],
+      studentMap: new Map((state.students || []).map((s) => [s.id, s])),
     }
-  }, [myTeachingJournals, myHomeroomJournals, historyMonth, currentMonth, unitMap, staff, currentUser, state.settings, classMap, subjectMap])
+  }, [
+    myTeachingJournals, myHomeroomJournals, historyPeriodRange, historyMonth, currentMonth,
+    unitMap, staff, currentUser, state.settings, state.studentAttendances, state.students, classMap, subjectMap,
+  ])
 
   const togglePersonalPreview = (fmt) => {
     if (personalExportPayload.teachingJournals.length === 0 && personalExportPayload.homeroomJournals.length === 0) {
@@ -798,7 +837,17 @@ function MobileJurnalMengajarPage() {
                       {homeroomForm.attendanceSummary?.isAttendanceComplete ? (
                         <Badge variant="success">Otomatis</Badge>
                       ) : (
-                        <Button size="sm" onClick={() => navigate('/mobile/kehadiran-siswa')}>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            const qs = new URLSearchParams({
+                              mode: 'homeroom_daily',
+                              date: selectedDate,
+                              classId: activeHomeroomClass?.id || '',
+                            })
+                            navigate(`/mobile/kehadiran-siswa?${qs.toString()}`)
+                          }}
+                        >
                           Isi Absensi
                         </Button>
                       )}
@@ -1070,14 +1119,53 @@ function MobileJurnalMengajarPage() {
                   </Button>
                 </div>
               </div>
+              <div className="flex flex-wrap gap-1.5">
+                {JOURNAL_PERIOD_OPTIONS.filter((p) => p.value !== 'custom').map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    onClick={() => setHistoryPeriodType(p.value)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                      historyPeriodType === p.value
+                        ? 'bg-[#323d8f] text-white border-[#323d8f]'
+                        : 'bg-background text-muted-foreground border-border'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                <Input
-                  type="month"
-                  value={historyMonth}
-                  onChange={(e) => setHistoryMonth(e.target.value)}
-                  aria-label="Filter bulan riwayat"
-                  className="col-span-2"
-                />
+                {(historyPeriodType === 'daily' || historyPeriodType === 'weekly') && (
+                  <Input
+                    type="date"
+                    value={historyRefDate}
+                    onChange={(e) => setHistoryRefDate(e.target.value)}
+                    aria-label="Filter tanggal riwayat"
+                    className="col-span-2"
+                  />
+                )}
+                {historyPeriodType === 'monthly' && (
+                  <Input
+                    type="month"
+                    value={historyMonth}
+                    onChange={(e) => setHistoryMonth(e.target.value)}
+                    aria-label="Filter bulan riwayat"
+                    className="col-span-2"
+                  />
+                )}
+                {(historyPeriodType === 'semester_ganjil' || historyPeriodType === 'semester_genap') && (
+                  <Select
+                    value={historyAcademicYear}
+                    onChange={(e) => setHistoryAcademicYear(e.target.value)}
+                    aria-label="Filter tahun ajaran riwayat"
+                    className="col-span-2"
+                  >
+                    {['2025/2026', '2026/2027', '2027/2028'].map((ay) => (
+                      <option key={ay} value={ay}>TA {ay}</option>
+                    ))}
+                  </Select>
+                )}
                 <Select value={historyType} onChange={(e) => setHistoryType(e.target.value)}>
                   <option value="all">Semua Jenis</option>
                   <option value="teaching">Jurnal Mapel</option>
@@ -1411,7 +1499,13 @@ function MobileJurnalMengajarPage() {
                       size="sm"
                       onClick={() => {
                         setSubjectFormOpen(false)
-                        navigate('/mobile/kehadiran-siswa')
+                        const qs = new URLSearchParams({
+                          mode: 'subject',
+                          date: subjectForm.journalDate || selectedDate,
+                          classId: subjectForm.classId || '',
+                          scheduleId: subjectForm.scheduleId || '',
+                        })
+                        navigate(`/mobile/kehadiran-siswa?${qs.toString()}`)
                       }}
                     >
                       Isi Kehadiran

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
 import DocumentPreviewPanel from '../../components/DocumentPreviewPanel.jsx'
@@ -11,8 +11,14 @@ import { Input, Select } from '@/components/ui/input'
 import {
   useSimPres,
   selectSelfStaff,
+  selectCurrentUserRole,
   selectTeacherHomeroomClasses,
   selectTeacherSchedules,
+  selectScopedClasses,
+  selectScopedSchedules,
+  ROLE_ADMIN_UNIT,
+  ROLE_KEPALA_SEKOLAH,
+  ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
 import { STUDENT_ATTENDANCE_STATUSES, DEFAULT_ACADEMIC_YEAR } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
@@ -59,9 +65,20 @@ const STATUS_STYLE = {
  */
 function MobileKehadiranSiswaPage() {
   const { state, dispatch } = useSimPres()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const staff = selectSelfStaff(state)
-  const homeroomClasses = selectTeacherHomeroomClasses(state)
-  const mySchedules = selectTeacherSchedules(state)
+  const currentRole = selectCurrentUserRole(state)
+  const isUnitManager = [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(currentRole)
+
+  const personalHomerooms = selectTeacherHomeroomClasses(state)
+  const personalSchedules = selectTeacherSchedules(state)
+  const unitClasses = selectScopedClasses(state).filter((c) => c.isActive !== false)
+  const unitSchedules = selectScopedSchedules(state)
+
+  // Pimpinan & Admin Unit dapat mengelola seluruh kelas/jadwal unitnya bila belum memiliki penugasan pribadi
+  const homeroomClasses = personalHomerooms.length > 0 ? personalHomerooms : (isUnitManager ? unitClasses : [])
+  const mySchedules = personalSchedules.length > 0 ? personalSchedules : (isUnitManager ? unitSchedules : [])
 
   const hasHomeroom = homeroomClasses.length > 0
   const hasSubjectSchedules = mySchedules.length > 0
@@ -69,14 +86,24 @@ function MobileKehadiranSiswaPage() {
   const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
-  const [mode, setMode] = useState(() => (hasHomeroom ? 'homeroom_daily' : 'subject'))
+  const initialModeParam = searchParams.get('mode')
+  const initialDateParam = searchParams.get('date')
+  const initialClassParam = searchParams.get('classId')
+  const initialScheduleParam = searchParams.get('scheduleId')
+
+  const [mode, setMode] = useState(() => {
+    if (initialModeParam === 'subject' && hasSubjectSchedules) return 'subject'
+    if (initialModeParam === 'homeroom_daily' && hasHomeroom) return 'homeroom_daily'
+    return hasHomeroom ? 'homeroom_daily' : 'subject'
+  })
   const [activeSection, setActiveSection] = useState('input') // 'input' | 'recap'
   const [viewLayout, setViewLayout] = useState('table') // 'table' | 'card'
-  const [attendanceDate, setAttendanceDate] = useState(today)
-  const [selectedHomeroomClassId, setSelectedHomeroomClassId] = useState(() => homeroomClasses[0]?.id || '')
-  const [selectedScheduleId, setSelectedScheduleId] = useState(() => mySchedules[0]?.id || '')
+  const [attendanceDate, setAttendanceDate] = useState(() => initialDateParam || today)
+  const [selectedHomeroomClassId, setSelectedHomeroomClassId] = useState(() => initialClassParam || homeroomClasses[0]?.id || '')
+  const [selectedScheduleId, setSelectedScheduleId] = useState(() => initialScheduleParam || mySchedules[0]?.id || '')
   const [draftMap, setDraftMap] = useState({})
   const [expandedNotes, setExpandedNotes] = useState({})
+  const [savedBannerVisible, setSavedBannerVisible] = useState(false)
 
   // State Rekap & Unduh Periode
   const [periodType, setPeriodType] = useState('daily')
@@ -236,6 +263,7 @@ function MobileKehadiranSiswaPage() {
     })
 
     dispatch({ type: 'UPSERT_STUDENT_ATTENDANCES', payload: records })
+    setSavedBannerVisible(true)
     if (uncheckedConvertedCount > 0) {
       toast.success(
         `Kehadiran ${records.length} siswa disimpan (${uncheckedConvertedCount} tanpa centang dicatat Alpa)`,
@@ -751,6 +779,35 @@ function MobileKehadiranSiswaPage() {
                     <Icon name="save" className="text-[18px]" />
                     <span>Simpan Kehadiran ({classStudents.length} Siswa)</span>
                   </Button>
+                )}
+
+                {savedBannerVisible && (
+                  <Card className="p-3.5 border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/30 flex items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                        Absensi Tersimpan &amp; Siap untuk Jurnal
+                      </p>
+                      <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                        Angka H/S/I/A otomatis ditarik ke Jurnal Mengajar sesi ini.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const tab = mode === 'homeroom_daily' ? 'homeroom' : 'subject'
+                        const qs = new URLSearchParams({
+                          date: attendanceDate,
+                          tab,
+                          classId: activeClassId || '',
+                          scheduleId: activeSchedule?.id || '',
+                        })
+                        navigate(`/mobile/jurnal-mengajar?${qs.toString()}`)
+                      }}
+                      className="shrink-0"
+                    >
+                      Lanjut Isi Jurnal →
+                    </Button>
+                  </Card>
                 )}
               </div>
             )}

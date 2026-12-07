@@ -18,6 +18,7 @@ import {
 import { DEFAULT_ACADEMIC_YEAR } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import UnitFilterBar from '../../components/UnitFilterBar.jsx'
 
 function AkademikKelasPage() {
   const { state, dispatch } = useSimPres()
@@ -211,6 +212,12 @@ function AkademikKelasPage() {
           )}
         </div>
       </div>
+
+      {/* Unit Filter Bar (Superadmin interaktif / Unit terkunci) */}
+      <UnitFilterBar
+        items={state.classes || []}
+        countLabel="kelas"
+      />
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-3.5 shadow-2xs">

@@ -21,6 +21,7 @@ import {
   parseStudentsSpreadsheet,
 } from '../../services/schoolModulesService.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import UnitFilterBar from '../../components/UnitFilterBar.jsx'
 
 function DataSiswaPage() {
   const { state, dispatch } = useSimPres()
@@ -286,6 +287,13 @@ function DataSiswaPage() {
           )}
         </div>
       </div>
+
+      {/* Unit Filter Bar (Superadmin interaktif / Unit terkunci) */}
+      <UnitFilterBar
+        items={state.students || []}
+        countLabel="siswa"
+        onUnitChange={() => setFilterClassId('all')}
+      />
 
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-3.5 shadow-2xs">

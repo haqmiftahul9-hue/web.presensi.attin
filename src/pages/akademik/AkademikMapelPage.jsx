@@ -15,6 +15,7 @@ import {
 } from '../../store/simPresStore.jsx'
 import { newRecordId } from '../../services/schoolModulesService.js'
 import ConfirmDialog from '../../components/ConfirmDialog.jsx'
+import UnitFilterBar from '../../components/UnitFilterBar.jsx'
 
 function AkademikMapelPage() {
   const { state, dispatch } = useSimPres()
@@ -175,6 +176,12 @@ function AkademikMapelPage() {
           )}
         </div>
       </div>
+
+      {/* Unit Filter Bar (Superadmin interaktif / Unit terkunci) */}
+      <UnitFilterBar
+        items={state.subjects || []}
+        countLabel="mapel"
+      />
 
       {/* Search */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-3.5 shadow-2xs">

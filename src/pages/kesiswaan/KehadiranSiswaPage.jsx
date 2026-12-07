@@ -1,8 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 import DocumentPreviewPanel from '../../components/DocumentPreviewPanel.jsx'
+import UnitFilterBar from '../../components/UnitFilterBar.jsx'
+import { DEFAULT_ACADEMIC_YEAR, STUDENT_ATTENDANCE_STATUSES } from '../../data/academicStudentSeed.js'
+import { newRecordId } from '../../services/schoolModulesService.js'
+import { JOURNAL_PERIOD_OPTIONS, resolveJournalPeriodRange } from '../../services/journalService.js'
 import {
+  buildStudentAttendanceRecap,
+  exportStudentAttendanceRecapExcel,
+  exportStudentAttendanceRecapPdf,
+  exportStudentAttendanceRecapWord,
+  buildStudentAttendanceRecapWordHtml,
+  buildStudentAttendanceRecapExcelSheets,
   exportStudentAttendanceLogPdf,
   exportStudentAttendanceLogWord,
   buildStudentAttendanceLogWordHtml,
@@ -10,54 +20,292 @@ import {
 } from '../../services/studentAttendanceRecapService.js'
 import {
   useSimPres,
+  ALL_UNITS,
+  hasPermission,
+  addActivityLog,
+  selectCurrentUser,
+  selectCurrentUserRole,
+  selectSelfStaff,
+  selectActiveUnitId,
+  selectActiveUnitLabel,
   selectScopedStudentAttendances,
   selectScopedClasses,
   selectScopedStudents,
   selectScopedSubjects,
-  selectActiveUnitLabel,
+  selectScopedSchedules,
+  selectScopedStaff,
 } from '../../store/simPresStore.jsx'
 
 function KehadiranSiswaPage() {
-  const { state } = useSimPres()
+  const { state, dispatch } = useSimPres()
+  const currentUser = selectCurrentUser(state)
+  const currentRole = selectCurrentUserRole(state)
+  const selfStaff = selectSelfStaff(state)
+  const activeUnitId = selectActiveUnitId(state)
+  const unitLabel = selectActiveUnitLabel(state)
+
   const attendances = selectScopedStudentAttendances(state)
   const classes = selectScopedClasses(state)
   const students = selectScopedStudents(state)
   const subjects = selectScopedSubjects(state)
-  const unitLabel = selectActiveUnitLabel(state)
+  const schedules = selectScopedSchedules(state)
+  const scopedStaff = selectScopedStaff(state).filter((s) => s.status === 'Aktif')
 
-  const [filterDate, setFilterDate] = useState('')
-  const [filterClassId, setFilterClassId] = useState('all')
-  const [filterMode, setFilterMode] = useState('all') // 'all' | 'homeroom_daily' | 'subject'
+  const canManageAttendance =
+    hasPermission(state, currentRole, 'kesiswaanKehadiran', 'edit') ||
+    hasPermission(state, currentRole, 'kesiswaanKehadiran', 'add')
+
+  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const currentMonth = useMemo(() => today.slice(0, 7), [today])
+
+  const [activeTab, setActiveTab] = useState('recap') // 'recap' | 'logs' | 'input'
+
+  // Periode terpadu (Harian, Mingguan, Bulanan, Sem. Ganjil, Sem. Genap, Kustom)
+  const [periodType, setPeriodType] = useState('monthly')
+  const [refDate, setRefDate] = useState(today)
+  const [refMonth, setRefMonth] = useState(currentMonth)
+  const [academicYear, setAcademicYear] = useState(DEFAULT_ACADEMIC_YEAR)
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+
+  // Filters
+  const [filterClassId, setFilterClassId] = useState(() => classes[0]?.id || 'all')
+  const [filterMode, setFilterMode] = useState('homeroom_daily') // 'all' | 'homeroom_daily' | 'subject'
+  const [filterSubjectId, setFilterSubjectId] = useState('all')
+  const [filterTeacherId, setFilterTeacherId] = useState('all')
   const [filterStatus, setFilterStatus] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
   const [previewFormat, setPreviewFormat] = useState(null) // null | 'excel' | 'word' | 'pdf'
+
+  // State Input / Koreksi Presensi Unit (Kepsek / Admin Unit / Superadmin)
+  const [inputClassId, setInputClassId] = useState(() => classes[0]?.id || '')
+  const [inputMode, setInputMode] = useState('homeroom_daily')
+  const [inputScheduleId, setInputScheduleId] = useState('')
+  const [inputDate, setInputDate] = useState(today)
+  const [draftMap, setDraftMap] = useState({})
+
+  useEffect(() => {
+    if (classes.length > 0) {
+      if (filterClassId !== 'all' && !classes.some((c) => c.id === filterClassId)) {
+        setFilterClassId(classes[0].id)
+      }
+      if (!inputClassId || !classes.some((c) => c.id === inputClassId)) {
+        setInputClassId(classes[0].id)
+      }
+    } else {
+      setInputClassId('')
+    }
+  }, [classes, filterClassId, inputClassId])
 
   const studentMap = useMemo(() => new Map((state.students || []).map((s) => [s.id, s])), [state.students])
   const classMap = useMemo(() => new Map((state.classes || []).map((c) => [c.id, c])), [state.classes])
   const subjectMap = useMemo(() => new Map((state.subjects || []).map((s) => [s.id, s])), [state.subjects])
+  const unitMap = useMemo(() => new Map((state.units || []).map((u) => [u.id, u])), [state.units])
 
-  const filtered = useMemo(() => {
+  const academicYearOptions = useMemo(() => {
+    const set = new Set([DEFAULT_ACADEMIC_YEAR, '2025/2026', '2026/2027', '2027/2028'])
+    classes.forEach((c) => {
+      if (c.academicYear) set.add(c.academicYear)
+    })
+    return Array.from(set).sort()
+  }, [classes])
+
+  const periodRange = useMemo(
+    () =>
+      resolveJournalPeriodRange({
+        periodType,
+        date: refDate,
+        month: refMonth,
+        academicYear,
+        dateFrom,
+        dateTo,
+      }),
+    [periodType, refDate, refMonth, academicYear, dateFrom, dateTo],
+  )
+
+  const filteredLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
     return attendances
       .filter((a) => {
-        if (filterDate && a.attendanceDate !== filterDate) return false
+        if (periodRange.startDate && a.attendanceDate < periodRange.startDate) return false
+        if (periodRange.endDate && a.attendanceDate > periodRange.endDate) return false
         if (filterClassId !== 'all' && a.classId !== filterClassId) return false
         if (filterMode !== 'all' && a.attendanceMode !== filterMode) return false
+        if (filterSubjectId !== 'all' && a.subjectId !== filterSubjectId) return false
+        if (filterTeacherId !== 'all' && String(a.recordedByStaffId) !== String(filterTeacherId)) return false
         if (filterStatus !== 'all' && a.status !== filterStatus) return false
+        if (q) {
+          const std = studentMap.get(a.studentId)
+          const hay = [std?.fullName, std?.nis, classMap.get(a.classId)?.name, a.recordedByName, a.notes]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+          if (!hay.includes(q)) return false
+        }
         return true
       })
       .sort((a, b) => String(b.attendanceDate).localeCompare(String(a.attendanceDate)))
-  }, [attendances, filterDate, filterClassId, filterMode, filterStatus])
+  }, [
+    attendances, periodRange, filterClassId, filterMode, filterSubjectId,
+    filterTeacherId, filterStatus, searchQuery, studentMap, classMap,
+  ])
 
   const summary = useMemo(() => {
     const count = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }
-    filtered.forEach((r) => {
+    filteredLogs.forEach((r) => {
       if (count[r.status] !== undefined) count[r.status] += 1
     })
     return count
-  }, [filtered])
+  }, [filteredLogs])
 
+  // Rekap Matriks per Kelas
+  const recapTargetClassId = filterClassId !== 'all' ? filterClassId : (classes[0]?.id || '')
+  const recapClassObj = classMap.get(recapTargetClassId) || null
+  const recapMode = filterMode === 'subject' ? 'subject' : 'homeroom_daily'
+
+  const recap = useMemo(
+    () =>
+      buildStudentAttendanceRecap({
+        students,
+        attendances,
+        classId: recapTargetClassId,
+        mode: recapMode,
+        subjectId: filterSubjectId !== 'all' ? filterSubjectId : null,
+        periodType: periodType === 'custom' ? 'monthly' : periodType,
+        startDate: periodRange.startDate,
+        endDate: periodRange.endDate,
+      }),
+    [students, attendances, recapTargetClassId, recapMode, filterSubjectId, periodType, periodRange],
+  )
+
+  const warningStudents = useMemo(
+    () => recap.rows.filter((r) => r.totalRecorded > 0 && (r.alpa >= 3 || r.attendancePct < 80)),
+    [recap.rows],
+  )
+
+  const resolveUnitExportCtx = (targetClass = null) => {
+    const unitId = targetClass?.unitId || (activeUnitId !== ALL_UNITS ? activeUnitId : (currentUser?.unitId || 'all'))
+    const unitObj = unitId !== 'all' ? unitMap.get(unitId) : null
+    return { unitId, unitObj, settings: state.settings }
+  }
+
+  const recapMeta = useMemo(() => {
+    const ctx = resolveUnitExportCtx(recapClassObj)
+    const subName = filterSubjectId !== 'all' ? subjectMap.get(filterSubjectId)?.name : 'Semua Mapel'
+    return {
+      className: recapClassObj?.name || '-',
+      subjectOrModeLabel: recapMode === 'homeroom_daily' ? 'Harian Wali Kelas' : `Mapel: ${subName}`,
+      periodType,
+      periodLabel: periodRange.label,
+      startDate: periodRange.startDate,
+      endDate: periodRange.endDate,
+      teacherName: recapClassObj?.homeroomTeacherName || currentUser?.name || 'Pimpinan / Admin Unit',
+      unitName: ctx.unitObj?.nama || unitLabel,
+      principalName: ctx.unitObj?.kepalaSekolah || '',
+      ...ctx,
+    }
+  }, [recapClassObj, recapMode, filterSubjectId, subjectMap, periodType, periodRange, currentUser?.name, unitLabel, activeUnitId, unitMap, state.settings])
+
+  // Input / Koreksi Presensi Unit
+  const inputClassSchedules = useMemo(
+    () => schedules.filter((sch) => sch.classId === inputClassId),
+    [schedules, inputClassId],
+  )
+
+  useEffect(() => {
+    if (inputMode === 'subject') {
+      if (!inputScheduleId || !inputClassSchedules.some((s) => s.id === inputScheduleId)) {
+        setInputScheduleId(inputClassSchedules[0]?.id || '')
+      }
+    }
+  }, [inputMode, inputClassSchedules, inputScheduleId])
+
+  const activeInputSchedule = useMemo(
+    () => inputClassSchedules.find((s) => s.id === inputScheduleId) || null,
+    [inputClassSchedules, inputScheduleId],
+  )
+
+  const inputClassStudents = useMemo(
+    () =>
+      students
+        .filter((s) => s.classId === inputClassId && s.status === 'Aktif')
+        .sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), 'id')),
+    [students, inputClassId],
+  )
+
+  useEffect(() => {
+    const next = {}
+    inputClassStudents.forEach((std) => {
+      const existing = attendances.find((a) => {
+        if (a.studentId !== std.id || a.attendanceDate !== inputDate) return false
+        if (inputMode === 'homeroom_daily') return a.attendanceMode === 'homeroom_daily'
+        return a.attendanceMode === 'subject' && a.scheduleId === activeInputSchedule?.id
+      })
+      next[std.id] = {
+        status: existing?.status || 'Hadir',
+        notes: existing?.notes || '',
+        existingId: existing?.id || null,
+      }
+    })
+    setDraftMap(next)
+  }, [inputClassStudents, attendances, inputDate, inputMode, activeInputSchedule?.id])
+
+  const handleSaveUnitAttendance = () => {
+    if (!canManageAttendance) return
+    if (!inputClassId || inputClassStudents.length === 0) {
+      toast.error('Tidak ada siswa aktif pada kelas terpilih.')
+      return
+    }
+    if (inputMode === 'subject' && !activeInputSchedule) {
+      toast.error('Pilih jadwal mata pelajaran untuk kelas ini terlebih dahulu.')
+      return
+    }
+    const cls = classMap.get(inputClassId)
+    const records = inputClassStudents.map((std) => {
+      const d = draftMap[std.id] || { status: 'Hadir', notes: '' }
+      return {
+        id: d.existingId || newRecordId('satt'),
+        unitId: cls?.unitId || std.unitId || currentUser?.unitId || 'sd',
+        studentId: std.id,
+        classId: inputClassId,
+        attendanceMode: inputMode,
+        scheduleId: inputMode === 'subject' ? activeInputSchedule?.id || null : null,
+        subjectId: inputMode === 'subject' ? activeInputSchedule?.subjectId || null : null,
+        attendanceDate: inputDate,
+        status: d.status || 'Alpa',
+        notes: String(d.notes || '').trim(),
+        recordedByStaffId: selfStaff?.id || null,
+        recordedByName: currentUser?.name || selfStaff?.name || currentRole,
+      }
+    })
+    dispatch({ type: 'UPSERT_STUDENT_ATTENDANCES', payload: records })
+    addActivityLog(
+      dispatch,
+      state,
+      'Ubah',
+      `Presensi Siswa • ${cls?.name || '-'}`,
+      `Menyimpan/mengoreksi kehadiran ${records.length} siswa tanggal ${inputDate}`,
+      currentUser?.name,
+      currentRole,
+      cls?.unitId,
+    )
+    toast.success(`Kehadiran ${records.length} siswa kelas ${cls?.name || '-'} disimpan`)
+  }
+
+  // Ekspor
   const exportExcel = () => {
-    const rows = filtered.map((r, i) => ({
+    if (activeTab === 'recap') {
+      if (!recapTargetClassId || recap.rows.length === 0) {
+        toast.error('Belum ada data siswa pada kelas terpilih.')
+        return
+      }
+      exportStudentAttendanceRecapExcel({ recap, meta: recapMeta })
+      toast.success(`Rekap ${periodRange.label} diunduh (Excel).`)
+      return
+    }
+    const rows = filteredLogs.map((r, i) => ({
       No: i + 1,
+      Unit: unitMap.get(r.unitId)?.nama || String(r.unitId || '-').toUpperCase(),
       Tanggal: r.attendanceDate,
       NIS: studentMap.get(r.studentId)?.nis || '-',
       'Nama Siswa': studentMap.get(r.studentId)?.fullName || '-',
@@ -71,61 +319,79 @@ function KehadiranSiswaPage() {
     const ws = XLSX.utils.json_to_sheet(rows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Kehadiran Siswa')
-    XLSX.writeFile(wb, `Rekap_Kehadiran_Siswa_${new Date().toISOString().slice(0, 10)}.xlsx`)
-    toast.success('Rekap kehadiran siswa diekspor ke Excel.')
-  }
-
-  const resolveUnitExportCtx = () => {
-    const unitId = state.selectedUnitId !== 'all' ? state.selectedUnitId : (state.currentUser?.unitId || 'all')
-    const unitObj = unitId !== 'all' ? (state.units || []).find((u) => u.id === unitId) : null
-    return { unitId, unitObj, settings: state.settings }
+    XLSX.writeFile(wb, `Log_Kehadiran_Siswa_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    toast.success('Log kehadiran siswa diekspor ke Excel.')
   }
 
   const exportWord = () => {
+    if (activeTab === 'recap') {
+      if (!recapTargetClassId || recap.rows.length === 0) {
+        toast.error('Belum ada data siswa pada kelas terpilih.')
+        return
+      }
+      exportStudentAttendanceRecapWord({ recap, meta: recapMeta })
+      toast.success(`Rekap ${periodRange.label} diunduh (Word Portrait).`)
+      return
+    }
     exportStudentAttendanceLogWord({
-      rows: filtered,
+      rows: filteredLogs,
       unitLabel,
       ...resolveUnitExportCtx(),
       studentMap,
       classMap,
       subjectMap,
     })
-    toast.success('Rekap kehadiran siswa diekspor ke Word (Portrait).')
+    toast.success('Log kehadiran siswa diekspor ke Word (Portrait).')
   }
 
   const exportPdf = () => {
+    if (activeTab === 'recap') {
+      if (!recapTargetClassId || recap.rows.length === 0) {
+        toast.error('Belum ada data siswa pada kelas terpilih.')
+        return
+      }
+      exportStudentAttendanceRecapPdf({ recap, meta: recapMeta })
+      toast.success(`Rekap ${periodRange.label} diunduh (PDF Portrait).`)
+      return
+    }
     exportStudentAttendanceLogPdf({
-      rows: filtered,
+      rows: filteredLogs,
       unitLabel,
       ...resolveUnitExportCtx(),
       studentMap,
       classMap,
       subjectMap,
     })
-    toast.success('Rekap kehadiran siswa diekspor ke PDF (Portrait).')
+    toast.success('Log kehadiran siswa diekspor ke PDF (Portrait).')
   }
 
   const previewWordHtml = useMemo(() => {
     if (previewFormat !== 'word' && previewFormat !== 'pdf') return ''
+    if (activeTab === 'recap') {
+      return buildStudentAttendanceRecapWordHtml({ recap, meta: recapMeta })
+    }
     return buildStudentAttendanceLogWordHtml({
-      rows: filtered,
+      rows: filteredLogs,
       unitLabel,
       ...resolveUnitExportCtx(),
       studentMap,
       classMap,
       subjectMap,
     })
-  }, [previewFormat, filtered, unitLabel, state.selectedUnitId, state.currentUser?.unitId, state.units, state.settings, studentMap, classMap, subjectMap])
+  }, [previewFormat, activeTab, recap, recapMeta, filteredLogs, unitLabel, activeUnitId, currentUser?.unitId, unitMap, state.settings, studentMap, classMap, subjectMap])
 
   const previewExcelSheets = useMemo(() => {
     if (previewFormat !== 'excel') return []
+    if (activeTab === 'recap') {
+      return buildStudentAttendanceRecapExcelSheets({ recap })
+    }
     return buildStudentAttendanceLogExcelSheets({
-      rows: filtered,
+      rows: filteredLogs,
       studentMap,
       classMap,
       subjectMap,
     })
-  }, [previewFormat, filtered, studentMap, classMap, subjectMap])
+  }, [previewFormat, activeTab, recap, filteredLogs, studentMap, classMap, subjectMap])
 
   const handleConfirmDownload = () => {
     if (previewFormat === 'excel') exportExcel()
@@ -141,24 +407,25 @@ function KehadiranSiswaPage() {
   }
 
   return (
-    <div className="px-4 sm:px-6 lg:px-space-xl py-space-lg flex flex-col gap-6 w-full min-w-0">
+    <div className="px-4 sm:px-6 lg:px-space-xl py-space-lg flex flex-col gap-5 w-full min-w-0">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-3 border-b border-border">
         <div className="flex flex-col">
           <nav className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
             <span>Kesiswaan</span>
             <span className="material-symbols-outlined text-[13px]">chevron_right</span>
             <span className="text-foreground font-semibold">Kehadiran Siswa</span>
+            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">{unitLabel}</span>
           </nav>
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#323d8f]/10 border border-[#323d8f]/20 flex items-center justify-center text-[#323d8f] dark:text-primary shadow-xs">
               <span className="material-symbols-outlined text-[20px]">fact_check</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-              Pemantauan & Rekap Kehadiran Siswa
+              Pemantauan, Rekap &amp; Koreksi Kehadiran Siswa
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Rekap absensi harian Wali Kelas dan absensi per mata pelajaran yang diinput oleh Guru
+            Rekap matriks Harian, Mingguan, Bulanan, Semester Ganjil/Genap serta pengelolaan absensi siswa per unit
           </p>
         </div>
 
@@ -202,13 +469,27 @@ function KehadiranSiswaPage() {
         </div>
       </div>
 
+      {/* Filter Unit (Superadmin interaktif / Unit Terkunci) */}
+      <UnitFilterBar
+        items={state.studentAttendances || []}
+        countLabel="catatan"
+        onUnitChange={() => {
+          setFilterSubjectId('all')
+          setFilterTeacherId('all')
+        }}
+      />
+
       {previewFormat && (
         <DocumentPreviewPanel
           format={previewFormat}
           orientation="portrait"
           previewHtml={previewWordHtml}
           excelSheets={previewExcelSheets}
-          fileNameLabel={`Unit ${unitLabel} • ${filtered.length} Catatan`}
+          fileNameLabel={
+            activeTab === 'recap'
+              ? `${recapClassObj?.name || unitLabel} • ${periodRange.label}`
+              : `Unit ${unitLabel} • ${filteredLogs.length} Catatan`
+          }
           onDownload={handleConfirmDownload}
           onClose={() => setPreviewFormat(null)}
         />
@@ -217,11 +498,11 @@ function KehadiranSiswaPage() {
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="p-4 rounded-2xl bg-card border border-border shadow-2xs">
-          <span className="text-[11px] font-semibold text-muted-foreground">Total Siswa Aktif</span>
+          <span className="text-[11px] font-semibold text-muted-foreground">Siswa Aktif Unit</span>
           <div className="text-2xl font-bold text-foreground mt-1">{students.filter((s) => s.status === 'Aktif').length}</div>
         </div>
         <div className="p-4 rounded-2xl bg-card border border-border shadow-2xs">
-          <span className="text-[11px] font-semibold text-emerald-600">Hadir</span>
+          <span className="text-[11px] font-semibold text-emerald-600">Hadir ({periodRange.label.split(' ')[0]})</span>
           <div className="text-2xl font-bold text-emerald-600 mt-1">{summary.Hadir}</div>
         </div>
         <div className="p-4 rounded-2xl bg-card border border-border shadow-2xs">
@@ -238,123 +519,458 @@ function KehadiranSiswaPage() {
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-3.5 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input
-            type="date"
-            value={filterDate}
-            onChange={(e) => setFilterDate(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
-          />
-          <select
-            value={filterClassId}
-            onChange={(e) => setFilterClassId(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+      {/* Tab Switcher */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
+        {[
+          { id: 'recap', label: 'Rekap Matriks Periode', icon: 'assessment' },
+          { id: 'logs', label: `Rincian Log (${filteredLogs.length})`, icon: 'list_alt' },
+          ...(canManageAttendance ? [{ id: 'input', label: 'Input / Koreksi Presensi Unit', icon: 'edit_note' }] : []),
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveTab(t.id)}
+            className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              activeTab === t.id
+                ? 'bg-[#323d8f] text-white shadow-xs'
+                : 'bg-card border border-border text-muted-foreground hover:text-foreground'
+            }`}
           >
-            <option value="all">Semua Kelas</option>
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </select>
-          <select
-            value={filterMode}
-            onChange={(e) => setFilterMode(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
-          >
-            <option value="all">Semua Mode Input</option>
-            <option value="homeroom_daily">Harian Kelas (Wali Kelas)</option>
-            <option value="subject">Per Mata Pelajaran (Guru Mapel)</option>
-          </select>
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
-          >
-            <option value="all">Semua Status</option>
-            <option value="Hadir">Hadir</option>
-            <option value="Sakit">Sakit</option>
-            <option value="Izin">Izin</option>
-            <option value="Alpa">Alpa</option>
-          </select>
-          {(filterDate || filterClassId !== 'all' || filterMode !== 'all' || filterStatus !== 'all') && (
-            <button
-              type="button"
-              onClick={() => { setFilterDate(''); setFilterClassId('all'); setFilterMode('all'); setFilterStatus('all') }}
-              className="h-9 px-3 rounded-xl text-xs font-semibold text-primary hover:underline cursor-pointer"
-            >
-              Reset Filter
-            </button>
-          )}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          {filtered.length} catatan kehadiran
-        </div>
+            <span className="material-symbols-outlined text-[16px]">{t.icon}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Table */}
-      <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                <th className="py-3 px-4">Tanggal</th>
-                <th className="py-3 px-4">Siswa</th>
-                <th className="py-3 px-4">Kelas</th>
-                <th className="py-3 px-4">Mode / Mata Pelajaran</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Catatan</th>
-                <th className="py-3 px-4">Guru Pencatat</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-xs">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                    Belum ada catatan kehadiran siswa pada filter ini.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((r) => {
-                  const std = studentMap.get(r.studentId)
-                  const cls = classMap.get(r.classId)
-                  const sub = r.subjectId ? subjectMap.get(r.subjectId) : null
-                  return (
-                    <tr key={r.id} className="hover:bg-muted/25 transition-colors">
-                      <td className="py-3 px-4 font-mono font-semibold text-foreground">{r.attendanceDate}</td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-foreground">{std?.fullName || 'Siswa'}</div>
-                        <div className="text-[11px] text-muted-foreground font-mono">NIS {std?.nis || '-'}</div>
+      {/* Panel Periode & Filter Bersama untuk Tab Recap & Logs */}
+      {activeTab !== 'input' && (
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-2xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {JOURNAL_PERIOD_OPTIONS.map((p) => (
+                <button
+                  key={p.value}
+                  type="button"
+                  onClick={() => setPeriodType(p.value)}
+                  className={`px-3 py-1.5 rounded-full text-[11.5px] font-semibold border transition-all cursor-pointer ${
+                    periodType === p.value
+                      ? 'bg-[#323d8f] text-white border-[#323d8f] shadow-2xs'
+                      : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {(periodType === 'daily' || periodType === 'weekly') && (
+                <input
+                  type="date"
+                  value={refDate}
+                  onChange={(e) => setRefDate(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+                />
+              )}
+              {periodType === 'monthly' && (
+                <input
+                  type="month"
+                  value={refMonth}
+                  onChange={(e) => setRefMonth(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+                />
+              )}
+              {(periodType === 'semester_ganjil' || periodType === 'semester_genap') && (
+                <select
+                  value={academicYear}
+                  onChange={(e) => setAcademicYear(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+                >
+                  {academicYearOptions.map((y) => (
+                    <option key={y} value={y}>TA {y}</option>
+                  ))}
+                </select>
+              )}
+              {periodType === 'custom' && (
+                <div className="flex items-center gap-1.5">
+                  <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-9 px-2.5 rounded-xl border border-input bg-background text-xs" />
+                  <span className="text-xs text-muted-foreground">s/d</span>
+                  <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-9 px-2.5 rounded-xl border border-input bg-background text-xs" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-border/60">
+            {activeTab === 'logs' && (
+              <div className="relative">
+                <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[17px]">search</span>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama siswa, NIS, pencatat..."
+                  className="h-9 pl-9 pr-3 w-56 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+                />
+              </div>
+            )}
+            <select
+              value={filterClassId}
+              onChange={(e) => setFilterClassId(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+            >
+              {activeTab === 'logs' && <option value="all">Semua Kelas</option>}
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <select
+              value={filterMode}
+              onChange={(e) => setFilterMode(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+            >
+              {activeTab === 'logs' && <option value="all">Semua Mode Input</option>}
+              <option value="homeroom_daily">Harian Kelas (Wali Kelas)</option>
+              <option value="subject">Per Mata Pelajaran (Guru Mapel)</option>
+            </select>
+            {filterMode === 'subject' && (
+              <select
+                value={filterSubjectId}
+                onChange={(e) => setFilterSubjectId(e.target.value)}
+                className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+              >
+                <option value="all">Semua Mata Pelajaran</option>
+                {subjects.map((sub) => (
+                  <option key={sub.id} value={sub.id}>{sub.name}</option>
+                ))}
+              </select>
+            )}
+            {activeTab === 'logs' && (
+              <>
+                <select
+                  value={filterTeacherId}
+                  onChange={(e) => setFilterTeacherId(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+                >
+                  <option value="all">Semua Guru Pencatat</option>
+                  {scopedStaff.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+                <select
+                  value={filterStatus}
+                  onChange={(e) => setFilterStatus(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-xs text-foreground outline-none focus:border-[#323d8f]"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="Hadir">Hadir</option>
+                  <option value="Sakit">Sakit</option>
+                  <option value="Izin">Izin</option>
+                  <option value="Alpa">Alpa</option>
+                </select>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ===== TAB 1: REKAP MATRIKS PERIODE ===== */}
+      {activeTab === 'recap' && (
+        <div className="space-y-4">
+          {warningStudents.length > 0 && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/25 p-4 text-xs space-y-1.5">
+              <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-200">
+                <span className="material-symbols-outlined text-[18px]">warning</span>
+                <span>Peringatan Dini Kehadiran Siswa ({warningStudents.length} Siswa Perlu Perhatian)</span>
+              </div>
+              <p className="text-amber-700 dark:text-amber-300">
+                Siswa berikut memiliki Alpa ≥ 3 atau persentase kehadiran di bawah 80% pada {periodRange.label}:{' '}
+                <strong>{warningStudents.map((w) => `${w.fullName} (${w.attendancePct}%, A:${w.alpa})`).join('; ')}</strong>
+              </p>
+            </div>
+          )}
+
+          <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-muted/30 text-xs">
+              <div>
+                <span className="font-bold text-foreground">
+                  Matriks Kehadiran Kelas {recapClassObj?.name || '-'}
+                </span>
+                <span className="text-muted-foreground ml-2">
+                  • {periodRange.label} • {recap.totals.distinctDates} hari/sesi tercatat
+                </span>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-bold">
+                Rata-rata Hadir: {recap.totals.classAttendancePct}%
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <th className="py-3 px-4 w-12 text-center">No</th>
+                    <th className="py-3 px-4">NIS</th>
+                    <th className="py-3 px-4">Nama Siswa</th>
+                    <th className="py-3 px-3 text-center text-emerald-700">Hadir</th>
+                    <th className="py-3 px-3 text-center text-amber-700">Sakit</th>
+                    <th className="py-3 px-3 text-center text-blue-700">Izin</th>
+                    <th className="py-3 px-3 text-center text-rose-700">Alpa</th>
+                    <th className="py-3 px-3 text-center">Total</th>
+                    <th className="py-3 px-4 text-right">% Hadir</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {recap.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-10 text-center text-muted-foreground">
+                        Belum ada siswa aktif pada kelas terpilih.
                       </td>
-                      <td className="py-3 px-4 font-medium text-foreground">{cls?.name || '-'}</td>
-                      <td className="py-3 px-4">
-                        {r.attendanceMode === 'homeroom_daily' ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-semibold text-[11px]">
-                            Harian Wali Kelas
+                    </tr>
+                  ) : (
+                    recap.rows.map((r) => (
+                      <tr key={r.studentId} className="hover:bg-muted/25">
+                        <td className="py-3 px-4 text-center tabular-nums">{r.no}</td>
+                        <td className="py-3 px-4 font-mono text-muted-foreground">{r.nis}</td>
+                        <td className="py-3 px-4 font-semibold text-foreground">{r.fullName}</td>
+                        <td className="py-3 px-3 text-center font-bold text-emerald-700 tabular-nums">{r.hadir}</td>
+                        <td className="py-3 px-3 text-center font-bold text-amber-700 tabular-nums">{r.sakit}</td>
+                        <td className="py-3 px-3 text-center font-bold text-blue-700 tabular-nums">{r.izin}</td>
+                        <td className="py-3 px-3 text-center font-bold text-rose-700 tabular-nums">{r.alpa}</td>
+                        <td className="py-3 px-3 text-center tabular-nums">{r.totalRecorded}</td>
+                        <td className="py-3 px-4 text-right font-bold tabular-nums">
+                          <span className={`px-2 py-0.5 rounded-full ${r.totalRecorded > 0 && r.attendancePct < 80 ? 'bg-rose-500/15 text-rose-700' : 'bg-emerald-500/15 text-emerald-700'}`}>
+                            {r.attendancePct}%
                           </span>
-                        ) : (
-                          <div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== TAB 2: RINCIAN LOG KEHADIRAN ===== */}
+      {activeTab === 'logs' && (
+        <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                  <th className="py-3 px-4">Tanggal</th>
+                  {activeUnitId === ALL_UNITS && <th className="py-3 px-4">Unit</th>}
+                  <th className="py-3 px-4">Siswa</th>
+                  <th className="py-3 px-4">Kelas</th>
+                  <th className="py-3 px-4">Mode / Mata Pelajaran</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Catatan</th>
+                  <th className="py-3 px-4">Guru Pencatat</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border text-xs">
+                {filteredLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={activeUnitId === ALL_UNITS ? 8 : 7} className="py-12 text-center text-muted-foreground">
+                      Belum ada catatan kehadiran siswa pada periode dan filter ini.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLogs.map((r) => {
+                    const std = studentMap.get(r.studentId)
+                    const cls = classMap.get(r.classId)
+                    const sub = r.subjectId ? subjectMap.get(r.subjectId) : null
+                    const uName = unitMap.get(r.unitId)?.nama || String(r.unitId || '-').toUpperCase()
+                    return (
+                      <tr key={r.id} className="hover:bg-muted/25 transition-colors">
+                        <td className="py-3 px-4 font-mono font-semibold text-foreground">{r.attendanceDate}</td>
+                        {activeUnitId === ALL_UNITS && (
+                          <td className="py-3 px-4">
+                            <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-[11px] font-semibold">
+                              {uName.replace(/\s+Attin.*$/i, '')}
+                            </span>
+                          </td>
+                        )}
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-foreground">{std?.fullName || 'Siswa'}</div>
+                          <div className="text-[11px] text-muted-foreground font-mono">NIS {std?.nis || '-'}</div>
+                        </td>
+                        <td className="py-3 px-4 font-medium text-foreground">{cls?.name || '-'}</td>
+                        <td className="py-3 px-4">
+                          {r.attendanceMode === 'homeroom_daily' ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-semibold text-[11px]">
+                              Harian Wali Kelas
+                            </span>
+                          ) : (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">
                               Mapel: {sub?.name || '-'}
                             </span>
-                          </div>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadge(r.status)}`}>
-                          {r.status}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 text-muted-foreground max-w-xs">{r.notes || '-'}</td>
-                      <td className="py-3 px-4 text-muted-foreground">{r.recordedByName || '-'}</td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadge(r.status)}`}>
+                            {r.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-muted-foreground max-w-xs">{r.notes || '-'}</td>
+                        <td className="py-3 px-4 text-muted-foreground">{r.recordedByName || '-'}</td>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* ===== TAB 3: INPUT / KOREKSI PRESENSI UNIT ===== */}
+      {activeTab === 'input' && canManageAttendance && (
+        <div className="space-y-4">
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-2xs flex flex-wrap items-center gap-3 text-xs">
+            <div>
+              <label className="block font-semibold text-muted-foreground mb-1">Kelas</label>
+              <select
+                value={inputClassId}
+                onChange={(e) => setInputClassId(e.target.value)}
+                className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+              >
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-muted-foreground mb-1">Mode Absensi</label>
+              <select
+                value={inputMode}
+                onChange={(e) => setInputMode(e.target.value)}
+                className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+              >
+                <option value="homeroom_daily">Harian Kelas (Wali Kelas)</option>
+                <option value="subject">Per Mata Pelajaran (Sesi Jadwal)</option>
+              </select>
+            </div>
+            {inputMode === 'subject' && (
+              <div>
+                <label className="block font-semibold text-muted-foreground mb-1">Jadwal Pelajaran</label>
+                <select
+                  value={inputScheduleId}
+                  onChange={(e) => setInputScheduleId(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+                >
+                  {inputClassSchedules.length === 0 ? (
+                    <option value="">-- Belum ada jadwal di kelas ini --</option>
+                  ) : (
+                    inputClassSchedules.map((sch) => (
+                      <option key={sch.id} value={sch.id}>
+                        {sch.dayName} ({sch.startTime}-{sch.endTime}) • {subjectMap.get(sch.subjectId)?.name || '-'} — {sch.teacherName}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+            )}
+            <div>
+              <label className="block font-semibold text-muted-foreground mb-1">Tanggal</label>
+              <input
+                type="date"
+                value={inputDate}
+                onChange={(e) => setInputDate(e.target.value)}
+                className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+              />
+            </div>
+            <div className="ml-auto self-end">
+              <button
+                type="button"
+                onClick={handleSaveUnitAttendance}
+                className="h-9 px-4 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[16px]">save</span>
+                <span>Simpan Kehadiran ({inputClassStudents.length} Siswa)</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase">
+                    <th className="py-3 px-4 w-12 text-center">No</th>
+                    <th className="py-3 px-4">NIS</th>
+                    <th className="py-3 px-4">Nama Siswa</th>
+                    <th className="py-3 px-4">Status Kehadiran</th>
+                    <th className="py-3 px-4">Catatan / Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {inputClassStudents.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-10 text-center text-muted-foreground">
+                        Tidak ada siswa aktif di kelas ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    inputClassStudents.map((std, idx) => {
+                      const d = draftMap[std.id] || { status: 'Hadir', notes: '' }
+                      return (
+                        <tr key={std.id} className="hover:bg-muted/20">
+                          <td className="py-2.5 px-4 text-center tabular-nums">{idx + 1}</td>
+                          <td className="py-2.5 px-4 font-mono text-muted-foreground">{std.nis}</td>
+                          <td className="py-2.5 px-4 font-semibold text-foreground">{std.fullName}</td>
+                          <td className="py-2.5 px-4">
+                            <div className="inline-flex gap-1.5">
+                              {STUDENT_ATTENDANCE_STATUSES.map((st) => {
+                                const active = d.status === st.value
+                                return (
+                                  <button
+                                    key={st.value}
+                                    type="button"
+                                    onClick={() =>
+                                      setDraftMap((prev) => ({
+                                        ...prev,
+                                        [std.id]: { ...(prev[std.id] || {}), status: st.value },
+                                      }))
+                                    }
+                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                      active
+                                        ? 'bg-[#323d8f] text-white border-[#323d8f]'
+                                        : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                                    }`}
+                                  >
+                                    {st.label}
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <input
+                              type="text"
+                              value={d.notes || ''}
+                              onChange={(e) =>
+                                setDraftMap((prev) => ({
+                                  ...prev,
+                                  [std.id]: { ...(prev[std.id] || {}), notes: e.target.value },
+                                }))
+                              }
+                              placeholder="Catatan surat / keterangan..."
+                              className="h-8 w-full px-2.5 rounded-lg border border-input bg-background text-xs outline-none focus:border-[#323d8f]"
+                            />
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

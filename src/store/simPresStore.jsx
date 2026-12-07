@@ -130,7 +130,7 @@ export const PERMISSION_MATRIX = {
     akademikJadwal: ['view', 'add', 'edit', 'delete'],
     akademikJurnal: ['view', 'add', 'edit', 'delete'],
     kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
-    kesiswaanKehadiran: ['view'],
+    kesiswaanKehadiran: ['view', 'add', 'edit'],
     sekolahAman: ['view', 'add', 'edit', 'delete'],
     piketGerbang: ['view', 'add', 'edit', 'delete'],
     akademikMobile: ['view'],
@@ -169,12 +169,12 @@ export const PERMISSION_MATRIX = {
     akademikJadwal: ['view', 'add', 'edit', 'delete'],
     akademikJurnal: ['view'],
     kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
-    kesiswaanKehadiran: ['view'],
+    kesiswaanKehadiran: ['view', 'add', 'edit'],
     sekolahAman: [],
     piketGerbang: ['view', 'add', 'edit', 'delete'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: [],
-    kehadiranSiswaMobile: ['view'],
+    kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
   },
   Guru: {
@@ -241,13 +241,13 @@ export const PERMISSION_MATRIX = {
     akademikMapel: ['view', 'add', 'edit', 'delete'],
     akademikJadwal: ['view', 'add', 'edit', 'delete'],
     akademikJurnal: ['view', 'add', 'edit'],
-    kesiswaanSiswa: ['view'],
-    kesiswaanKehadiran: ['view'],
+    kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
+    kesiswaanKehadiran: ['view', 'add', 'edit'],
     sekolahAman: ['view', 'add', 'edit', 'delete'],
     piketGerbang: ['view', 'add', 'edit'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit'],
-    kehadiranSiswaMobile: ['view'],
+    kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
   },
   'Petugas Presensi': {
@@ -1277,6 +1277,36 @@ function kunciCocokLeave(leave = {}) {
   return `${staff}|${mulai}|${jenis}`
 }
 
+function isUnitScopedRoleActive(state) {
+  if (!state?.currentUser) return false
+  return selectCurrentUserRole(state) !== ROLE_SUPERADMIN
+}
+
+function resolveUnitForCreate(state, requestedUnitId) {
+  if (!isUnitScopedRoleActive(state)) return requestedUnitId || 'sd'
+  const myUnit = state.currentUser?.unitId || null
+  if (!myUnit) return null
+  if (requestedUnitId && requestedUnitId !== myUnit) return null
+  return myUnit
+}
+
+function canAccessRecordUnit(state, recordUnitId) {
+  if (!isUnitScopedRoleActive(state)) return true
+  const myUnit = state.currentUser?.unitId || null
+  if (!myUnit) return false
+  return !recordUnitId || recordUnitId === myUnit
+}
+
+function isOwnerTeacherOrAdmin(state, ownerId, ownerNiy) {
+  const role = selectCurrentUserRole(state)
+  if (!state?.currentUser || role !== ROLE_GURU) return true
+  const selfId = selectSelfStaffId(state)
+  const myNiy = normalizeIdentifier(state.currentUser?.niy || state.currentUser?.username)
+  if (selfId != null && ownerId != null && String(ownerId) === String(selfId)) return true
+  if (myNiy && ownerNiy && normalizeIdentifier(ownerNiy) === myNiy) return true
+  return false
+}
+
 // Reducer diekspor agar aturan reduksi bisa diuji tanpa merender provider.
 export function simPresReducer(state, action) {
   const next = reducerDasar(state, action)
@@ -2276,14 +2306,20 @@ logs: [
     }
     // ===== AKADEMIK: KELAS =====
     case 'ADD_CLASS': {
-      const next = [...(state.classes || []), action.payload]
+      const targetUnit = resolveUnitForCreate(state, action.payload?.unitId)
+      if (!targetUnit) return state
+      const item = { ...action.payload, unitId: targetUnit }
+      const next = [...(state.classes || []), item]
       writePersistedItem(PERSISTED_CLASSES_KEY, next)
-      syncClassToSupabase(action.payload)
+      syncClassToSupabase(item)
       return { ...state, classes: next }
     }
     case 'UPDATE_CLASS': {
+      const existing = (state.classes || []).find((c) => c.id === action.payload?.id)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (isUnitScopedRoleActive(state) && action.payload?.unitId && action.payload.unitId !== existing.unitId) return state
       const next = (state.classes || []).map((c) =>
-        c.id === action.payload.id ? { ...c, ...action.payload } : c
+        c.id === action.payload.id ? { ...c, ...action.payload, unitId: isUnitScopedRoleActive(state) ? existing.unitId : (action.payload.unitId || existing.unitId) } : c
       )
       writePersistedItem(PERSISTED_CLASSES_KEY, next)
       const updated = next.find((c) => c.id === action.payload.id)
@@ -2291,6 +2327,8 @@ logs: [
       return { ...state, classes: next }
     }
     case 'DELETE_CLASS': {
+      const existing = (state.classes || []).find((c) => c.id === action.payload)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
       const nextClasses = (state.classes || []).filter((c) => c.id !== action.payload)
       const nextSchedules = (state.classSchedules || []).filter((sch) => sch.classId !== action.payload)
       const nextStudents = (state.students || []).map((s) =>
@@ -2304,14 +2342,20 @@ logs: [
     }
     // ===== AKADEMIK: MATA PELAJARAN =====
     case 'ADD_SUBJECT': {
-      const next = [...(state.subjects || []), action.payload]
+      const targetUnit = resolveUnitForCreate(state, action.payload?.unitId)
+      if (!targetUnit) return state
+      const item = { ...action.payload, unitId: targetUnit }
+      const next = [...(state.subjects || []), item]
       writePersistedItem(PERSISTED_SUBJECTS_KEY, next)
-      syncSubjectToSupabase(action.payload)
+      syncSubjectToSupabase(item)
       return { ...state, subjects: next }
     }
     case 'UPDATE_SUBJECT': {
+      const existing = (state.subjects || []).find((s) => s.id === action.payload?.id)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (isUnitScopedRoleActive(state) && action.payload?.unitId && action.payload.unitId !== existing.unitId) return state
       const next = (state.subjects || []).map((s) =>
-        s.id === action.payload.id ? { ...s, ...action.payload } : s
+        s.id === action.payload.id ? { ...s, ...action.payload, unitId: isUnitScopedRoleActive(state) ? existing.unitId : (action.payload.unitId || existing.unitId) } : s
       )
       writePersistedItem(PERSISTED_SUBJECTS_KEY, next)
       const updated = next.find((s) => s.id === action.payload.id)
@@ -2319,6 +2363,8 @@ logs: [
       return { ...state, subjects: next }
     }
     case 'DELETE_SUBJECT': {
+      const existing = (state.subjects || []).find((s) => s.id === action.payload)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
       const nextSubjects = (state.subjects || []).filter((s) => s.id !== action.payload)
       const nextSchedules = (state.classSchedules || []).filter((sch) => sch.subjectId !== action.payload)
       writePersistedItem(PERSISTED_SUBJECTS_KEY, nextSubjects)
@@ -2328,14 +2374,29 @@ logs: [
     }
     // ===== AKADEMIK: JADWAL PELAJARAN =====
     case 'ADD_CLASS_SCHEDULE': {
-      const next = [...(state.classSchedules || []), action.payload]
+      const targetUnit = resolveUnitForCreate(state, action.payload?.unitId)
+      if (!targetUnit) return state
+      const cls = (state.classes || []).find((c) => c.id === action.payload?.classId)
+      const sub = (state.subjects || []).find((s) => s.id === action.payload?.subjectId)
+      if ((cls && cls.unitId !== targetUnit) || (sub && sub.unitId !== targetUnit)) return state
+      const item = { ...action.payload, unitId: targetUnit }
+      const next = [...(state.classSchedules || []), item]
       writePersistedItem(PERSISTED_SCHEDULES_KEY, next)
-      syncScheduleToSupabase(action.payload)
+      syncScheduleToSupabase(item)
       return { ...state, classSchedules: next }
     }
     case 'UPDATE_CLASS_SCHEDULE': {
+      const existing = (state.classSchedules || []).find((sch) => sch.id === action.payload?.id)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      const targetUnit = isUnitScopedRoleActive(state) ? existing.unitId : (action.payload?.unitId || existing.unitId)
+      if (isUnitScopedRoleActive(state) && action.payload?.unitId && action.payload.unitId !== existing.unitId) return state
+      const clsId = action.payload?.classId ?? existing.classId
+      const subId = action.payload?.subjectId ?? existing.subjectId
+      const cls = (state.classes || []).find((c) => c.id === clsId)
+      const sub = (state.subjects || []).find((s) => s.id === subId)
+      if ((cls && cls.unitId !== targetUnit) || (sub && sub.unitId !== targetUnit)) return state
       const next = (state.classSchedules || []).map((sch) =>
-        sch.id === action.payload.id ? { ...sch, ...action.payload } : sch
+        sch.id === action.payload.id ? { ...sch, ...action.payload, unitId: targetUnit } : sch
       )
       writePersistedItem(PERSISTED_SCHEDULES_KEY, next)
       const updated = next.find((sch) => sch.id === action.payload.id)
@@ -2343,6 +2404,8 @@ logs: [
       return { ...state, classSchedules: next }
     }
     case 'DELETE_CLASS_SCHEDULE': {
+      const existing = (state.classSchedules || []).find((sch) => sch.id === action.payload)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
       const next = (state.classSchedules || []).filter((sch) => sch.id !== action.payload)
       writePersistedItem(PERSISTED_SCHEDULES_KEY, next)
       deleteScheduleFromSupabase(action.payload)
@@ -2350,16 +2413,29 @@ logs: [
     }
     // ===== KESISWAAN: DATA SISWA =====
     case 'ADD_STUDENT': {
-      const next = [...(state.students || []), action.payload]
+      const targetUnit = resolveUnitForCreate(state, action.payload?.unitId)
+      if (!targetUnit) return state
+      const cls = action.payload?.classId ? (state.classes || []).find((c) => c.id === action.payload.classId) : null
+      if (cls && cls.unitId !== targetUnit) return state
+      const item = { ...action.payload, unitId: targetUnit }
+      const next = [...(state.students || []), item]
       writePersistedItem(PERSISTED_STUDENTS_KEY, next)
-      syncStudentToSupabase(action.payload)
+      syncStudentToSupabase(item)
       return { ...state, students: next }
     }
     case 'BULK_ADD_STUDENTS': {
       const incoming = Array.isArray(action.payload) ? action.payload : []
       if (incoming.length === 0) return state
+      const scopedList = incoming
+        .map((s) => {
+          const targetUnit = resolveUnitForCreate(state, s?.unitId)
+          if (!targetUnit) return null
+          return { ...s, unitId: targetUnit }
+        })
+        .filter(Boolean)
+      if (scopedList.length === 0) return state
       const existingNis = new Set((state.students || []).map((s) => `${s.unitId}|${s.nis}`))
-      const uniqueIncoming = incoming.filter((s) => {
+      const uniqueIncoming = scopedList.filter((s) => {
         const key = `${s.unitId}|${s.nis}`
         if (existingNis.has(key)) return false
         existingNis.add(key)
@@ -2372,8 +2448,15 @@ logs: [
       return { ...state, students: next }
     }
     case 'UPDATE_STUDENT': {
+      const existing = (state.students || []).find((s) => s.id === action.payload?.id)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (isUnitScopedRoleActive(state) && action.payload?.unitId && action.payload.unitId !== existing.unitId) return state
+      const targetUnit = isUnitScopedRoleActive(state) ? existing.unitId : (action.payload?.unitId || existing.unitId)
+      const nextClassId = action.payload?.classId !== undefined ? action.payload.classId : existing.classId
+      const cls = nextClassId ? (state.classes || []).find((c) => c.id === nextClassId) : null
+      if (cls && cls.unitId !== targetUnit) return state
       const next = (state.students || []).map((s) =>
-        s.id === action.payload.id ? { ...s, ...action.payload } : s
+        s.id === action.payload.id ? { ...s, ...action.payload, unitId: targetUnit } : s
       )
       writePersistedItem(PERSISTED_STUDENTS_KEY, next)
       const updated = next.find((s) => s.id === action.payload.id)
@@ -2381,6 +2464,8 @@ logs: [
       return { ...state, students: next }
     }
     case 'DELETE_STUDENT': {
+      const existing = (state.students || []).find((s) => s.id === action.payload)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
       const nextStudents = (state.students || []).filter((s) => s.id !== action.payload)
       const nextAtts = (state.studentAttendances || []).filter((a) => a.studentId !== action.payload)
       writePersistedItem(PERSISTED_STUDENTS_KEY, nextStudents)
@@ -2390,7 +2475,14 @@ logs: [
     }
     // ===== KESISWAAN: KEHADIRAN SISWA =====
     case 'UPSERT_STUDENT_ATTENDANCES': {
-      const records = Array.isArray(action.payload) ? action.payload : []
+      const rawRecords = Array.isArray(action.payload) ? action.payload : []
+      const records = rawRecords
+        .map((rec) => {
+          const targetUnit = resolveUnitForCreate(state, rec?.unitId)
+          if (!targetUnit) return null
+          return { ...rec, unitId: targetUnit }
+        })
+        .filter(Boolean)
       if (records.length === 0) return state
       const current = [...(state.studentAttendances || [])]
       records.forEach((rec) => {
@@ -2562,6 +2654,8 @@ logs: [
     case 'ADD_TEACHING_JOURNAL': {
       const item = action.payload
       if (!item) return state
+      const targetUnit = resolveUnitForCreate(state, item.unitId)
+      if (!targetUnit) return state
       if (item.scheduleId) {
         const dup = (state.teachingJournals || []).some(
           (j) => j.scheduleId === item.scheduleId && j.journalDate === item.journalDate
@@ -2571,6 +2665,7 @@ logs: [
       const nowIso = new Date().toISOString()
       const clean = {
         ...item,
+        unitId: targetUnit,
         supervisionNote: item.supervisionNote || '',
         createdAt: item.createdAt || nowIso,
         updatedAt: nowIso,
@@ -2584,11 +2679,13 @@ logs: [
       const incoming = action.payload
       if (!incoming?.id) return state
       const existing = (state.teachingJournals || []).find((j) => j.id === incoming.id)
-      if (!existing) return state
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (!isOwnerTeacherOrAdmin(state, existing.teacherId, existing.teacherNiy)) return state
       const nowIso = new Date().toISOString()
       const updated = {
         ...existing,
         ...incoming,
+        unitId: isUnitScopedRoleActive(state) ? existing.unitId : (incoming.unitId || existing.unitId),
         updatedAt: nowIso,
       }
       const next = (state.teachingJournals || []).map((j) => (j.id === updated.id ? updated : j))
@@ -2598,7 +2695,8 @@ logs: [
     }
     case 'DELETE_TEACHING_JOURNAL': {
       const existing = (state.teachingJournals || []).find((j) => j.id === action.payload)
-      if (!existing) return state
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (!isOwnerTeacherOrAdmin(state, existing.teacherId, existing.teacherNiy)) return state
       const next = (state.teachingJournals || []).filter((j) => j.id !== action.payload)
       writePersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, next)
       deleteTeachingJournalFromSupabase(action.payload)
@@ -2607,6 +2705,8 @@ logs: [
     case 'ADD_HOMEROOM_JOURNAL': {
       const item = action.payload
       if (!item) return state
+      const targetUnit = resolveUnitForCreate(state, item.unitId)
+      if (!targetUnit) return state
       const dup = (state.homeroomJournals || []).some(
         (h) => h.classId === item.classId && h.journalDate === item.journalDate
       )
@@ -2614,6 +2714,7 @@ logs: [
       const nowIso = new Date().toISOString()
       const clean = {
         ...item,
+        unitId: targetUnit,
         supervisionNote: item.supervisionNote || '',
         createdAt: item.createdAt || nowIso,
         updatedAt: nowIso,
@@ -2627,11 +2728,13 @@ logs: [
       const incoming = action.payload
       if (!incoming?.id) return state
       const existing = (state.homeroomJournals || []).find((h) => h.id === incoming.id)
-      if (!existing) return state
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (!isOwnerTeacherOrAdmin(state, existing.homeroomTeacherId, existing.homeroomTeacherNiy)) return state
       const nowIso = new Date().toISOString()
       const updated = {
         ...existing,
         ...incoming,
+        unitId: isUnitScopedRoleActive(state) ? existing.unitId : (incoming.unitId || existing.unitId),
         updatedAt: nowIso,
       }
       const next = (state.homeroomJournals || []).map((h) => (h.id === updated.id ? updated : h))
@@ -2641,7 +2744,8 @@ logs: [
     }
     case 'DELETE_HOMEROOM_JOURNAL': {
       const existing = (state.homeroomJournals || []).find((h) => h.id === action.payload)
-      if (!existing) return state
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (!isOwnerTeacherOrAdmin(state, existing.homeroomTeacherId, existing.homeroomTeacherNiy)) return state
       const next = (state.homeroomJournals || []).filter((h) => h.id !== action.payload)
       writePersistedItem(PERSISTED_HOMEROOM_JOURNALS_KEY, next)
       deleteHomeroomJournalFromSupabase(action.payload)
@@ -2678,6 +2782,43 @@ logs: [
       })
       writePersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, next)
       return { ...state, teachingJournals: next }
+    }
+    case 'BULK_SAVE_JOURNAL_SUPERVISION_NOTE': {
+      const role = selectCurrentUserRole(state)
+      if (![ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH].includes(role)) return state
+      const { teachingIds = [], homeroomIds = [], supervisionNote = '', actorName } = action.payload || {}
+      const tSet = new Set(Array.isArray(teachingIds) ? teachingIds : [])
+      const hSet = new Set(Array.isArray(homeroomIds) ? homeroomIds : [])
+      if (tSet.size === 0 && hSet.size === 0) return state
+      const nowIso = new Date().toISOString()
+      const noteAuthor = actorName || state.currentUser?.name || role
+      const userUnitId = state.currentUser?.unitId || null
+
+      let nextT = state.teachingJournals || []
+      if (tSet.size > 0) {
+        nextT = nextT.map((j) => {
+          if (!tSet.has(j.id)) return j
+          if (role === ROLE_KEPALA_SEKOLAH && userUnitId && j.unitId !== userUnitId) return j
+          const updated = { ...j, supervisionNote, noteAuthor, updatedAt: nowIso }
+          syncTeachingJournalToSupabase(updated)
+          return updated
+        })
+        writePersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, nextT)
+      }
+
+      let nextH = state.homeroomJournals || []
+      if (hSet.size > 0) {
+        nextH = nextH.map((h) => {
+          if (!hSet.has(h.id)) return h
+          if (role === ROLE_KEPALA_SEKOLAH && userUnitId && h.unitId !== userUnitId) return h
+          const updated = { ...h, supervisionNote, noteAuthor, updatedAt: nowIso }
+          syncHomeroomJournalToSupabase(updated)
+          return updated
+        })
+        writePersistedItem(PERSISTED_HOMEROOM_JOURNALS_KEY, nextH)
+      }
+
+      return { ...state, teachingJournals: nextT, homeroomJournals: nextH }
     }
     case 'HYDRATE_SCHOOL_MODULES_REMOTE': {
       const remote = action.payload || {}
@@ -5148,23 +5289,26 @@ export function selectScopedGateDutyLogs(state) {
   return filterByActiveUnit(state.gateDutyLogs || [], state)
 }
 
-/** Sinkronisasi otomatis: kelas di mana pegawai menjadi Wali Kelas. */
+/** Sinkronisasi otomatis: kelas di mana pegawai menjadi Wali Kelas (terisolasi pada unitnya). */
 export function selectTeacherHomeroomClasses(state, staffOverride = null) {
   const staff = staffOverride || selectSelfStaff(state)
   if (!staff) return []
   return (state.classes || []).filter(
     (c) =>
       c.isActive !== false &&
+      (!staff.unitId || c.unitId === staff.unitId) &&
       (c.homeroomTeacherId === staff.id || (staff.niy && c.homeroomTeacherNiy === staff.niy))
   )
 }
 
-/** Sinkronisasi otomatis: jadwal mengajar pribadi guru/pegawai. */
+/** Sinkronisasi otomatis: jadwal mengajar pribadi guru/pegawai (terisolasi pada unitnya). */
 export function selectTeacherSchedules(state, staffOverride = null) {
   const staff = staffOverride || selectSelfStaff(state)
   if (!staff) return []
   return (state.classSchedules || []).filter(
-    (sch) => sch.teacherId === staff.id || (staff.niy && sch.teacherNiy === staff.niy)
+    (sch) =>
+      (!staff.unitId || sch.unitId === staff.unitId) &&
+      (sch.teacherId === staff.id || (staff.niy && sch.teacherNiy === staff.niy))
   )
 }
 
@@ -5380,6 +5524,170 @@ export function selectMonthlyJournalCompliance(state, yearMonth = '') {
         teachingCount: myT.length,
         homeroomCount: myH.length,
         totalJournals: allMine.length,
+      }
+    })
+    .filter(Boolean)
+}
+
+const HOLIDAY_MONTH_MAP = {
+  jan: '01', feb: '02', mar: '03', apr: '04', mei: '05', jun: '06',
+  jul: '07', agu: '08', ags: '08', sep: '09', okt: '10', nov: '11', des: '12',
+}
+
+export function buildHolidayIsoSet(holidays = []) {
+  const set = new Set()
+  ;(holidays || []).forEach((h) => {
+    const raw = String(h?.date || h || '').trim()
+    if (!raw) return
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+      set.add(raw.slice(0, 10))
+      return
+    }
+    const m = raw.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/)
+    if (m) {
+      const mm = HOLIDAY_MONTH_MAP[m[2].toLowerCase().slice(0, 3)]
+      if (mm) set.add(`${m[3]}-${mm}-${String(m[1]).padStart(2, '0')}`)
+    }
+  })
+  return set
+}
+
+function enumerateEffectiveDates(startDate, endDate, holidaySet = new Set(), capToday = null) {
+  if (!startDate || !endDate) return []
+  const effectiveEnd = capToday && capToday < endDate ? capToday : endDate
+  if (effectiveEnd < startDate) return []
+  const [sy, sm, sd] = startDate.split('-').map(Number)
+  const [ey, em, ed] = effectiveEnd.split('-').map(Number)
+  if (!sy || !sm || !sd || !ey || !em || !ed) return []
+  const out = []
+  let cur = Date.UTC(sy, sm - 1, sd)
+  const endMs = Date.UTC(ey, em - 1, ed)
+  let safety = 0
+  while (cur <= endMs && safety < 400) {
+    const dt = new Date(cur)
+    const dow = dt.getUTCDay()
+    const iso = `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`
+    if (dow !== 0 && !holidaySet.has(iso)) {
+      out.push({ iso, dow })
+    }
+    cur += 86400000
+    safety += 1
+  }
+  return out
+}
+
+/**
+ * Daftar sesi jadwal yang belum terisi jurnal dalam rentang tanggal [startDate, endDate]
+ * (memperhitungkan hari efektif Senin-Sabtu dan hari libur).
+ */
+export function selectUnfilledSchedulesForRange(
+  state,
+  { startDate, endDate, teacherId = 'all', classId = 'all', subjectId = 'all', maxDate = null } = {}
+) {
+  if (!startDate || !endDate) return []
+  const holidaySet = buildHolidayIsoSet(state.holidays || [])
+  const dates = enumerateEffectiveDates(startDate, endDate, holidaySet, maxDate)
+  if (dates.length === 0) return []
+
+  const schedules = selectScopedSchedules(state).filter((s) => {
+    if (teacherId !== 'all' && String(s.teacherId) !== String(teacherId)) return false
+    if (classId !== 'all' && s.classId !== classId) return false
+    if (subjectId !== 'all' && s.subjectId !== subjectId) return false
+    return true
+  })
+  if (schedules.length === 0) return []
+
+  const filledKeys = new Set(
+    selectScopedTeachingJournals(state)
+      .filter((j) => j.scheduleId && j.journalDate >= startDate && j.journalDate <= endDate)
+      .map((j) => `${j.scheduleId}:${j.journalDate}`)
+  )
+
+  const unfilled = []
+  dates.forEach(({ iso, dow }) => {
+    schedules
+      .filter((s) => Number(s.dayOfWeek) === dow)
+      .forEach((sch) => {
+        if (!filledKeys.has(`${sch.id}:${iso}`)) {
+          unfilled.push({ ...sch, missingDate: iso })
+        }
+      })
+  })
+  return unfilled.sort((a, b) => String(b.missingDate).localeCompare(String(a.missingDate)) || String(a.startTime).localeCompare(String(b.startTime)))
+}
+
+/**
+ * Rekap kepatuhan pengisian jurnal guru lintas periode (Harian, Mingguan, Bulanan,
+ * Semester Ganjil/Genap, atau Rentang Kustom) dengan target sesi wajib aktual.
+ */
+export function selectPeriodJournalCompliance(
+  state,
+  { startDate = '', endDate = '', teacherId = 'all', maxDate = null } = {}
+) {
+  const scopedStaff = selectScopedStaff(state).filter((s) => {
+    if (s.status !== 'Aktif') return false
+    if (teacherId !== 'all' && String(s.id) !== String(teacherId)) return false
+    return true
+  })
+  const schedules = selectScopedSchedules(state)
+  const classes = selectScopedClasses(state)
+  const holidaySet = buildHolidayIsoSet(state.holidays || [])
+  const effectiveDates = startDate && endDate ? enumerateEffectiveDates(startDate, endDate, holidaySet, maxDate) : []
+  const dowCounts = new Map()
+  effectiveDates.forEach(({ dow }) => {
+    dowCounts.set(dow, (dowCounts.get(dow) || 0) + 1)
+  })
+
+  const inRange = (d) => {
+    if (startDate && d < startDate) return false
+    if (endDate && d > endDate) return false
+    return true
+  }
+
+  const teaching = selectScopedTeachingJournals(state).filter((j) => inRange(j.journalDate))
+  const homeroom = selectScopedHomeroomJournals(state).filter((h) => inRange(h.journalDate))
+
+  return scopedStaff
+    .map((s) => {
+      const mySchedules = schedules.filter((sch) => sch.teacherId === s.id || (s.niy && sch.teacherNiy === s.niy))
+      const myHomerooms = classes.filter((c) => c.homeroomTeacherId === s.id || (s.niy && c.homeroomTeacherNiy === s.niy))
+      const myT = teaching.filter((j) => j.teacherId === s.id || (s.niy && j.teacherNiy === s.niy))
+      const myH = homeroom.filter((h) => h.homeroomTeacherId === s.id || (s.niy && h.homeroomTeacherNiy === s.niy))
+      if (mySchedules.length === 0 && myHomerooms.length === 0 && myT.length === 0 && myH.length === 0) {
+        return null
+      }
+      const expectedTeachingSessions = effectiveDates.length > 0
+        ? mySchedules.reduce((acc, sch) => acc + (dowCounts.get(Number(sch.dayOfWeek)) || 0), 0)
+        : mySchedules.length
+      const expectedHomeroomSessions = myHomerooms.length > 0 ? effectiveDates.length * myHomerooms.length : 0
+      const routineTeachingFilled = myT.filter((j) => !j.isSubstitute && j.scheduleId).length
+      const substituteCount = myT.filter((j) => j.isSubstitute).length
+      const supervisedCount = [...myT, ...myH].filter((x) => String(x.supervisionNote || '').trim().length > 0).length
+      const missingTeachingSessions = Math.max(0, expectedTeachingSessions - routineTeachingFilled)
+      const totalExpected = expectedTeachingSessions + expectedHomeroomSessions
+      const totalMatched = Math.min(expectedTeachingSessions, routineTeachingFilled) + Math.min(expectedHomeroomSessions, myH.length)
+      const complianceRate = totalExpected > 0
+        ? Math.min(100, Math.round((totalMatched / totalExpected) * 100))
+        : (myT.length + myH.length > 0 ? 100 : 0)
+
+      return {
+        staffId: s.id,
+        niy: s.niy,
+        name: s.name,
+        role: s.role,
+        unitId: s.unitId,
+        weeklySchedules: mySchedules.length,
+        isHomeroom: myHomerooms.length > 0,
+        homeroomNames: myHomerooms.map((c) => c.name),
+        expectedTeachingSessions,
+        expectedHomeroomSessions,
+        missingTeachingSessions,
+        teachingCount: myT.length,
+        substituteCount,
+        homeroomCount: myH.length,
+        totalJournals: myT.length + myH.length,
+        supervisedCount,
+        complianceRate,
       }
     })
     .filter(Boolean)
