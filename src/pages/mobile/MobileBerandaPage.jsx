@@ -5,6 +5,8 @@ import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectSelfLeaves,
   selectCurrentUserRole, hasPermission, normalisasiRole, selectLeavesEnriched,
   ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI,
+  selectTeacherSchedules, selectTeacherHomeroomClasses, selectTeacherGateDutySchedules,
+  selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
 } from '../../store/simPresStore.jsx'
 import {
   tanggalPanjang, jamPendek,
@@ -112,6 +114,13 @@ function MobileBerandaPage() {
   const isPetugas = currentRole === ROLE_PETUGAS_PRESENSI
   const isLeaderOrAdmin = isSuperadmin || isAdminUnit || isKepsek || isPetugas
 
+  const mySchedules = useMemo(() => (state ? selectTeacherSchedules(state) : []), [state])
+  const myHomeroomClasses = useMemo(() => (state ? selectTeacherHomeroomClasses(state) : []), [state])
+  const myGateDuties = useMemo(() => (state ? selectTeacherGateDutySchedules(state) : []), [state])
+  const canAccessSafeSchool = isSuperadmin || isKepsek
+  const safeSchoolUrgentCount = canAccessSafeSchool && state ? selectSafeSchoolUrgentCount(state) : 0
+  const safeSchoolOpenCount = canAccessSafeSchool && state ? selectSafeSchoolOpenCount(state) : 0
+
   const canApproveLeaves = state
     ? hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit')
     : false
@@ -169,6 +178,29 @@ function MobileBerandaPage() {
       warna: 'bg-[var(--sp-min-ice)] text-primary',
     })
 
+    if (canAccessSafeSchool) {
+      items.push({
+        to: '/mobile/sekolah-aman',
+        judul: 'Sekolah Aman',
+        sub: safeSchoolUrgentCount > 0 ? `${safeSchoolUrgentCount} mendesak` : (safeSchoolOpenCount > 0 ? `${safeSchoolOpenCount} baru` : 'Rahasia'),
+        ikon: 'shield_with_heart',
+        warna: safeSchoolUrgentCount > 0
+          ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+          : 'bg-[var(--sp-min-ice)] text-primary',
+        badge: safeSchoolUrgentCount || safeSchoolOpenCount,
+      })
+    }
+
+    if (isSuperadmin || isKepsek || isAdminUnit) {
+      items.push({
+        to: '/mobile/supervisi-jurnal',
+        judul: 'Jurnal Guru',
+        sub: 'Pantau & rekap jurnal',
+        ikon: 'fact_check',
+        warna: 'bg-[var(--sp-min-ice)] text-primary',
+      })
+    }
+
     if (isPetugas) {
       items.push({
         to: '/mobile/admin-scan',
@@ -195,7 +227,47 @@ function MobileBerandaPage() {
     })
 
     return items
-  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, isPetugas])
+  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount, isAdminUnit])
+
+  const academicQuickMenuItems = useMemo(() => {
+    const items = [
+      {
+        to: '/mobile/akademik',
+        judul: 'Jadwal & Kelas',
+        sub: myHomeroomClasses.length > 0
+          ? `Wali ${myHomeroomClasses[0].name}`
+          : `${mySchedules.length} sesi ajar`,
+        ikon: 'calendar_view_week',
+      },
+      {
+        to: '/mobile/jurnal-mengajar',
+        judul: 'Jurnal Mengajar',
+        sub: myHomeroomClasses.length > 0 && mySchedules.length > 0
+          ? 'Mapel & Wali Kelas'
+          : myHomeroomClasses.length > 0
+            ? 'Jurnal Wali Kelas'
+            : 'Quick fill jadwal',
+        ikon: 'edit_note',
+      },
+      {
+        to: '/mobile/kehadiran-siswa',
+        judul: 'Absensi Siswa',
+        sub: myHomeroomClasses.length > 0 && mySchedules.length > 0
+          ? 'Wali Kelas & Mapel'
+          : myHomeroomClasses.length > 0
+            ? 'Mode Wali Kelas'
+            : 'Mode Guru Mapel',
+        ikon: 'fact_check',
+      },
+      {
+        to: '/mobile/piket-gerbang',
+        judul: 'Piket Gerbang',
+        sub: myGateDuties.length > 0 ? `${myGateDuties.length} jadwal piket` : 'Log & jadwal gerbang',
+        ikon: 'door_front',
+      },
+    ]
+    return items
+  }, [myHomeroomClasses, mySchedules.length, myGateDuties.length])
 
   if (!state) {
     return (
@@ -501,7 +573,23 @@ function MobileBerandaPage() {
           </section>
         )}
 
-        {/* 6. MENU CEPAT PEGAWAI (Quick Access Minimalist Grid) */}
+        {/* 6. LAYANAN AKADEMIK, KESISWAAN & PIKET GERBANG */}
+        {!isPetugas && (
+          <section className="flex flex-col gap-3 sp-rise sp-rise-2">
+            <SectionTitle
+              ikon="school"
+              judul="Akademik & Kesiswaan"
+              aksi={<span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium shrink-0">Sinkronisasi Guru</span>}
+            />
+            <ShortcutGrid
+              items={academicQuickMenuItems}
+              columns={academicQuickMenuItems.length === 4 || academicQuickMenuItems.length <= 2 ? 2 : 3}
+              compact={academicQuickMenuItems.length !== 4 && academicQuickMenuItems.length > 2}
+            />
+          </section>
+        )}
+
+        {/* 7. MENU CEPAT PEGAWAI (Quick Access Minimalist Grid) */}
         <section className="flex flex-col gap-3 sp-rise sp-rise-3">
           <SectionTitle
             ikon="apps"

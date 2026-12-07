@@ -161,6 +161,21 @@ const PATHS = {
   event_note: <><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /><path d="M7 14h4M7 17h10" /></>,
   scan: <><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /><path d="M8 12h8" /><path d="M12 8v8" /></>,
   scan_face: <><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" /><circle cx="12" cy="12" r="3" /><path d="M9 10h.01M15 10h.01" /></>,
+
+  // Modul Akademik, Kesiswaan, Piket Gerbang, & Sekolah Aman
+  calendar_view_week: <><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9 9.5v11M15 9.5v11" /></>,
+  fact_check: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M7 9h4M7 13h4M7 17h3" /><path d="m13.5 13 2 2 3.5-4" /></>,
+  door_front: <><path d="M4 21h16" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /><circle cx="14.5" cy="12" r="1" /></>,
+  shield: <><path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6z" /></>,
+  shield_with_heart: <><path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6z" /><path d="M12 15.2 9.2 12.6a1.9 1.9 0 0 1 2.8-2.6 1.9 1.9 0 0 1 2.8 2.6z" /></>,
+  gpp_maybe: <><path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6z" /><path d="M12 8.5v4.5" /><path d="M12 16h.01" /></>,
+  menu_book: <><path d="M2.5 6.5a2 2 0 0 1 2-2H10a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H4.5a2 2 0 0 1-2-2z" /><path d="M21.5 6.5a2 2 0 0 0-2-2H14a2 2 0 0 0-2 2v13a1.5 1.5 0 0 1 1.5-1.5h6a2 2 0 0 0 2-2z" /></>,
+  auto_stories: <><path d="M2.5 6.5a2 2 0 0 1 2-2H10a2 2 0 0 1 2 2v13a1.5 1.5 0 0 0-1.5-1.5H4.5a2 2 0 0 1-2-2z" /><path d="M21.5 6.5a2 2 0 0 0-2-2H14a2 2 0 0 0-2 2v13a1.5 1.5 0 0 1 1.5-1.5h6a2 2 0 0 0 2-2z" /><path d="M6 9h2.5M15.5 9H18" /></>,
+  meeting_room: <><path d="M3 21h18" /><path d="M5 21V4h10v17" /><path d="M15 7h4v14" /><circle cx="12" cy="12.5" r="0.9" /></>,
+  groups: <><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" /><circle cx="16.5" cy="9.5" r="2.2" /><path d="M16 14.5a4.5 4.5 0 0 1 4.5 5" /></>,
+  picture_as_pdf: <><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" /><path d="M8.5 13h2a1.5 1.5 0 0 1 0 3h-2v-3zm0 3v2.5" /><path d="M13 13v5.5" /></>,
+  table_rows: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.5h18M3 14.5h18M9.5 9.5V20" /></>,
+  view_agenda: <><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /></>,
 }
 
 // Ikon yang secara visual lebih baik digambar penuh.

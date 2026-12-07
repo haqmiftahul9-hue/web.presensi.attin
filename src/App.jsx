@@ -34,6 +34,19 @@ import MobileAdminScanPage from './pages/mobile/MobileAdminScanPage.jsx'
 import MobileAdminPresensiManualPage from './pages/mobile/MobileAdminPresensiManualPage.jsx'
 import MobileKartuIdPage from './pages/mobile/MobileKartuIdPage.jsx'
 import MobileQrPage from './pages/mobile/MobileQrPage.jsx'
+import MobileAkademikPage from './pages/mobile/MobileAkademikPage.jsx'
+import MobileKehadiranSiswaPage from './pages/mobile/MobileKehadiranSiswaPage.jsx'
+import MobileJurnalMengajarPage from './pages/mobile/MobileJurnalMengajarPage.jsx'
+import MobilePiketGerbangPage from './pages/mobile/MobilePiketGerbangPage.jsx'
+import AkademikKelasPage from './pages/akademik/AkademikKelasPage.jsx'
+import AkademikMapelPage from './pages/akademik/AkademikMapelPage.jsx'
+import AkademikJadwalPage from './pages/akademik/AkademikJadwalPage.jsx'
+import JurnalMengajarAdminPage from './pages/akademik/JurnalMengajarAdminPage.jsx'
+import DataSiswaPage from './pages/kesiswaan/DataSiswaPage.jsx'
+import KehadiranSiswaPage from './pages/kesiswaan/KehadiranSiswaPage.jsx'
+import SekolahAmanPage from './pages/kesiswaan/SekolahAmanPage.jsx'
+import PiketGerbangPage from './pages/PiketGerbangPage.jsx'
+import PortalSekolahAmanPage from './pages/public/PortalSekolahAmanPage.jsx'
 import MobileLayout from './components/mobile/MobileLayout.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import AccessDeniedPage from './pages/AccessDeniedPage.jsx'
@@ -64,6 +77,8 @@ function App() {
       <ShadcnToaster />
       <Routes>
         <Route path="/login" element={<GuestOnlyRoute><LoginPage /></GuestOnlyRoute>} />
+        {/* Portal Publik Sekolah Aman (Akses via Tautan / Kode QR — Tanpa Login) */}
+        <Route path="/lapor-sekolah-aman" element={<PortalSekolahAmanPage />} />
         {/* Bersihkan sesi lama lalu ke halaman login (bantu untuk pengujian). */}
         <Route path="/logout" element={<LogoutRoute />} />
 
@@ -86,6 +101,12 @@ function App() {
       <Route path="/mobile/kartu-id" element={<MobileKartuIdPage />} />
       <Route path="/mobile/qr" element={<MobileQrPage />} />
           <Route path="/mobile/profil" element={<MobileProfilPage />} />
+          <Route path="/mobile/akademik" element={<MobileAkademikPage />} />
+          <Route path="/mobile/kehadiran-siswa" element={<MobileKehadiranSiswaPage />} />
+          <Route path="/mobile/jurnal-mengajar" element={<MobileJurnalMengajarPage />} />
+          <Route path="/mobile/supervisi-jurnal" element={<JurnalMengajarAdminPage compactMobile />} />
+          <Route path="/mobile/piket-gerbang" element={<MobilePiketGerbangPage />} />
+          <Route path="/mobile/sekolah-aman" element={<SekolahAmanPage compactMobile />} />
         </Route>
 
         {/* Alias path lama modul mobile -> path kanonik /mobile/*. */}
@@ -147,6 +168,15 @@ function App() {
           <Route path="/presensi-manual" element={<ProtectedRoute><AdminPresensiManualPage /></ProtectedRoute>} />
           <Route path="/attendance-approvals" element={<ProtectedRoute><AttendanceApprovalsPage /></ProtectedRoute>} />
           <Route path="/edit-presensi" element={<ProtectedRoute><EditPresensiPage /></ProtectedRoute>} />
+          {/* Modul Akademik, Kesiswaan, Piket Gerbang & Sekolah Aman */}
+          <Route path="/akademik/kelas" element={<ProtectedRoute><AkademikKelasPage /></ProtectedRoute>} />
+          <Route path="/akademik/mata-pelajaran" element={<ProtectedRoute><AkademikMapelPage /></ProtectedRoute>} />
+          <Route path="/akademik/jadwal-pelajaran" element={<ProtectedRoute><AkademikJadwalPage /></ProtectedRoute>} />
+          <Route path="/akademik/jurnal-mengajar" element={<ProtectedRoute><JurnalMengajarAdminPage /></ProtectedRoute>} />
+          <Route path="/kesiswaan/data-siswa" element={<ProtectedRoute><DataSiswaPage /></ProtectedRoute>} />
+          <Route path="/kesiswaan/kehadiran-siswa" element={<ProtectedRoute><KehadiranSiswaPage /></ProtectedRoute>} />
+          <Route path="/kesiswaan/sekolah-aman" element={<ProtectedRoute><SekolahAmanPage /></ProtectedRoute>} />
+          <Route path="/piket-gerbang" element={<ProtectedRoute><PiketGerbangPage /></ProtectedRoute>} />
           <Route path="/2fa-setup" element={<ProtectedRoute><TwoFactorSetupPage /></ProtectedRoute>} />
           <Route path="/2fa-verify" element={<ProtectedRoute><TwoFactorVerifyPage /></ProtectedRoute>} />
         </Route>

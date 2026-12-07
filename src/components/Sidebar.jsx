@@ -5,7 +5,7 @@ import {
   selectCanSwitchUnit, selectActiveUnitId, selectActiveUnitLabel, selectUnitOptionsById, ALL_UNITS,
   selectCanChangeOwnPassword, performLogout, selectAppHomePath, ROLE_SUPERADMIN,
   ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_KEPALA_SEKOLAH, selectSelfStaff,
-  appModeOfRole, MODE_MOBILE,
+  appModeOfRole, MODE_MOBILE, selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
 } from '../store/simPresStore.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { buildUserMenuItems } from './userMenuItems.js'
@@ -30,8 +30,26 @@ const navSections = [
     ],
   },
   {
-    label: 'Presensi',
+    label: 'Akademik',
     items: [
+      { path: '/akademik/kelas', label: 'Kelas', icon: 'meeting_room', activePath: '/akademik/kelas', menuKey: 'akademikKelas', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/akademik/mata-pelajaran', label: 'Mata Pelajaran', icon: 'menu_book', activePath: '/akademik/mata-pelajaran', menuKey: 'akademikMapel', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/akademik/jadwal-pelajaran', label: 'Jadwal Pelajaran', icon: 'calendar_view_week', activePath: '/akademik/jadwal-pelajaran', menuKey: 'akademikJadwal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/akademik/jurnal-mengajar', label: 'Jurnal Mengajar', icon: 'edit_note', activePath: '/akademik/jurnal-mengajar', menuKey: 'akademikJurnal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+    ],
+  },
+  {
+    label: 'Kesiswaan',
+    items: [
+      { path: '/kesiswaan/data-siswa', label: 'Data Siswa', icon: 'school', activePath: '/kesiswaan/data-siswa', menuKey: 'kesiswaanSiswa', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/kesiswaan/kehadiran-siswa', label: 'Kehadiran Siswa', icon: 'fact_check', activePath: '/kesiswaan/kehadiran-siswa', menuKey: 'kesiswaanKehadiran', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/kesiswaan/sekolah-aman', label: 'Sekolah Aman', icon: 'shield_with_heart', activePath: '/kesiswaan/sekolah-aman', menuKey: 'sekolahAman', allowedRoles: [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH] },
+    ],
+  },
+  {
+    label: 'Presensi & Operasional',
+    items: [
+      { path: '/piket-gerbang', label: 'Piket Gerbang', icon: 'door_front', activePath: '/piket-gerbang', menuKey: 'piketGerbang', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI] },
       { path: '/presensi', label: 'Presensi', icon: 'timer', activePath: '/presensi', menuKey: 'presensi' },
       { path: '/presensi-scan', label: 'Scan Presensi (Kios)', icon: 'qr_code_scanner', activePath: '/presensi-scan', menuKey: 'presensi', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI] },
       { path: '/presensi-manual', label: 'Presensi Manual', icon: 'edit_calendar', activePath: '/presensi-manual', menuKey: 'presensiManual' },
@@ -160,6 +178,9 @@ function UserMenu() {
   const currentUser = selectCurrentUser(state)
   const currentRole = selectCurrentUserRole(state)
   const selfStaff = selectSelfStaff(state)
+  const canSeeSafeSchool = currentRole === ROLE_SUPERADMIN || currentRole === ROLE_KEPALA_SEKOLAH
+  const safeSchoolUrgent = canSeeSafeSchool ? selectSafeSchoolUrgentCount(state) : 0
+  const safeSchoolOpen = canSeeSafeSchool ? selectSafeSchoolOpenCount(state) : 0
   const canChangePassword = selectCanChangeOwnPassword(state)
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
 
@@ -313,6 +334,9 @@ function SidebarNav({ open = false, onTutup } = {}) {
   const currentUser = selectCurrentUser(state)
   const currentRole = selectCurrentUserRole(state)
   const selfStaff = selectSelfStaff(state)
+  const canSeeSafeSchool = currentRole === ROLE_SUPERADMIN || currentRole === ROLE_KEPALA_SEKOLAH
+  const safeSchoolUrgent = canSeeSafeSchool ? selectSafeSchoolUrgentCount(state) : 0
+  const safeSchoolOpen = canSeeSafeSchool ? selectSafeSchoolOpenCount(state) : 0
   // Item beranda memakai path mode milik role: Superadmin -> /superadmin,
   // Admin Unit & Petugas & Kepala Sekolah -> /dashboard.
   const berandaPath = currentRole === ROLE_SUPERADMIN ? '/superadmin' : '/dashboard'
@@ -410,7 +434,20 @@ function SidebarNav({ open = false, onTutup } = {}) {
                       {({ isActive }) => (
                         <>
                           <span className={`material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
-                          <span className="truncate">{item.label}</span>
+                          <span className="truncate flex-1">{item.label}</span>
+                          {item.menuKey === 'sekolahAman' && canSeeSafeSchool && (safeSchoolUrgent > 0 || safeSchoolOpen > 0) && (
+                            <span
+                              className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                                safeSchoolUrgent > 0
+                                  ? 'bg-red-600 text-white'
+                                  : isActive
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-primary/15 text-primary'
+                              }`}
+                            >
+                              {safeSchoolUrgent > 0 ? `${safeSchoolUrgent} Mendesak` : safeSchoolOpen}
+                            </span>
+                          )}
                         </>
                       )}
                     </NavLink>
