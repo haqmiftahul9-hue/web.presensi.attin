@@ -2374,37 +2374,37 @@ CREATE INDEX IF NOT EXISTS idx_student_att_unit_class_date
 CREATE INDEX IF NOT EXISTS idx_class_schedules_unit_teacher_day
   ON public.class_schedules(unit_id, teacher_id, day_of_week);
 
-CREATE OR REPLACE FUNCTION public.enforce_academic_unit_consistency()
+CREATE OR REPLACE FUNCTION public.enforce_class_unit_consistency()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_class_unit VARCHAR(10);
+BEGIN
+  IF NEW.class_id IS NOT NULL THEN
+    SELECT unit_id INTO v_class_unit FROM public.classes WHERE id = NEW.class_id;
+    IF v_class_unit IS NOT NULL AND v_class_unit <> NEW.unit_id THEN
+      RAISE EXCEPTION 'Operasi ditolak pada %: kelas milik unit %, tidak sesuai dengan unit %.', TG_TABLE_NAME, v_class_unit, NEW.unit_id;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION public.enforce_class_subject_unit_consistency()
 RETURNS TRIGGER AS $$
 DECLARE
   v_class_unit VARCHAR(10);
   v_subject_unit VARCHAR(10);
 BEGIN
-  IF TG_TABLE_NAME = 'class_schedules' THEN
-    IF NEW.class_id IS NOT NULL THEN
-      SELECT unit_id INTO v_class_unit FROM public.classes WHERE id = NEW.class_id;
-      IF v_class_unit IS NOT NULL AND v_class_unit <> NEW.unit_id THEN
-        RAISE EXCEPTION 'Jadwal ditolak: kelas berasal dari unit %, bukan unit %.', v_class_unit, NEW.unit_id;
-      END IF;
+  IF NEW.class_id IS NOT NULL THEN
+    SELECT unit_id INTO v_class_unit FROM public.classes WHERE id = NEW.class_id;
+    IF v_class_unit IS NOT NULL AND v_class_unit <> NEW.unit_id THEN
+      RAISE EXCEPTION 'Operasi ditolak pada %: kelas milik unit %, bukan unit %.', TG_TABLE_NAME, v_class_unit, NEW.unit_id;
     END IF;
-    IF NEW.subject_id IS NOT NULL THEN
-      SELECT unit_id INTO v_subject_unit FROM public.subjects WHERE id = NEW.subject_id;
-      IF v_subject_unit IS NOT NULL AND v_subject_unit <> NEW.unit_id THEN
-        RAISE EXCEPTION 'Jadwal ditolak: mata pelajaran berasal dari unit %, bukan unit %.', v_subject_unit, NEW.unit_id;
-      END IF;
-    END IF;
-  ELSIF TG_TABLE_NAME IN ('students', 'student_attendances', 'teaching_journals', 'homeroom_journals') THEN
-    IF NEW.class_id IS NOT NULL THEN
-      SELECT unit_id INTO v_class_unit FROM public.classes WHERE id = NEW.class_id;
-      IF v_class_unit IS NOT NULL AND v_class_unit <> NEW.unit_id THEN
-        RAISE EXCEPTION 'Operasi ditolak pada %: kelas milik unit %, tidak sesuai dengan unit %.', TG_TABLE_NAME, v_class_unit, NEW.unit_id;
-      END IF;
-    END IF;
-    IF TG_TABLE_NAME = 'teaching_journals' AND NEW.subject_id IS NOT NULL THEN
-      SELECT unit_id INTO v_subject_unit FROM public.subjects WHERE id = NEW.subject_id;
-      IF v_subject_unit IS NOT NULL AND v_subject_unit <> NEW.unit_id THEN
-        RAISE EXCEPTION 'Jurnal ditolak: mata pelajaran milik unit %, bukan unit %.', v_subject_unit, NEW.unit_id;
-      END IF;
+  END IF;
+  IF NEW.subject_id IS NOT NULL THEN
+    SELECT unit_id INTO v_subject_unit FROM public.subjects WHERE id = NEW.subject_id;
+    IF v_subject_unit IS NOT NULL AND v_subject_unit <> NEW.unit_id THEN
+      RAISE EXCEPTION 'Operasi ditolak pada %: mata pelajaran milik unit %, bukan unit %.', TG_TABLE_NAME, v_subject_unit, NEW.unit_id;
     END IF;
   END IF;
   RETURN NEW;
@@ -2414,27 +2414,29 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_unit_consistency_class_schedules ON public.class_schedules;
 CREATE TRIGGER trg_unit_consistency_class_schedules
 BEFORE INSERT OR UPDATE ON public.class_schedules
-FOR EACH ROW EXECUTE FUNCTION public.enforce_academic_unit_consistency();
+FOR EACH ROW EXECUTE FUNCTION public.enforce_class_subject_unit_consistency();
 
 DROP TRIGGER IF EXISTS trg_unit_consistency_students ON public.students;
 CREATE TRIGGER trg_unit_consistency_students
 BEFORE INSERT OR UPDATE ON public.students
-FOR EACH ROW EXECUTE FUNCTION public.enforce_academic_unit_consistency();
+FOR EACH ROW EXECUTE FUNCTION public.enforce_class_unit_consistency();
 
 DROP TRIGGER IF EXISTS trg_unit_consistency_student_attendances ON public.student_attendances;
 CREATE TRIGGER trg_unit_consistency_student_attendances
 BEFORE INSERT OR UPDATE ON public.student_attendances
-FOR EACH ROW EXECUTE FUNCTION public.enforce_academic_unit_consistency();
+FOR EACH ROW EXECUTE FUNCTION public.enforce_class_subject_unit_consistency();
 
 DROP TRIGGER IF EXISTS trg_unit_consistency_teaching_journals ON public.teaching_journals;
 CREATE TRIGGER trg_unit_consistency_teaching_journals
 BEFORE INSERT OR UPDATE ON public.teaching_journals
-FOR EACH ROW EXECUTE FUNCTION public.enforce_academic_unit_consistency();
+FOR EACH ROW EXECUTE FUNCTION public.enforce_class_subject_unit_consistency();
 
 DROP TRIGGER IF EXISTS trg_unit_consistency_homeroom_journals ON public.homeroom_journals;
 CREATE TRIGGER trg_unit_consistency_homeroom_journals
 BEFORE INSERT OR UPDATE ON public.homeroom_journals
-FOR EACH ROW EXECUTE FUNCTION public.enforce_academic_unit_consistency();
+FOR EACH ROW EXECUTE FUNCTION public.enforce_class_unit_consistency();
+
+DROP FUNCTION IF EXISTS public.enforce_academic_unit_consistency();
 
 -- ==============================================================================
 -- AKHIR SKEMA DATABASE SUPABASE

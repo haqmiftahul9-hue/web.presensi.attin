@@ -586,16 +586,64 @@ export async function deleteStudentFromSupabase(id, { queueOnError = true } = {}
   }
 }
 
-export async function syncStudentAttendancesToSupabase(records = [], { queueOnError = true } = {}) {
+export async function syncStudentAttendancesToSupabase(
+  records = [],
+  { queueOnError = true, classes = [], students = [] } = {},
+) {
   if (!isSupabaseConfigured || !supabase || !Array.isArray(records) || records.length === 0) return false
-  const validRows = records
+  const mappedRows = records
     .filter((r) => r?.studentId && r?.attendanceDate)
     .map(studentAttendanceToRow)
-  if (validRows.length === 0) return false
+  if (mappedRows.length === 0) return false
+
+  // Pastikan tidak ada attendance_key ganda dalam satu batch upsert Postgres
+  const dedupedMap = new Map()
+  mappedRows.forEach((row) => {
+    if (row.attendance_key) dedupedMap.set(row.attendance_key, row)
+  })
+  const validRows = Array.from(dedupedMap.values())
+
+  const upsertRows = async (rowsToSave) =>
+    supabase.from('student_attendances').upsert(rowsToSave, { onConflict: 'attendance_key' })
+
   try {
-    const { error } = await supabase
-      .from('student_attendances')
-      .upsert(validRows, { onConflict: 'attendance_key' })
+    let { error } = await upsertRows(validRows)
+
+    if (error) {
+      const msg = String(error.message || '').toLowerCase()
+      const isFkError = msg.includes('foreign key') || error.code === '23503'
+      if (isFkError) {
+        if (Array.isArray(classes) && classes.length > 0) {
+          const classRows = classes.filter((c) => c?.id).map(classToRow)
+          if (classRows.length > 0) {
+            await supabase.from('classes').upsert(classRows)
+          }
+        }
+        if (Array.isArray(students) && students.length > 0) {
+          await syncStudentsBulkToSupabase(students, { queueOnError: false })
+        }
+        ;({ error } = await upsertRows(validRows))
+      }
+
+      if (error) {
+        const keys = validRows.map((r) => r.attendance_key).filter(Boolean)
+        if (keys.length > 0) {
+          const { data: existingRows } = await supabase
+            .from('student_attendances')
+            .select('id, attendance_key')
+            .in('attendance_key', keys)
+          if (Array.isArray(existingRows) && existingRows.length > 0) {
+            const existingIdByKey = new Map(existingRows.map((e) => [e.attendance_key, e.id]))
+            const alignedRows = validRows.map((r) => ({
+              ...r,
+              id: existingIdByKey.get(r.attendance_key) || r.id,
+            }))
+            ;({ error } = await upsertRows(alignedRows))
+          }
+        }
+      }
+    }
+
     if (error) {
       console.warn('[syncStudentAttendancesToSupabase]', error.message)
       if (queueOnError) {

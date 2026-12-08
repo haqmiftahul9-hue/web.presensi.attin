@@ -44,12 +44,30 @@ function KehadiranSiswaPage() {
   const activeUnitId = selectActiveUnitId(state)
   const unitLabel = selectActiveUnitLabel(state)
 
-  const attendances = selectScopedStudentAttendances(state)
-  const classes = selectScopedClasses(state)
-  const students = selectScopedStudents(state)
-  const subjects = selectScopedSubjects(state)
-  const schedules = selectScopedSchedules(state)
-  const scopedStaff = selectScopedStaff(state).filter((s) => s.status === 'Aktif')
+  const attendances = useMemo(
+    () => selectScopedStudentAttendances(state),
+    [state.studentAttendances, activeUnitId, currentRole, currentUser?.unitId],
+  )
+  const classes = useMemo(
+    () => selectScopedClasses(state),
+    [state.classes, activeUnitId, currentRole, currentUser?.unitId],
+  )
+  const students = useMemo(
+    () => selectScopedStudents(state),
+    [state.students, activeUnitId, currentRole, currentUser?.unitId],
+  )
+  const subjects = useMemo(
+    () => selectScopedSubjects(state),
+    [state.subjects, activeUnitId, currentRole, currentUser?.unitId],
+  )
+  const schedules = useMemo(
+    () => selectScopedSchedules(state),
+    [state.classSchedules, activeUnitId, currentRole, currentUser?.unitId],
+  )
+  const scopedStaff = useMemo(
+    () => selectScopedStaff(state).filter((s) => s.status === 'Aktif'),
+    [state.staff, activeUnitId, currentRole, currentUser?.unitId],
+  )
 
   const canManageAttendance =
     hasPermission(state, currentRole, 'kesiswaanKehadiran', 'edit') ||
@@ -81,8 +99,13 @@ function KehadiranSiswaPage() {
   const [inputClassId, setInputClassId] = useState(() => classes[0]?.id || '')
   const [inputMode, setInputMode] = useState('homeroom_daily')
   const [inputScheduleId, setInputScheduleId] = useState('')
+  const [inputSubjectId, setInputSubjectId] = useState('')
   const [inputDate, setInputDate] = useState(today)
+  const [inputSearch, setInputSearch] = useState('')
   const [draftMap, setDraftMap] = useState({})
+  const [draftDirty, setDraftDirty] = useState(false)
+  const [hydratedContextKey, setHydratedContextKey] = useState('')
+  const [saveNonce, setSaveNonce] = useState(0)
 
   useEffect(() => {
     if (classes.length > 0) {
@@ -207,23 +230,55 @@ function KehadiranSiswaPage() {
   }, [recapClassObj, recapMode, filterSubjectId, subjectMap, periodType, periodRange, currentUser?.name, unitLabel, activeUnitId, unitMap, state.settings])
 
   // Input / Koreksi Presensi Unit
+  const selectedInputClass = useMemo(
+    () => classMap.get(inputClassId) || null,
+    [classMap, inputClassId],
+  )
+
   const inputClassSchedules = useMemo(
     () => schedules.filter((sch) => sch.classId === inputClassId),
     [schedules, inputClassId],
   )
 
+  const inputUnitSubjects = useMemo(() => {
+    const unitId = selectedInputClass?.unitId
+    return subjects.filter((sub) => !unitId || sub.unitId === unitId)
+  }, [subjects, selectedInputClass?.unitId])
+
   useEffect(() => {
-    if (inputMode === 'subject') {
-      if (!inputScheduleId || !inputClassSchedules.some((s) => s.id === inputScheduleId)) {
-        setInputScheduleId(inputClassSchedules[0]?.id || '')
+    if (inputMode !== 'subject') return
+    if (inputClassSchedules.length > 0) {
+      const validSelection =
+        inputScheduleId === '__manual_subject__' ||
+        inputClassSchedules.some((s) => s.id === inputScheduleId)
+      if (!inputScheduleId || !validSelection) {
+        setInputScheduleId(inputClassSchedules[0].id)
       }
+    } else if (inputScheduleId !== '__manual_subject__') {
+      setInputScheduleId('__manual_subject__')
     }
   }, [inputMode, inputClassSchedules, inputScheduleId])
 
-  const activeInputSchedule = useMemo(
-    () => inputClassSchedules.find((s) => s.id === inputScheduleId) || null,
-    [inputClassSchedules, inputScheduleId],
-  )
+  useEffect(() => {
+    if (inputMode !== 'subject') return
+    if (inputUnitSubjects.length > 0) {
+      if (!inputSubjectId || !inputUnitSubjects.some((s) => s.id === inputSubjectId)) {
+        setInputSubjectId(inputUnitSubjects[0].id)
+      }
+    } else if (inputSubjectId) {
+      setInputSubjectId('')
+    }
+  }, [inputMode, inputUnitSubjects, inputSubjectId])
+
+  const activeInputSchedule = useMemo(() => {
+    if (inputMode !== 'subject' || inputScheduleId === '__manual_subject__') return null
+    return inputClassSchedules.find((s) => s.id === inputScheduleId) || null
+  }, [inputMode, inputClassSchedules, inputScheduleId])
+
+  const activeInputSubjectId = useMemo(() => {
+    if (inputMode !== 'subject') return ''
+    return activeInputSchedule?.subjectId || inputSubjectId || ''
+  }, [inputMode, activeInputSchedule?.subjectId, inputSubjectId])
 
   const inputClassStudents = useMemo(
     () =>
@@ -233,46 +288,134 @@ function KehadiranSiswaPage() {
     [students, inputClassId],
   )
 
-  useEffect(() => {
+  const filteredInputStudents = useMemo(() => {
+    const q = inputSearch.trim().toLowerCase()
+    if (!q) return inputClassStudents
+    return inputClassStudents.filter((std) =>
+      [std.fullName, std.nis].filter(Boolean).join(' ').toLowerCase().includes(q),
+    )
+  }, [inputClassStudents, inputSearch])
+
+  const inputContextKey = useMemo(
+    () =>
+      [
+        inputClassId || '',
+        inputMode,
+        inputMode === 'subject'
+          ? activeInputSchedule?.id || `sub:${activeInputSubjectId}`
+          : 'daily',
+        inputDate || '',
+        saveNonce,
+      ].join('|'),
+    [inputClassId, inputMode, activeInputSchedule?.id, activeInputSubjectId, inputDate, saveNonce],
+  )
+
+  const findExistingAttendance = (studentId) =>
+    attendances.find((a) => {
+      if (a.studentId !== studentId || a.attendanceDate !== inputDate) return false
+      if (inputMode === 'homeroom_daily') return a.attendanceMode === 'homeroom_daily'
+      if (a.attendanceMode !== 'subject') return false
+      if (activeInputSchedule?.id) return a.scheduleId === activeInputSchedule.id
+      return !a.scheduleId && (a.subjectId || '') === activeInputSubjectId
+    })
+
+  const buildFreshDraftFromAttendances = () => {
     const next = {}
     inputClassStudents.forEach((std) => {
-      const existing = attendances.find((a) => {
-        if (a.studentId !== std.id || a.attendanceDate !== inputDate) return false
-        if (inputMode === 'homeroom_daily') return a.attendanceMode === 'homeroom_daily'
-        return a.attendanceMode === 'subject' && a.scheduleId === activeInputSchedule?.id
-      })
+      const existing = findExistingAttendance(std.id)
       next[std.id] = {
         status: existing?.status || 'Hadir',
         notes: existing?.notes || '',
         existingId: existing?.id || null,
       }
     })
-    setDraftMap(next)
-  }, [inputClassStudents, attendances, inputDate, inputMode, activeInputSchedule?.id])
+    return next
+  }
 
-  const handleSaveUnitAttendance = () => {
+  useEffect(() => {
+    const contextChanged = inputContextKey !== hydratedContextKey
+    // Jangan timpa pilihan yang sedang diedit user sebelum disimpan
+    if (!contextChanged && draftDirty) return
+    const next = buildFreshDraftFromAttendances()
+    setDraftMap(next)
+    setHydratedContextKey(inputContextKey)
+    if (contextChanged && draftDirty) {
+      setDraftDirty(false)
+    }
+  }, [inputContextKey, hydratedContextKey, draftDirty, inputClassStudents, attendances, inputDate, inputMode, activeInputSchedule?.id, activeInputSubjectId])
+
+  const existingSavedCount = useMemo(
+    () => inputClassStudents.filter((std) => Boolean(findExistingAttendance(std.id))).length,
+    [inputClassStudents, attendances, inputDate, inputMode, activeInputSchedule?.id, activeInputSubjectId],
+  )
+
+  const draftSummary = useMemo(() => {
+    const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }
+    inputClassStudents.forEach((std) => {
+      const st = draftMap[std.id]?.status || 'Hadir'
+      if (counts[st] !== undefined) counts[st] += 1
+    })
+    return counts
+  }, [inputClassStudents, draftMap])
+
+  const updateStudentDraft = (studentId, patch) => {
+    setDraftDirty(true)
+    setDraftMap((prev) => ({
+      ...prev,
+      [studentId]: { status: 'Hadir', notes: '', ...(prev[studentId] || {}), ...patch },
+    }))
+  }
+
+  const handleSetAllStatus = (targetStatus) => {
+    if (inputClassStudents.length === 0) return
+    setDraftDirty(true)
+    setDraftMap((prev) => {
+      const next = { ...prev }
+      inputClassStudents.forEach((std) => {
+        next[std.id] = {
+          ...(next[std.id] || {}),
+          status: targetStatus,
+          notes: next[std.id]?.notes || '',
+        }
+      })
+      return next
+    })
+  }
+
+  const handleReloadDraftFromStore = () => {
+    setDraftMap(buildFreshDraftFromAttendances())
+    setDraftDirty(false)
+    toast.success('Draft dikembalikan ke data tersimpan di sistem.')
+  }
+
+  const handleSaveUnitAttendance = (goToRecap = false) => {
     if (!canManageAttendance) return
     if (!inputClassId || inputClassStudents.length === 0) {
       toast.error('Tidak ada siswa aktif pada kelas terpilih.')
       return
     }
-    if (inputMode === 'subject' && !activeInputSchedule) {
-      toast.error('Pilih jadwal mata pelajaran untuk kelas ini terlebih dahulu.')
+    if (!inputDate) {
+      toast.error('Pilih tanggal presensi terlebih dahulu.')
+      return
+    }
+    if (inputMode === 'subject' && !activeInputSchedule && !activeInputSubjectId) {
+      toast.error('Pilih jadwal atau mata pelajaran untuk kelas ini terlebih dahulu.')
       return
     }
     const cls = classMap.get(inputClassId)
     const records = inputClassStudents.map((std) => {
+      const existing = findExistingAttendance(std.id)
       const d = draftMap[std.id] || { status: 'Hadir', notes: '' }
       return {
-        id: d.existingId || newRecordId('satt'),
+        id: d.existingId || existing?.id || newRecordId('satt'),
         unitId: cls?.unitId || std.unitId || currentUser?.unitId || 'sd',
         studentId: std.id,
         classId: inputClassId,
         attendanceMode: inputMode,
         scheduleId: inputMode === 'subject' ? activeInputSchedule?.id || null : null,
-        subjectId: inputMode === 'subject' ? activeInputSchedule?.subjectId || null : null,
+        subjectId: inputMode === 'subject' ? activeInputSubjectId || null : null,
         attendanceDate: inputDate,
-        status: d.status || 'Alpa',
+        status: d.status || 'Hadir',
         notes: String(d.notes || '').trim(),
         recordedByStaffId: selfStaff?.id || null,
         recordedByName: currentUser?.name || selfStaff?.name || currentRole,
@@ -284,12 +427,23 @@ function KehadiranSiswaPage() {
       state,
       'Ubah',
       `Presensi Siswa • ${cls?.name || '-'}`,
-      `Menyimpan/mengoreksi kehadiran ${records.length} siswa tanggal ${inputDate}`,
+      `Menyimpan/mengoreksi kehadiran ${records.length} siswa (${inputMode === 'homeroom_daily' ? 'Harian Kelas' : `Mapel ${subjectMap.get(activeInputSubjectId)?.name || ''}`}) tanggal ${inputDate}`,
       currentUser?.name,
       currentRole,
       cls?.unitId,
     )
-    toast.success(`Kehadiran ${records.length} siswa kelas ${cls?.name || '-'} disimpan`)
+    // Sinkronkan filter Rekap & Log agar data yang baru disimpan langsung terlihat
+    setFilterClassId(inputClassId)
+    setFilterMode(inputMode)
+    setFilterSubjectId(inputMode === 'subject' && activeInputSubjectId ? activeInputSubjectId : 'all')
+    setRefDate(inputDate)
+    setRefMonth(inputDate.slice(0, 7))
+    setDraftDirty(false)
+    setSaveNonce((n) => n + 1)
+    toast.success(`Kehadiran ${records.length} siswa kelas ${cls?.name || '-'} (${inputDate}) disimpan`)
+    if (goToRecap === true) {
+      setActiveTab('recap')
+    }
   }
 
   // Ekspor
@@ -829,68 +983,164 @@ function KehadiranSiswaPage() {
       {/* ===== TAB 3: INPUT / KOREKSI PRESENSI UNIT ===== */}
       {activeTab === 'input' && canManageAttendance && (
         <div className="space-y-4">
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-2xs flex flex-wrap items-center gap-3 text-xs">
-            <div>
-              <label className="block font-semibold text-muted-foreground mb-1">Kelas</label>
-              <select
-                value={inputClassId}
-                onChange={(e) => setInputClassId(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
-              >
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold text-muted-foreground mb-1">Mode Absensi</label>
-              <select
-                value={inputMode}
-                onChange={(e) => setInputMode(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
-              >
-                <option value="homeroom_daily">Harian Kelas (Wali Kelas)</option>
-                <option value="subject">Per Mata Pelajaran (Sesi Jadwal)</option>
-              </select>
-            </div>
-            {inputMode === 'subject' && (
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-2xs space-y-3 text-xs">
+            <div className="flex flex-wrap items-end gap-3">
               <div>
-                <label className="block font-semibold text-muted-foreground mb-1">Jadwal Pelajaran</label>
+                <label className="block font-semibold text-muted-foreground mb-1">Kelas</label>
                 <select
-                  value={inputScheduleId}
-                  onChange={(e) => setInputScheduleId(e.target.value)}
+                  value={inputClassId}
+                  onChange={(e) => setInputClassId(e.target.value)}
                   className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
                 >
-                  {inputClassSchedules.length === 0 ? (
-                    <option value="">-- Belum ada jadwal di kelas ini --</option>
+                  {classes.length === 0 ? (
+                    <option value="">-- Belum ada kelas di unit ini --</option>
                   ) : (
-                    inputClassSchedules.map((sch) => (
-                      <option key={sch.id} value={sch.id}>
-                        {sch.dayName} ({sch.startTime}-{sch.endTime}) • {subjectMap.get(sch.subjectId)?.name || '-'} — {sch.teacherName}
-                      </option>
+                    classes.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
                     ))
                   )}
                 </select>
               </div>
-            )}
-            <div>
-              <label className="block font-semibold text-muted-foreground mb-1">Tanggal</label>
-              <input
-                type="date"
-                value={inputDate}
-                onChange={(e) => setInputDate(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
-              />
+              <div>
+                <label className="block font-semibold text-muted-foreground mb-1">Mode Absensi</label>
+                <select
+                  value={inputMode}
+                  onChange={(e) => setInputMode(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+                >
+                  <option value="homeroom_daily">Harian Kelas (Wali Kelas)</option>
+                  <option value="subject">Per Mata Pelajaran (Sesi Jadwal / Mapel)</option>
+                </select>
+              </div>
+              {inputMode === 'subject' && (
+                <>
+                  {inputClassSchedules.length > 0 && (
+                    <div>
+                      <label className="block font-semibold text-muted-foreground mb-1">Jadwal Pelajaran</label>
+                      <select
+                        value={inputScheduleId}
+                        onChange={(e) => setInputScheduleId(e.target.value)}
+                        className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+                      >
+                        {inputClassSchedules.map((sch) => (
+                          <option key={sch.id} value={sch.id}>
+                            {sch.dayName} ({sch.startTime}-{sch.endTime}) • {subjectMap.get(sch.subjectId)?.name || '-'} — {sch.teacherName}
+                          </option>
+                        ))}
+                        <option value="__manual_subject__">+ Pilih Mapel Langsung (Tanpa Jadwal)</option>
+                      </select>
+                    </div>
+                  )}
+                  {(inputClassSchedules.length === 0 || inputScheduleId === '__manual_subject__') && (
+                    <div>
+                      <label className="block font-semibold text-muted-foreground mb-1">
+                        Mata Pelajaran {inputClassSchedules.length === 0 ? '(Fallback Non-Jadwal)' : ''}
+                      </label>
+                      <select
+                        value={inputSubjectId}
+                        onChange={(e) => setInputSubjectId(e.target.value)}
+                        className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+                      >
+                        {inputUnitSubjects.length === 0 ? (
+                          <option value="">-- Belum ada mata pelajaran di unit --</option>
+                        ) : (
+                          inputUnitSubjects.map((sub) => (
+                            <option key={sub.id} value={sub.id}>{sub.name}</option>
+                          ))
+                        )}
+                      </select>
+                    </div>
+                  )}
+                </>
+              )}
+              <div>
+                <label className="block font-semibold text-muted-foreground mb-1">Tanggal</label>
+                <input
+                  type="date"
+                  value={inputDate}
+                  onChange={(e) => setInputDate(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+                />
+              </div>
+              <div className="flex-1 min-w-[180px]">
+                <label className="block font-semibold text-muted-foreground mb-1">Cari Siswa</label>
+                <input
+                  type="text"
+                  value={inputSearch}
+                  onChange={(e) => setInputSearch(e.target.value)}
+                  placeholder="Cari nama atau NIS siswa..."
+                  className="h-9 w-full px-3 rounded-xl border border-input bg-background text-foreground outline-none focus:border-[#323d8f]"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => handleSaveUnitAttendance(false)}
+                  disabled={inputClassStudents.length === 0}
+                  className="h-9 px-4 rounded-xl bg-[#323d8f] hover:bg-[#273075] disabled:opacity-50 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">save</span>
+                  <span>Simpan Kehadiran ({inputClassStudents.length} Siswa)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveUnitAttendance(true)}
+                  disabled={inputClassStudents.length === 0}
+                  className="h-9 px-3.5 rounded-xl border border-[#323d8f]/30 bg-[#323d8f]/10 hover:bg-[#323d8f]/20 disabled:opacity-50 text-[#323d8f] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">table_view</span>
+                  <span>Simpan & Lihat Rekap</span>
+                </button>
+              </div>
             </div>
-            <div className="ml-auto self-end">
-              <button
-                type="button"
-                onClick={handleSaveUnitAttendance}
-                className="h-9 px-4 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[16px]">save</span>
-                <span>Simpan Kehadiran ({inputClassStudents.length} Siswa)</span>
-              </button>
+
+            <div className="pt-2.5 border-t border-border/70 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold ${
+                    existingSavedCount > 0
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20'
+                      : 'bg-muted text-muted-foreground border border-border'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[14px]">
+                    {existingSavedCount > 0 ? 'check_circle' : 'pending_actions'}
+                  </span>
+                  {existingSavedCount > 0
+                    ? `Sudah Tersimpan (${existingSavedCount}/${inputClassStudents.length} siswa)`
+                    : 'Belum Ada Data Tersimpan (Default Hadir)'}
+                </span>
+                {draftDirty && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20 font-semibold">
+                    Perubahan belum disimpan
+                  </span>
+                )}
+                <span className="text-muted-foreground">
+                  Ringkasan Input: <strong className="text-emerald-600">{draftSummary.Hadir} H</strong> •{' '}
+                  <strong className="text-amber-600">{draftSummary.Sakit} S</strong> •{' '}
+                  <strong className="text-sky-600">{draftSummary.Izin} I</strong> •{' '}
+                  <strong className="text-rose-600">{draftSummary.Alpa} A</strong>
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleSetAllStatus('Hadir')}
+                  disabled={inputClassStudents.length === 0}
+                  className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  Tandai Semua Hadir
+                </button>
+                {draftDirty && (
+                  <button
+                    type="button"
+                    onClick={handleReloadDraftFromStore}
+                    className="px-2.5 py-1 rounded-lg border border-border bg-background hover:bg-muted text-muted-foreground font-semibold cursor-pointer"
+                  >
+                    Batalkan Perubahan
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -907,15 +1157,23 @@ function KehadiranSiswaPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {inputClassStudents.length === 0 ? (
+                  {filteredInputStudents.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-10 text-center text-muted-foreground">
-                        Tidak ada siswa aktif di kelas ini.
+                        {inputClassStudents.length === 0
+                          ? 'Tidak ada siswa aktif di kelas ini.'
+                          : 'Tidak ada siswa yang cocok dengan pencarian.'}
                       </td>
                     </tr>
                   ) : (
-                    inputClassStudents.map((std, idx) => {
+                    filteredInputStudents.map((std, idx) => {
                       const d = draftMap[std.id] || { status: 'Hadir', notes: '' }
+                      const activeStyleByStatus = {
+                        Hadir: 'bg-emerald-600 text-white border-emerald-600 shadow-2xs',
+                        Sakit: 'bg-amber-500 text-white border-amber-500 shadow-2xs',
+                        Izin: 'bg-sky-600 text-white border-sky-600 shadow-2xs',
+                        Alpa: 'bg-rose-600 text-white border-rose-600 shadow-2xs',
+                      }
                       return (
                         <tr key={std.id} className="hover:bg-muted/20">
                           <td className="py-2.5 px-4 text-center tabular-nums">{idx + 1}</td>
@@ -929,15 +1187,10 @@ function KehadiranSiswaPage() {
                                   <button
                                     key={st.value}
                                     type="button"
-                                    onClick={() =>
-                                      setDraftMap((prev) => ({
-                                        ...prev,
-                                        [std.id]: { ...(prev[std.id] || {}), status: st.value },
-                                      }))
-                                    }
-                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                                    onClick={() => updateStudentDraft(std.id, { status: st.value })}
+                                    className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
                                       active
-                                        ? 'bg-[#323d8f] text-white border-[#323d8f]'
+                                        ? activeStyleByStatus[st.value] || 'bg-[#323d8f] text-white border-[#323d8f]'
                                         : 'bg-background border-border text-muted-foreground hover:text-foreground'
                                     }`}
                                   >
@@ -951,12 +1204,7 @@ function KehadiranSiswaPage() {
                             <input
                               type="text"
                               value={d.notes || ''}
-                              onChange={(e) =>
-                                setDraftMap((prev) => ({
-                                  ...prev,
-                                  [std.id]: { ...(prev[std.id] || {}), notes: e.target.value },
-                                }))
-                              }
+                              onChange={(e) => updateStudentDraft(std.id, { notes: e.target.value })}
                               placeholder="Catatan surat / keterangan..."
                               className="h-8 w-full px-2.5 rounded-lg border border-input bg-background text-xs outline-none focus:border-[#323d8f]"
                             />

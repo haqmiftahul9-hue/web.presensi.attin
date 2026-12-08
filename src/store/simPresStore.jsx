@@ -2476,34 +2476,45 @@ logs: [
     // ===== KESISWAAN: KEHADIRAN SISWA =====
     case 'UPSERT_STUDENT_ATTENDANCES': {
       const rawRecords = Array.isArray(action.payload) ? action.payload : []
+      const nowIso = new Date().toISOString()
       const records = rawRecords
         .map((rec) => {
           const targetUnit = resolveUnitForCreate(state, rec?.unitId)
           if (!targetUnit) return null
-          return { ...rec, unitId: targetUnit }
+          return {
+            ...rec,
+            unitId: targetUnit,
+            createdAt: rec.createdAt || nowIso,
+            updatedAt: nowIso,
+          }
         })
         .filter(Boolean)
       if (records.length === 0) return state
       const current = [...(state.studentAttendances || [])]
       records.forEach((rec) => {
-        const keyFn = (x) =>
-          rec.attendanceMode === 'homeroom_daily'
-            ? x.studentId === rec.studentId &&
-              x.attendanceDate === rec.attendanceDate &&
-              x.attendanceMode === 'homeroom_daily'
-            : x.studentId === rec.studentId &&
-              x.attendanceDate === rec.attendanceDate &&
-              x.attendanceMode === 'subject' &&
-              x.scheduleId === rec.scheduleId
+        const keyFn = (x) => {
+          if (x.studentId !== rec.studentId || x.attendanceDate !== rec.attendanceDate) return false
+          if (rec.attendanceMode === 'homeroom_daily') return x.attendanceMode === 'homeroom_daily'
+          if (x.attendanceMode !== 'subject') return false
+          if (rec.scheduleId) return x.scheduleId === rec.scheduleId
+          return !x.scheduleId && (x.subjectId || null) === (rec.subjectId || null)
+        }
         const idx = current.findIndex(keyFn)
         if (idx >= 0) {
-          current[idx] = { ...current[idx], ...rec, updatedAt: new Date().toISOString() }
+          current[idx] = { ...current[idx], ...rec, updatedAt: nowIso }
         } else {
-          current.unshift({ ...rec, createdAt: rec.createdAt || new Date().toISOString() })
+          current.unshift({ ...rec, createdAt: rec.createdAt || nowIso, updatedAt: nowIso })
         }
       })
       writePersistedItem(PERSISTED_STUDENT_ATTENDANCES_KEY, current)
-      syncStudentAttendancesToSupabase(records)
+      const studentIdSet = new Set(records.map((r) => r.studentId).filter(Boolean))
+      const classIdSet = new Set(records.map((r) => r.classId).filter(Boolean))
+      const referencedStudents = (state.students || []).filter((s) => studentIdSet.has(s.id))
+      const referencedClasses = (state.classes || []).filter((c) => classIdSet.has(c.id))
+      syncStudentAttendancesToSupabase(records, {
+        classes: referencedClasses,
+        students: referencedStudents,
+      })
       return { ...state, studentAttendances: current }
     }
     // ===== PIKET GERBANG =====

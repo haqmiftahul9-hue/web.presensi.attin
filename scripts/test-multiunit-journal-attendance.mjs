@@ -5,6 +5,7 @@ const server = await createTestServer()
 
 const store = await server.ssrLoadModule('/src/store/simPresStore.jsx')
 const journalSvc = await server.ssrLoadModule('/src/services/journalService.js')
+const recapSvc = await server.ssrLoadModule('/src/services/studentAttendanceRecapService.js')
 
 const {
   simPresReducer,
@@ -322,6 +323,108 @@ await test('7. Rekonsiliasi Live Kehadiran Siswa pada Jurnal & Ekspor Mendetail'
   assert.ok(wordHtml.includes('Semester Ganjil TA 2026/2027'))
   assert.ok(wordHtml.includes('Mode Mendetail'))
   assert.ok(wordHtml.includes('Zaidan Hakim Pratama'))
+})
+
+await test('8. Input / Koreksi Presensi Unit: Harian, Mapel Jadwal, Mapel Non-Jadwal & Koreksi Ulang', () => {
+  const adminSd = {
+    ...initialState,
+    currentUser: { role: ROLE_ADMIN_UNIT, unitId: 'sd', name: 'Admin Unit SD' },
+  }
+  const sdClass = adminSd.classes.find((c) => c.unitId === 'sd')
+  assert.ok(sdClass, 'Kelas unit SD tersedia')
+  const sdStudents = adminSd.students.filter((s) => s.classId === sdClass.id && s.status === 'Aktif')
+  assert.ok(sdStudents.length >= 2, 'Siswa aktif SD tersedia untuk input massal')
+
+  const testDate = '2026-12-08'
+  const dailyRecords = sdStudents.map((std, i) => ({
+    id: `test-satt-daily-${std.id}`,
+    unitId: 'sd',
+    studentId: std.id,
+    classId: sdClass.id,
+    attendanceMode: 'homeroom_daily',
+    scheduleId: null,
+    subjectId: null,
+    attendanceDate: testDate,
+    status: i === 0 ? 'Izin' : 'Hadir',
+    notes: i === 0 ? 'Izin keluarga' : '',
+    recordedByName: 'Admin Unit SD',
+  }))
+
+  let nextState = simPresReducer(adminSd, {
+    type: 'UPSERT_STUDENT_ATTENDANCES',
+    payload: dailyRecords,
+  })
+
+  // Koreksi status siswa pertama dari Izin -> Alpa pada tanggal yang sama (tidak boleh menduplikasi baris)
+  const correctedDaily = [
+    {
+      ...dailyRecords[0],
+      status: 'Alpa',
+      notes: 'Koreksi tanpa keterangan',
+    },
+  ]
+  nextState = simPresReducer(nextState, {
+    type: 'UPSERT_STUDENT_ATTENDANCES',
+    payload: correctedDaily,
+  })
+  const matchingDaily = nextState.studentAttendances.filter(
+    (a) => a.studentId === sdStudents[0].id && a.attendanceDate === testDate && a.attendanceMode === 'homeroom_daily',
+  )
+  assert.equal(matchingDaily.length, 1, 'Koreksi presensi harian tidak boleh menggandakan record')
+  assert.equal(matchingDaily[0].status, 'Alpa')
+  assert.equal(matchingDaily[0].notes, 'Koreksi tanpa keterangan')
+
+  // Simpan 2 mata pelajaran berbeda tanpa scheduleId pada tanggal yang sama (fallback non-jadwal)
+  const sdSubjects = nextState.subjects.filter((s) => s.unitId === 'sd')
+  assert.ok(sdSubjects.length >= 2, 'Minimal 2 mapel tersedia di unit SD')
+  nextState = simPresReducer(nextState, {
+    type: 'UPSERT_STUDENT_ATTENDANCES',
+    payload: [
+      {
+        id: 'test-satt-sub-a',
+        unitId: 'sd',
+        studentId: sdStudents[0].id,
+        classId: sdClass.id,
+        attendanceMode: 'subject',
+        scheduleId: null,
+        subjectId: sdSubjects[0].id,
+        attendanceDate: testDate,
+        status: 'Sakit',
+        notes: 'Mapel 1',
+      },
+      {
+        id: 'test-satt-sub-b',
+        unitId: 'sd',
+        studentId: sdStudents[0].id,
+        classId: sdClass.id,
+        attendanceMode: 'subject',
+        scheduleId: null,
+        subjectId: sdSubjects[1].id,
+        attendanceDate: testDate,
+        status: 'Hadir',
+        notes: 'Mapel 2',
+      },
+    ],
+  })
+  const matchingSubjectNoSched = nextState.studentAttendances.filter(
+    (a) => a.studentId === sdStudents[0].id && a.attendanceDate === testDate && a.attendanceMode === 'subject' && !a.scheduleId,
+  )
+  assert.equal(matchingSubjectNoSched.length, 2, 'Dua mapel berbeda tanpa jadwal tidak boleh saling menimpa')
+
+  // Pastikan recap mencerminkan koreksi
+  const recap = recapSvc.buildStudentAttendanceRecap({
+    students: nextState.students,
+    attendances: nextState.studentAttendances,
+    classId: sdClass.id,
+    mode: 'homeroom_daily',
+    periodType: 'daily',
+    startDate: testDate,
+    endDate: testDate,
+  })
+  const correctedRow = recap.rows.find((r) => r.studentId === sdStudents[0].id)
+  assert.ok(correctedRow)
+  assert.equal(correctedRow.alpa, 1)
+  assert.equal(correctedRow.izin, 0)
 })
 
 console.log('='.repeat(80))
