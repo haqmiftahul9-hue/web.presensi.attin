@@ -4,22 +4,57 @@ import Icon from '../../components/Icon.jsx'
 import {
   useSimPres,
   selectSelfStaff,
+  selectCurrentUserRole,
   selectTeacherHomeroomClasses,
   selectTeacherSchedules,
   selectTeacherAssignedClasses,
   selectTeacherStudents,
+  selectScopedClasses,
+  selectScopedSchedules,
+  selectScopedSubjects,
+  selectScopedStudents,
   selectUnitById,
+  selectActiveUnitLabel,
+  ROLE_KEPALA_SEKOLAH,
+  ROLE_ADMIN_UNIT,
+  ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
 import { DAYS_OF_WEEK } from '../../data/academicStudentSeed.js'
 
 function MobileAkademikPage() {
   const { state } = useSimPres()
   const staff = selectSelfStaff(state)
+  const currentRole = selectCurrentUserRole(state)
+  const isPrincipal = currentRole === ROLE_KEPALA_SEKOLAH
+  const isUnitManager = [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(currentRole)
+
   const unit = staff ? selectUnitById(state, staff.unitId) : null
+  const unitLabel = unit?.nama || selectActiveUnitLabel(state)
+
   const homeroomClasses = selectTeacherHomeroomClasses(state)
-  const mySchedules = selectTeacherSchedules(state)
-  const assignedClasses = selectTeacherAssignedClasses(state)
-  const myStudents = selectTeacherStudents(state)
+  const personalSchedules = selectTeacherSchedules(state)
+  const personalAssignedClasses = selectTeacherAssignedClasses(state)
+  const personalStudents = selectTeacherStudents(state)
+
+  const scopedClasses = selectScopedClasses(state).filter((c) => c.isActive !== false)
+  const scopedSchedules = selectScopedSchedules(state)
+  const scopedSubjects = selectScopedSubjects(state)
+  const scopedStudents = selectScopedStudents(state)
+
+  const mySchedules = isUnitManager ? scopedSchedules : personalSchedules
+  const myStudents = isUnitManager ? scopedStudents : personalStudents
+  const assignedClasses = useMemo(() => {
+    if (!isUnitManager) return personalAssignedClasses
+    const homeroomSet = new Set(homeroomClasses.map((c) => c.id))
+    const teachClassSet = new Set(personalSchedules.map((s) => s.classId))
+    return scopedClasses
+      .map((c) => ({
+        ...c,
+        isHomeroom: homeroomSet.has(c.id),
+        isSubjectTeacher: teachClassSet.has(c.id),
+      }))
+      .sort((a, b) => (Number(a.gradeLevel) || 0) - (Number(b.gradeLevel) || 0) || String(a.name || '').localeCompare(String(b.name || ''), 'id'))
+  }, [isUnitManager, personalAssignedClasses, scopedClasses, homeroomClasses, personalSchedules])
 
   const [tab, setTab] = useState('jadwal') // 'jadwal' | 'kelas' | 'siswa'
   const [selectedClassId, setSelectedClassId] = useState('all')
@@ -41,9 +76,10 @@ function MobileAkademikPage() {
   }, [mySchedules, todayDow])
 
   const uniqueSubjects = useMemo(() => {
+    if (isUnitManager) return scopedSubjects
     const ids = new Set(mySchedules.map((s) => s.subjectId))
     return (state.subjects || []).filter((sub) => ids.has(sub.id))
-  }, [mySchedules, state.subjects])
+  }, [isUnitManager, scopedSubjects, mySchedules, state.subjects])
 
   const filteredStudents = useMemo(() => {
     const q = studentQuery.trim().toLowerCase()
@@ -64,16 +100,24 @@ function MobileAkademikPage() {
         <section className="rounded-3xl bg-[#323d8f] text-white p-4 shadow-md flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="text-[11px] text-white/75 font-medium">Akademik & Penugasan Mengajar</span>
-              <h1 className="text-lg font-bold leading-snug mt-0.5">{staff?.name || 'Guru / Pegawai'}</h1>
-              <p className="text-[11.5px] text-white/80">{unit?.nama || 'Unit Sekolah'}</p>
+              <span className="text-[11px] text-white/75 font-medium">
+                {isPrincipal ? 'Monitoring Akademik & Kesiswaan Unit' : 'Akademik & Penugasan Mengajar'}
+              </span>
+              <h1 className="text-lg font-bold leading-snug mt-0.5">{staff?.name || (isPrincipal ? 'Kepala Sekolah' : 'Guru / Pegawai')}</h1>
+              <p className="text-[11.5px] text-white/80">{unitLabel || 'Unit Sekolah'}</p>
             </div>
             <span className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
-              <Icon name="menu_book" className="text-[22px] text-white" />
+              <Icon name={isPrincipal ? 'school' : 'menu_book'} className="text-[22px] text-white" />
             </span>
           </div>
 
           <div className="flex flex-wrap gap-1.5">
+            {isUnitManager && (
+              <span className="px-2.5 py-1 rounded-full bg-white text-[#323d8f] text-[11px] font-bold inline-flex items-center gap-1">
+                <Icon name="domain" className="text-[13px]" />
+                {assignedClasses.length} Kelas • {myStudents.length} Siswa Unit
+              </span>
+            )}
             {homeroomClasses.length > 0 && (
               <span className="px-2.5 py-1 rounded-full bg-white text-[#323d8f] text-[11px] font-bold inline-flex items-center gap-1">
                 <Icon name="verified_user" className="text-[13px]" />
@@ -93,8 +137,12 @@ function MobileAkademikPage() {
             className="mt-1 py-2.5 px-4 rounded-full bg-white text-[#323d8f] font-bold text-xs flex items-center justify-between shadow-sm active:scale-[0.98] transition-transform"
           >
             <span className="flex items-center gap-2">
-              <Icon name="fact_check" className="text-[18px]" />
-              <span>Input Kehadiran Siswa Sekarang</span>
+              <Icon name={isPrincipal ? 'monitoring' : 'fact_check'} className="text-[18px]" />
+              <span>
+                {isPrincipal
+                  ? 'Pantau Presensi Siswa Seluruh Kelas'
+                  : 'Input Kehadiran Siswa Sekarang'}
+              </span>
             </span>
             <Icon name="chevron_right" className="text-[18px]" />
           </Link>
@@ -103,7 +151,7 @@ function MobileAkademikPage() {
         {/* Tab Switcher */}
         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-card border border-border">
           {[
-            { id: 'jadwal', label: 'Jadwal Saya', icon: 'calendar_view_week' },
+            { id: 'jadwal', label: isUnitManager ? `Jadwal (${mySchedules.length})` : 'Jadwal Saya', icon: 'calendar_view_week' },
             { id: 'kelas', label: 'Kelas & Mapel', icon: 'meeting_room' },
             { id: 'siswa', label: `Siswa (${myStudents.length})`, icon: 'groups' },
           ].map((t) => (
@@ -152,6 +200,7 @@ function MobileAkademikPage() {
                             <p className="text-xs font-bold text-foreground truncate">{sub?.name || 'Mata Pelajaran'}</p>
                             <p className="text-[11px] text-muted-foreground mt-0.5">
                               Kelas {cls?.name || '-'} {cls?.roomName ? `• ${cls.roomName}` : ''}
+                              {isUnitManager && sch.teacherName ? ` • ${sch.teacherName}` : ''}
                             </p>
                           </div>
                           <span className="shrink-0 px-2.5 py-1 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-mono text-[11px] font-bold tabular-nums">
@@ -171,15 +220,17 @@ function MobileAkademikPage() {
         {tab === 'kelas' && (
           <div className="flex flex-col gap-3">
             <div className="sp-card p-3.5 flex flex-col gap-2.5">
-              <h2 className="text-xs font-bold text-foreground">Kelas Ampuhan Anda ({assignedClasses.length})</h2>
+              <h2 className="text-xs font-bold text-foreground">
+                {isUnitManager ? `Seluruh Kelas Unit (${assignedClasses.length})` : `Kelas Ampuhan Anda (${assignedClasses.length})`}
+              </h2>
               {assignedClasses.length === 0 ? (
-                <p className="text-xs text-muted-foreground">Belum ada penugasan kelas.</p>
+                <p className="text-xs text-muted-foreground">Belum ada kelas terdaftar di unit ini.</p>
               ) : (
                 assignedClasses.map((cls) => {
                   const count = myStudents.filter((s) => s.classId === cls.id).length
                   return (
                     <div key={cls.id} className="p-3 rounded-2xl bg-muted/40 border border-border flex items-center justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold text-foreground">{cls.name}</span>
                           {cls.isHomeroom && (
@@ -193,17 +244,27 @@ function MobileAkademikPage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Tingkat {cls.gradeLevel} • {cls.roomName || 'Ruang kelas'} • {count} Siswa
+                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                          Tingkat {cls.gradeLevel} • {count} Siswa{cls.homeroomTeacherName ? ` • Wali: ${cls.homeroomTeacherName}` : ''}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => { setSelectedClassId(cls.id); setTab('siswa') }}
-                        className="px-2.5 py-1.5 rounded-xl bg-card border border-border text-[11px] font-semibold text-primary cursor-pointer"
-                      >
-                        Lihat Siswa
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isUnitManager && (
+                          <Link
+                            to={`/mobile/kehadiran-siswa?classId=${cls.id}&section=recap`}
+                            className="px-2.5 py-1.5 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-blue-300 text-[11px] font-semibold"
+                          >
+                            Presensi
+                          </Link>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => { setSelectedClassId(cls.id); setTab('siswa') }}
+                          className="px-2.5 py-1.5 rounded-xl bg-card border border-border text-[11px] font-semibold text-primary cursor-pointer"
+                        >
+                          Siswa
+                        </button>
+                      </div>
                     </div>
                   )
                 })
@@ -211,7 +272,9 @@ function MobileAkademikPage() {
             </div>
 
             <div className="sp-card p-3.5 flex flex-col gap-2">
-              <h2 className="text-xs font-bold text-foreground">Mata Pelajaran Diampu ({uniqueSubjects.length})</h2>
+              <h2 className="text-xs font-bold text-foreground">
+                {isUnitManager ? `Mata Pelajaran Unit (${uniqueSubjects.length})` : `Mata Pelajaran Diampu (${uniqueSubjects.length})`}
+              </h2>
               {uniqueSubjects.length === 0 ? (
                 <p className="text-xs text-muted-foreground">Tidak ada mata pelajaran yang diampu.</p>
               ) : (
@@ -245,7 +308,9 @@ function MobileAkademikPage() {
                 onChange={(e) => setSelectedClassId(e.target.value)}
                 className="w-full h-9 px-3 rounded-xl border border-input bg-background text-xs outline-none focus:border-[#323d8f]"
               >
-                <option value="all">Semua Kelas Ampuhan ({assignedClasses.length})</option>
+                <option value="all">
+                  {isUnitManager ? `Semua Kelas Unit (${assignedClasses.length})` : `Semua Kelas Ampuhan (${assignedClasses.length})`}
+                </option>
                 {assignedClasses.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}

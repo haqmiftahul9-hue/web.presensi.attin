@@ -6,11 +6,19 @@ const server = await createTestServer()
 const store = await server.ssrLoadModule('/src/store/simPresStore.jsx')
 const recapSvc = await server.ssrLoadModule('/src/services/studentAttendanceRecapService.js')
 
-const { simPresReducer, initialState } = store
+const {
+  simPresReducer,
+  initialState,
+  ROLE_KEPALA_SEKOLAH,
+  selectScopedClasses,
+  selectScopedStudents,
+  selectScopedStudentAttendances,
+} = store
 const {
   ATTENDANCE_RECAP_PERIODS,
   resolveAttendancePeriodRange,
   buildStudentAttendanceRecap,
+  buildUnitAttendanceMonitoringSummary,
   exportStudentAttendanceRecapExcel,
   exportStudentAttendanceRecapPdf,
   exportStudentAttendanceRecapWord,
@@ -242,6 +250,45 @@ await test('Fungsi Ekspor Excel, Word & PDF Rekap Kehadiran Siswa (Portrait) Ter
   assert.ok(recapSheets.length >= 1 && recapSheets[0].columns.includes('Nama Siswa'), 'Pratinjau Excel rekap siswa valid')
   const logSheets = buildStudentAttendanceLogExcelSheets({ rows: initialState.studentAttendances })
   assert.equal(logSheets.length, 1, 'Pratinjau Excel log kehadiran siswa valid')
+})
+
+await test('Monitoring Kepala Sekolah: Pantau Presensi Seluruh Kelas di Unitnya (Terisolasi Per Unit)', () => {
+  const kepsekSdState = {
+    ...initialState,
+    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Drs. H. Ahmad Fauzi, M.Pd' },
+  }
+  const sdClasses = selectScopedClasses(kepsekSdState).filter((c) => c.isActive !== false)
+  const sdStudents = selectScopedStudents(kepsekSdState)
+  const sdAttendances = selectScopedStudentAttendances(kepsekSdState)
+
+  assert.ok(sdClasses.length >= 2, 'Unit SD memiliki minimal 2 kelas untuk dipantau Kepsek')
+  assert.ok(sdClasses.every((c) => c.unitId === 'sd'), 'Daftar kelas pantauan Kepsek SD terisolasi ke SD')
+
+  const monitor = buildUnitAttendanceMonitoringSummary({
+    classes: sdClasses,
+    students: sdStudents,
+    attendances: sdAttendances,
+    startDate: '2026-12-07',
+    endDate: '2026-12-07',
+    mode: 'homeroom_daily',
+  })
+
+  assert.equal(monitor.totals.totalClasses, sdClasses.length)
+  assert.ok(monitor.totals.reportedClasses >= 1, 'Minimal 1 kelas SD sudah tercatat absensi')
+  assert.equal(monitor.totals.reportedClasses + monitor.totals.unreportedClasses, sdClasses.length)
+  assert.equal(monitor.totals.Hadir, 2)
+  assert.equal(monitor.totals.Sakit, 1)
+  assert.equal(monitor.totals.unitAttendancePct, 67)
+
+  const cls6a = monitor.classSummaries.find((c) => c.classId === 'cls-sd-6a')
+  assert.ok(cls6a)
+  assert.equal(cls6a.isReported, true)
+  assert.equal(cls6a.attentionStudents.length, 1)
+  assert.equal(cls6a.attentionStudents[0].fullName, 'Zaidan Hakim Pratama')
+  assert.equal(cls6a.attentionStudents[0].status, 'Sakit')
+
+  const unreported = monitor.classSummaries.find((c) => !c.isReported)
+  assert.ok(unreported, 'Kelas yang belum diinput tetap muncul agar Kepsek tahu kelas mana yang belum absen')
 })
 
 console.log('='.repeat(80))

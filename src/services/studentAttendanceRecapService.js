@@ -241,6 +241,149 @@ export function buildStudentAttendanceRecap({
   }
 }
 
+/**
+ * Membangun ringkasan pemantauan (monitoring) presensi siswa untuk seluruh kelas
+ * dalam satu unit/cakupan agar Kepala Sekolah / Pimpinan Unit dapat memantau
+ * status pelaporan tiap kelas, persentase hadir, dan daftar siswa tidak hadir.
+ */
+export function buildUnitAttendanceMonitoringSummary({
+  classes = [],
+  students = [],
+  attendances = [],
+  startDate = '',
+  endDate = '',
+  mode = 'all',
+  subjectId = null,
+} = {}) {
+  const activeClasses = (classes || [])
+    .filter((c) => c && c.isActive !== false)
+    .sort((a, b) => {
+      const gradeDiff = (Number(a.gradeLevel) || 0) - (Number(b.gradeLevel) || 0)
+      if (gradeDiff !== 0) return gradeDiff
+      return String(a.name || '').localeCompare(String(b.name || ''), 'id')
+    })
+
+  const activeStudentsByClass = new Map()
+  const studentById = new Map()
+  ;(students || []).forEach((s) => {
+    if (!s) return
+    studentById.set(s.id, s)
+    if (s.status !== 'Aktif') return
+    if (!activeStudentsByClass.has(s.classId)) {
+      activeStudentsByClass.set(s.classId, [])
+    }
+    activeStudentsByClass.get(s.classId).push(s)
+  })
+
+  const filteredLogs = (attendances || []).filter((a) => {
+    if (!a) return false
+    if (startDate && a.attendanceDate < startDate) return false
+    if (endDate && a.attendanceDate > endDate) return false
+    if (mode === 'homeroom_daily' && a.attendanceMode !== 'homeroom_daily') return false
+    if (mode === 'subject' && a.attendanceMode !== 'subject') return false
+    if (subjectId && subjectId !== 'all' && a.subjectId !== subjectId) return false
+    return true
+  })
+
+  const logsByClass = new Map()
+  filteredLogs.forEach((log) => {
+    if (!logsByClass.has(log.classId)) logsByClass.set(log.classId, [])
+    logsByClass.get(log.classId).push(log)
+  })
+
+  const totals = {
+    totalClasses: activeClasses.length,
+    reportedClasses: 0,
+    unreportedClasses: 0,
+    totalStudents: 0,
+    Hadir: 0,
+    Sakit: 0,
+    Izin: 0,
+    Alpa: 0,
+    totalRecorded: 0,
+    unitAttendancePct: 0,
+  }
+
+  const classSummaries = activeClasses.map((cls) => {
+    const clsStudents = activeStudentsByClass.get(cls.id) || []
+    const clsLogs = logsByClass.get(cls.id) || []
+    const counts = { Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0 }
+    const distinctStudents = new Set()
+    const distinctDates = new Set()
+    const attentionStudents = []
+
+    clsLogs.forEach((log) => {
+      if (counts[log.status] !== undefined) counts[log.status] += 1
+      if (log.studentId) distinctStudents.add(log.studentId)
+      if (log.attendanceDate) distinctDates.add(log.attendanceDate)
+      if (log.status && log.status !== 'Hadir') {
+        const std = studentById.get(log.studentId)
+        attentionStudents.push({
+          id: log.id,
+          studentId: log.studentId,
+          fullName: std?.fullName || 'Siswa',
+          nis: std?.nis || '-',
+          status: log.status,
+          notes: log.notes || '',
+          attendanceDate: log.attendanceDate,
+          attendanceMode: log.attendanceMode,
+          subjectId: log.subjectId || null,
+          recordedByName: log.recordedByName || '',
+        })
+      }
+    })
+
+    const statusOrder = { Alpa: 0, Sakit: 1, Izin: 2 }
+    attentionStudents.sort((a, b) => {
+      const dateCmp = String(b.attendanceDate || '').localeCompare(String(a.attendanceDate || ''))
+      if (dateCmp !== 0) return dateCmp
+      return (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9)
+    })
+
+    const totalRecorded = counts.Hadir + counts.Sakit + counts.Izin + counts.Alpa
+    const attendancePct = totalRecorded > 0 ? Math.round((counts.Hadir / totalRecorded) * 100) : 0
+    const isReported = totalRecorded > 0
+
+    totals.totalStudents += clsStudents.length
+    if (isReported) totals.reportedClasses += 1
+    else totals.unreportedClasses += 1
+    totals.Hadir += counts.Hadir
+    totals.Sakit += counts.Sakit
+    totals.Izin += counts.Izin
+    totals.Alpa += counts.Alpa
+    totals.totalRecorded += totalRecorded
+
+    return {
+      classId: cls.id,
+      classObj: cls,
+      className: cls.name || '-',
+      unitId: cls.unitId || 'sd',
+      gradeLevel: cls.gradeLevel || '',
+      homeroomTeacherName: cls.homeroomTeacherName || '-',
+      studentCount: clsStudents.length,
+      recordedStudentCount: distinctStudents.size,
+      distinctDatesCount: distinctDates.size,
+      isReported,
+      isComplete: clsStudents.length > 0 && distinctStudents.size >= clsStudents.length,
+      hadir: counts.Hadir,
+      sakit: counts.Sakit,
+      izin: counts.Izin,
+      alpa: counts.Alpa,
+      totalRecorded,
+      attendancePct,
+      attentionStudents,
+    }
+  })
+
+  totals.unitAttendancePct =
+    totals.totalRecorded > 0 ? Math.round((totals.Hadir / totals.totalRecorded) * 100) : 0
+
+  return {
+    totals,
+    classSummaries,
+  }
+}
+
 function sanitizeFilename(text) {
   return String(text || 'Rekap')
     .replace(/[^a-zA-Z0-9_-]+/g, '_')

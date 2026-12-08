@@ -234,9 +234,11 @@ function MobileBerandaPage() {
       {
         to: '/mobile/akademik',
         judul: 'Jadwal & Kelas',
-        sub: myHomeroomClasses.length > 0
-          ? `Wali ${myHomeroomClasses[0].name}`
-          : `${mySchedules.length} sesi ajar`,
+        sub: isKepsek || isAdminUnit || isSuperadmin
+          ? 'Semua kelas & jadwal unit'
+          : myHomeroomClasses.length > 0
+            ? `Wali ${myHomeroomClasses[0].name}`
+            : `${mySchedules.length} sesi ajar`,
         ikon: 'calendar_view_week',
       },
       {
@@ -252,12 +254,16 @@ function MobileBerandaPage() {
       {
         to: '/mobile/kehadiran-siswa',
         judul: 'Absensi Siswa',
-        sub: myHomeroomClasses.length > 0 && mySchedules.length > 0
-          ? 'Wali Kelas & Mapel'
-          : myHomeroomClasses.length > 0
-            ? 'Mode Wali Kelas'
-            : 'Mode Guru Mapel',
-        ikon: 'fact_check',
+        sub: isKepsek
+          ? 'Pantau seluruh kelas unit'
+          : isAdminUnit || isSuperadmin
+            ? 'Kelola & pantau unit'
+            : myHomeroomClasses.length > 0 && mySchedules.length > 0
+              ? 'Wali Kelas & Mapel'
+              : myHomeroomClasses.length > 0
+                ? 'Mode Wali Kelas'
+                : 'Mode Guru Mapel',
+        ikon: isKepsek ? 'monitoring' : 'fact_check',
       },
       {
         to: '/mobile/piket-gerbang',
@@ -267,7 +273,7 @@ function MobileBerandaPage() {
       },
     ]
     return items
-  }, [myHomeroomClasses, mySchedules.length, myGateDuties.length])
+  }, [isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length])
 
   if (!state) {
     return (
@@ -579,7 +585,11 @@ function MobileBerandaPage() {
             <SectionTitle
               ikon="school"
               judul="Akademik & Kesiswaan"
-              aksi={<span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium shrink-0">Sinkronisasi Guru</span>}
+              aksi={
+                <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
+                  {isKepsek ? 'Monitoring Unit' : 'Sinkronisasi Guru'}
+                </span>
+              }
             />
             <ShortcutGrid
               items={academicQuickMenuItems}

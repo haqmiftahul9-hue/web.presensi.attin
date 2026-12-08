@@ -16,6 +16,9 @@ import {
   selectTeacherSchedules,
   selectScopedClasses,
   selectScopedSchedules,
+  selectScopedStudents,
+  selectScopedStudentAttendances,
+  selectActiveUnitLabel,
   ROLE_ADMIN_UNIT,
   ROLE_KEPALA_SEKOLAH,
   ROLE_SUPERADMIN,
@@ -26,6 +29,7 @@ import {
   ATTENDANCE_RECAP_PERIODS,
   resolveAttendancePeriodRange,
   buildStudentAttendanceRecap,
+  buildUnitAttendanceMonitoringSummary,
   exportStudentAttendanceRecapExcel,
   exportStudentAttendanceRecapPdf,
   exportStudentAttendanceRecapWord,
@@ -69,16 +73,20 @@ function MobileKehadiranSiswaPage() {
   const [searchParams] = useSearchParams()
   const staff = selectSelfStaff(state)
   const currentRole = selectCurrentUserRole(state)
+  const unitLabel = selectActiveUnitLabel(state)
+  const isPrincipal = currentRole === ROLE_KEPALA_SEKOLAH
   const isUnitManager = [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(currentRole)
 
   const personalHomerooms = selectTeacherHomeroomClasses(state)
   const personalSchedules = selectTeacherSchedules(state)
   const unitClasses = selectScopedClasses(state).filter((c) => c.isActive !== false)
   const unitSchedules = selectScopedSchedules(state)
+  const unitStudents = isUnitManager ? selectScopedStudents(state) : (state.students || [])
+  const scopedAttendances = isUnitManager ? selectScopedStudentAttendances(state) : (state.studentAttendances || [])
 
-  // Pimpinan & Admin Unit dapat mengelola seluruh kelas/jadwal unitnya bila belum memiliki penugasan pribadi
-  const homeroomClasses = personalHomerooms.length > 0 ? personalHomerooms : (isUnitManager ? unitClasses : [])
-  const mySchedules = personalSchedules.length > 0 ? personalSchedules : (isUnitManager ? unitSchedules : [])
+  // Pimpinan & Admin Unit dapat melihat seluruh kelas/jadwal unitnya
+  const homeroomClasses = isUnitManager ? unitClasses : personalHomerooms
+  const mySchedules = isUnitManager ? unitSchedules : personalSchedules
 
   const hasHomeroom = homeroomClasses.length > 0
   const hasSubjectSchedules = mySchedules.length > 0
@@ -90,13 +98,21 @@ function MobileKehadiranSiswaPage() {
   const initialDateParam = searchParams.get('date')
   const initialClassParam = searchParams.get('classId')
   const initialScheduleParam = searchParams.get('scheduleId')
+  const initialSectionParam = searchParams.get('section')
 
   const [mode, setMode] = useState(() => {
     if (initialModeParam === 'subject' && hasSubjectSchedules) return 'subject'
     if (initialModeParam === 'homeroom_daily' && hasHomeroom) return 'homeroom_daily'
     return hasHomeroom ? 'homeroom_daily' : 'subject'
   })
-  const [activeSection, setActiveSection] = useState('input') // 'input' | 'recap'
+  const [activeSection, setActiveSection] = useState(() => {
+    if (initialSectionParam === 'recap') return 'recap'
+    if (initialSectionParam === 'monitor' && isUnitManager) return 'monitor'
+    if (isPrincipal) return 'monitor'
+    return 'input'
+  })
+  const [monitorMode, setMonitorMode] = useState('all') // 'all' | 'homeroom_daily' | 'subject'
+  const [monitorQuery, setMonitorQuery] = useState('')
   const [viewLayout, setViewLayout] = useState('table') // 'table' | 'card'
   const [attendanceDate, setAttendanceDate] = useState(() => initialDateParam || today)
   const [selectedHomeroomClassId, setSelectedHomeroomClassId] = useState(() => initialClassParam || homeroomClasses[0]?.id || '')
@@ -110,6 +126,12 @@ function MobileKehadiranSiswaPage() {
   const [recapMonth, setRecapMonth] = useState(currentMonth)
   const [recapAcademicYear, setRecapAcademicYear] = useState(DEFAULT_ACADEMIC_YEAR)
   const [previewFormat, setPreviewFormat] = useState(null) // null | 'excel' | 'word' | 'pdf'
+
+  useEffect(() => {
+    if (isPrincipal && activeSection === 'input') {
+      setActiveSection('monitor')
+    }
+  }, [isPrincipal, activeSection])
 
   useEffect(() => {
     if (hasHomeroom && !hasSubjectSchedules) setMode('homeroom_daily')
@@ -386,14 +408,61 @@ function MobileKehadiranSiswaPage() {
     return buildStudentAttendanceRecapExcelSheets({ recap })
   }, [previewFormat, recap])
 
+  const monitoringSummary = useMemo(() => {
+    if (!isUnitManager) return { totals: { totalClasses: 0, reportedClasses: 0, unreportedClasses: 0, totalStudents: 0, Hadir: 0, Sakit: 0, Izin: 0, Alpa: 0, totalRecorded: 0, unitAttendancePct: 0 }, classSummaries: [] }
+    return buildUnitAttendanceMonitoringSummary({
+      classes: unitClasses,
+      students: unitStudents,
+      attendances: scopedAttendances,
+      startDate: periodRange.startDate,
+      endDate: periodRange.endDate,
+      mode: monitorMode,
+    })
+  }, [isUnitManager, unitClasses, unitStudents, scopedAttendances, periodRange.startDate, periodRange.endDate, monitorMode])
+
+  const filteredMonitorClasses = useMemo(() => {
+    const q = monitorQuery.trim().toLowerCase()
+    if (!q) return monitoringSummary.classSummaries
+    return monitoringSummary.classSummaries.filter((c) => {
+      if (
+        String(c.className || '').toLowerCase().includes(q) ||
+        String(c.homeroomTeacherName || '').toLowerCase().includes(q)
+      ) {
+        return true
+      }
+      return c.attentionStudents.some(
+        (s) =>
+          String(s.fullName || '').toLowerCase().includes(q) ||
+          String(s.nis || '').toLowerCase().includes(q),
+      )
+    })
+  }, [monitoringSummary.classSummaries, monitorQuery])
+
+  const handleOpenClassRecapFromMonitor = (classId) => {
+    setSelectedHomeroomClassId(classId)
+    if (monitorMode === 'subject') {
+      const sch = unitSchedules.find((s) => s.classId === classId)
+      if (sch) {
+        setSelectedScheduleId(sch.id)
+        setMode('subject')
+      } else {
+        setMode('homeroom_daily')
+      }
+    } else {
+      setMode('homeroom_daily')
+    }
+    setActiveSection('recap')
+  }
+
   const handleConfirmDownload = () => {
     if (previewFormat === 'excel') handleDownloadExcel()
     else if (previewFormat === 'word') handleDownloadWord()
     else if (previewFormat === 'pdf') handleDownloadPdf()
   }
 
-  const roleBadgeText =
-    hasHomeroom && hasSubjectSchedules
+  const roleBadgeText = isPrincipal
+    ? 'Monitoring Unit'
+    : hasHomeroom && hasSubjectSchedules
       ? 'Wali & Mapel'
       : hasHomeroom
         ? 'Wali Kelas'
@@ -411,10 +480,14 @@ function MobileKehadiranSiswaPage() {
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
             <h1 className="font-headline-md text-[18px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
-              Kehadiran Siswa
+              {isPrincipal ? 'Pantau Presensi Siswa' : 'Kehadiran Siswa'}
             </h1>
             <span className="font-label-sm text-[11.5px] text-muted-foreground truncate">
-              {activeClass ? `Kelas ${activeClass.name}` : 'Absensi & Rekap Siswa'}
+              {isPrincipal && activeSection === 'monitor'
+                ? `Seluruh Kelas • ${unitLabel}`
+                : activeClass
+                  ? `Kelas ${activeClass.name}`
+                  : 'Absensi & Rekap Siswa'}
             </span>
           </div>
           <Badge variant="default" className="shrink-0">
@@ -426,12 +499,14 @@ function MobileKehadiranSiswaPage() {
       <div className="px-4 flex flex-col gap-3.5">
         {!hasHomeroom && !hasSubjectSchedules ? (
           <Card className="p-6 text-center text-xs text-muted-foreground">
-            Anda belum ditugaskan sebagai Wali Kelas maupun Guru Mapel. Hubungi Admin atau Kepala Sekolah untuk mengatur Kelas &amp; Jadwal Pelajaran.
+            {isPrincipal
+              ? 'Belum ada kelas aktif yang terdaftar di unit Anda.'
+              : 'Anda belum ditugaskan sebagai Wali Kelas maupun Guru Mapel. Hubungi Admin atau Kepala Sekolah untuk mengatur Kelas & Jadwal Pelajaran.'}
           </Card>
         ) : (
           <>
-            {/* Mode Switcher bila merangkap Wali Kelas & Guru Mapel */}
-            {hasHomeroom && hasSubjectSchedules && (
+            {/* Mode Switcher bila merangkap Wali Kelas & Guru Mapel (hanya saat Input / Rekap per kelas) */}
+            {activeSection !== 'monitor' && hasHomeroom && hasSubjectSchedules && (
               <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-card border border-border">
                 <button
                   type="button"
@@ -443,7 +518,7 @@ function MobileKehadiranSiswaPage() {
                   }`}
                 >
                   <Icon name="meeting_room" className="text-[15px]" />
-                  <span>Wali Kelas</span>
+                  <span>{isUnitManager ? 'Harian Kelas' : 'Wali Kelas'}</span>
                 </button>
                 <button
                   type="button"
@@ -455,75 +530,335 @@ function MobileKehadiranSiswaPage() {
                   }`}
                 >
                   <Icon name="menu_book" className="text-[15px]" />
-                  <span>Guru Mapel</span>
+                  <span>{isUnitManager ? 'Per Mapel' : 'Guru Mapel'}</span>
                 </button>
               </div>
             )}
 
-            {/* Tab Utama: Input Kehadiran vs Rekap & Unduh */}
+            {/* Tab Utama: Kepala Sekolah = Pantau Unit & Rekap; Guru/Admin = Input, (opsional Pantau), & Rekap */}
             <TabsList>
-              <TabsTrigger active={activeSection === 'input'} onClick={() => setActiveSection('input')}>
-                <Icon name="fact_check" className="text-[15px]" />
-                <span>Input Kehadiran</span>
-              </TabsTrigger>
-              <TabsTrigger active={activeSection === 'recap'} onClick={() => setActiveSection('recap')}>
-                <Icon name="download" className="text-[15px]" />
-                <span>Rekap &amp; Unduh</span>
-              </TabsTrigger>
+              {isPrincipal ? (
+                <>
+                  <TabsTrigger active={activeSection === 'monitor'} onClick={() => setActiveSection('monitor')}>
+                    <Icon name="monitoring" className="text-[15px]" />
+                    <span>Pantau Kelas Unit</span>
+                  </TabsTrigger>
+                  <TabsTrigger active={activeSection === 'recap'} onClick={() => setActiveSection('recap')}>
+                    <Icon name="download" className="text-[15px]" />
+                    <span>Rekap &amp; Unduh</span>
+                  </TabsTrigger>
+                </>
+              ) : (
+                <>
+                  <TabsTrigger active={activeSection === 'input'} onClick={() => setActiveSection('input')}>
+                    <Icon name="fact_check" className="text-[15px]" />
+                    <span>Input Kehadiran</span>
+                  </TabsTrigger>
+                  {isUnitManager && (
+                    <TabsTrigger active={activeSection === 'monitor'} onClick={() => setActiveSection('monitor')}>
+                      <Icon name="monitoring" className="text-[15px]" />
+                      <span>Pantau Unit</span>
+                    </TabsTrigger>
+                  )}
+                  <TabsTrigger active={activeSection === 'recap'} onClick={() => setActiveSection('recap')}>
+                    <Icon name="download" className="text-[15px]" />
+                    <span>Rekap &amp; Unduh</span>
+                  </TabsTrigger>
+                </>
+              )}
             </TabsList>
 
-            {/* Selector Kelas / Jadwal bersama */}
-            <Card className="p-3.5 space-y-2.5 text-xs">
-              {mode === 'homeroom_daily' ? (
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Kelas Binaan (Wali Kelas)</label>
-                  <Select
-                    value={selectedHomeroomClassId}
-                    onChange={(e) => setSelectedHomeroomClassId(e.target.value)}
-                  >
-                    {homeroomClasses.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} (Tingkat {c.gradeLevel})
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              ) : (
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Jadwal Mata Pelajaran Diampu</label>
-                  <Select
-                    value={selectedScheduleId}
-                    onChange={(e) => setSelectedScheduleId(e.target.value)}
-                  >
-                    {mySchedules.map((sch) => {
-                      const cls = classMap.get(sch.classId)
-                      const sub = subjectMap.get(sch.subjectId)
-                      return (
-                        <option key={sch.id} value={sch.id}>
-                          {sch.dayName} ({String(sch.startTime).slice(0, 5)}) • {sub?.name || 'Mapel'} — Kelas {cls?.name || '-'}
-                        </option>
-                      )
-                    })}
-                  </Select>
-                </div>
-              )}
+            {/* ===== TAB MONITORING SELURUH KELAS UNIT (KHUSUS KEPALA SEKOLAH / UNIT MANAGER) ===== */}
+            {activeSection === 'monitor' && isUnitManager && (
+              <div className="space-y-3">
+                <Card className="p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-foreground">Monitoring Kehadiran Siswa Unit</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Pantau status absensi harian &amp; mapel seluruh kelas di {unitLabel}
+                      </p>
+                    </div>
+                    <Badge variant="secondary">{monitoringSummary.totals.totalClasses} Kelas</Badge>
+                  </div>
 
-              {activeSection === 'input' && (
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="font-semibold text-foreground">Tanggal Absensi</span>
+                  {/* Pill Periode */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {ATTENDANCE_RECAP_PERIODS.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        onClick={() => setPeriodType(p.value)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
+                          periodType === p.value
+                            ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                            : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-muted-foreground mb-1">
+                        {periodType === 'monthly'
+                          ? 'Bulan'
+                          : periodType === 'semester_ganjil' || periodType === 'semester_genap'
+                            ? 'Tahun Ajaran'
+                            : periodType === 'weekly'
+                              ? 'Acuan Minggu'
+                              : 'Tanggal Pantau'}
+                      </label>
+                      {periodType === 'monthly' ? (
+                        <Input
+                          type="month"
+                          value={recapMonth}
+                          onChange={(e) => setRecapMonth(e.target.value)}
+                        />
+                      ) : periodType === 'semester_ganjil' || periodType === 'semester_genap' ? (
+                        <Select
+                          value={recapAcademicYear}
+                          onChange={(e) => setRecapAcademicYear(e.target.value)}
+                        >
+                          {academicYearOptions.map((ay) => (
+                            <option key={ay} value={ay}>{ay}</option>
+                          ))}
+                        </Select>
+                      ) : (
+                        <Input
+                          type="date"
+                          value={attendanceDate}
+                          onChange={(e) => setAttendanceDate(e.target.value)}
+                        />
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-muted-foreground mb-1">Mode Absensi</label>
+                      <Select value={monitorMode} onChange={(e) => setMonitorMode(e.target.value)}>
+                        <option value="all">Semua Mode</option>
+                        <option value="homeroom_daily">Harian Wali Kelas</option>
+                        <option value="subject">Per Mata Pelajaran</option>
+                      </Select>
+                    </div>
+                  </div>
+
                   <Input
-                    type="date"
-                    value={attendanceDate}
-                    onChange={(e) => setAttendanceDate(e.target.value)}
-                    aria-label="Tanggal absensi siswa"
-                    className="w-[152px] shrink-0"
+                    type="search"
+                    value={monitorQuery}
+                    onChange={(e) => setMonitorQuery(e.target.value)}
+                    placeholder="Cari nama kelas, wali kelas, atau siswa tidak hadir..."
                   />
+
+                  <div className="rounded-xl bg-muted/50 px-3 py-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+                    <span className="font-semibold text-foreground truncate">{periodRange.label}</span>
+                    <span className="font-mono text-muted-foreground shrink-0 tabular-nums">
+                      {periodRange.startDate} s.d. {periodRange.endDate}
+                    </span>
+                  </div>
+                </Card>
+
+                {/* KPI Agregat Seluruh Unit */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Card className="p-3.5">
+                    <span className="text-[11px] font-medium text-muted-foreground">Kehadiran Rata-rata Unit</span>
+                    <p className="text-2xl font-bold text-[#323d8f] dark:text-blue-300 tabular-nums mt-0.5">
+                      {monitoringSummary.totals.unitAttendancePct}%
+                    </p>
+                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                      {monitoringSummary.totals.reportedClasses}/{monitoringSummary.totals.totalClasses} kelas sudah input
+                    </span>
+                  </Card>
+                  <Card className="p-3.5">
+                    <span className="text-[11px] font-medium text-muted-foreground">
+                      Total Siswa ({monitoringSummary.totals.totalStudents} Aktif)
+                    </span>
+                    <div className="grid grid-cols-4 gap-1 mt-1.5 text-center tabular-nums">
+                      <div>
+                        <p className="text-[10px] text-emerald-700 font-semibold">H</p>
+                        <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Hadir}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-amber-700 font-semibold">S</p>
+                        <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Sakit}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-blue-700 font-semibold">I</p>
+                        <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Izin}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-rose-700 font-semibold">A</p>
+                        <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Alpa}</p>
+                      </div>
+                    </div>
+                  </Card>
                 </div>
-              )}
-            </Card>
+
+                {/* Daftar Kartu Monitoring Per Kelas */}
+                {filteredMonitorClasses.length === 0 ? (
+                  <Card className="p-6 text-center text-xs text-muted-foreground">
+                    Tidak ada kelas yang cocok dengan filter pencarian.
+                  </Card>
+                ) : (
+                  <div className="flex flex-col gap-2.5">
+                    {filteredMonitorClasses.map((clsSum) => (
+                      <Card key={clsSum.classId} className="p-3.5 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="text-xs font-bold text-foreground">{clsSum.className}</h3>
+                              <span className="text-[10px] text-muted-foreground font-medium">
+                                ({clsSum.studentCount} siswa)
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                              Wali Kelas: {clsSum.homeroomTeacherName}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                clsSum.isReported
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {clsSum.isReported
+                                ? `Sudah Input (${clsSum.recordedStudentCount}/${clsSum.studentCount})`
+                                : 'Belum Ada Absensi'}
+                            </span>
+                            {clsSum.totalRecorded > 0 && (
+                              <span className="text-[11px] font-bold text-[#323d8f] dark:text-blue-300 tabular-nums">
+                                Hadir {clsSum.attendancePct}%
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1.5 text-center rounded-xl bg-muted/40 p-2 text-[11px] tabular-nums">
+                          <div>
+                            <span className="block text-[10px] text-emerald-700 font-semibold">Hadir</span>
+                            <span className="font-bold text-foreground">{clsSum.hadir}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-amber-700 font-semibold">Sakit</span>
+                            <span className="font-bold text-foreground">{clsSum.sakit}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-blue-700 font-semibold">Izin</span>
+                            <span className="font-bold text-foreground">{clsSum.izin}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-rose-700 font-semibold">Alpa</span>
+                            <span className="font-bold text-foreground">{clsSum.alpa}</span>
+                          </div>
+                        </div>
+
+                        {clsSum.attentionStudents.length > 0 ? (
+                          <div className="rounded-xl border border-border/70 bg-background/60 p-2.5 space-y-1.5">
+                            <p className="text-[10.5px] font-bold text-muted-foreground">
+                              Siswa Tidak Hadir ({clsSum.attentionStudents.length})
+                            </p>
+                            {clsSum.attentionStudents.slice(0, 4).map((att) => (
+                              <div key={att.id || `${att.studentId}-${att.attendanceDate}`} className="flex items-start justify-between gap-2 text-[11px]">
+                                <div className="min-w-0">
+                                  <p className="font-semibold text-foreground truncate">{att.fullName}</p>
+                                  <p className="text-[10px] text-muted-foreground truncate">
+                                    {att.attendanceDate}{att.notes ? ` • ${att.notes}` : ''}
+                                  </p>
+                                </div>
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${STATUS_STYLE[att.status]?.pill || ''}`}>
+                                  {att.status}
+                                </span>
+                              </div>
+                            ))}
+                            {clsSum.attentionStudents.length > 4 && (
+                              <p className="text-[10px] text-primary font-semibold">
+                                +{clsSum.attentionStudents.length - 4} catatan lain di Rekap Detail
+                              </p>
+                            )}
+                          </div>
+                        ) : clsSum.isReported ? (
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-medium">
+                            Semua siswa tercatat hadir pada periode ini.
+                          </p>
+                        ) : null}
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleOpenClassRecapFromMonitor(clsSum.classId)}
+                          className="w-full font-semibold"
+                        >
+                          <span>Lihat Rekap &amp; Unduh Kelas {clsSum.className}</span>
+                          <Icon name="chevron_right" className="text-[16px]" />
+                        </Button>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Selector Kelas / Jadwal bersama (Tab Input & Tab Rekap) */}
+            {activeSection !== 'monitor' && (
+              <Card className="p-3.5 space-y-2.5 text-xs">
+                {mode === 'homeroom_daily' ? (
+                  <div>
+                    <label className="block font-semibold text-foreground mb-1">
+                      {isUnitManager ? 'Pilih Kelas Unit' : 'Kelas Binaan (Wali Kelas)'}
+                    </label>
+                    <Select
+                      value={selectedHomeroomClassId}
+                      onChange={(e) => setSelectedHomeroomClassId(e.target.value)}
+                    >
+                      {homeroomClasses.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} (Tingkat {c.gradeLevel})
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block font-semibold text-foreground mb-1">
+                      {isUnitManager ? 'Pilih Jadwal Pelajaran Unit' : 'Jadwal Mata Pelajaran Diampu'}
+                    </label>
+                    <Select
+                      value={selectedScheduleId}
+                      onChange={(e) => setSelectedScheduleId(e.target.value)}
+                    >
+                      {mySchedules.map((sch) => {
+                        const cls = classMap.get(sch.classId)
+                        const sub = subjectMap.get(sch.subjectId)
+                        return (
+                          <option key={sch.id} value={sch.id}>
+                            {sch.dayName} ({String(sch.startTime).slice(0, 5)}) • {sub?.name || 'Mapel'} — Kelas {cls?.name || '-'}
+                          </option>
+                        )
+                      })}
+                    </Select>
+                  </div>
+                )}
+
+                {activeSection === 'input' && (
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="font-semibold text-foreground">Tanggal Absensi</span>
+                    <Input
+                      type="date"
+                      value={attendanceDate}
+                      onChange={(e) => setAttendanceDate(e.target.value)}
+                      aria-label="Tanggal absensi siswa"
+                      className="w-[152px] shrink-0"
+                    />
+                  </div>
+                )}
+              </Card>
+            )}
 
             {/* ===== TAB 1: INPUT KEHADIRAN (MODE TABEL & MODE KARTU) ===== */}
-            {activeSection === 'input' && (
+            {activeSection === 'input' && !isPrincipal && (
               <div className="space-y-3">
                 {/* Kontrol Layout + Aksi Cepat + Ringkasan Live */}
                 <Card className="p-3.5 space-y-2.5">
