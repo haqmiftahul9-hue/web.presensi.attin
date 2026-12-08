@@ -218,16 +218,19 @@ function MobileBerandaPage() {
       })
     }
 
+    const useFullWidthPortalRow = items.length === 4
+
     items.push({
       to: '/dashboard',
       judul: 'Portal Desktop',
-      sub: 'Dashboard web',
+      sub: useFullWidthPortalRow ? 'Buka dashboard web & manajemen lengkap' : 'Dashboard web',
       ikon: 'desktop_windows',
       warna: 'bg-[var(--sp-min-muted)] text-primary border border-[var(--sp-min-line)]',
+      fullWidth: useFullWidthPortalRow,
     })
 
     return items
-  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount, isAdminUnit])
+  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
 
   const academicQuickMenuItems = useMemo(() => {
     const items = [
@@ -573,7 +576,7 @@ function MobileBerandaPage() {
 
             <ShortcutGrid
               items={adminQuickMenuItems}
-              columns={adminQuickMenuItems.length <= 2 ? 2 : 3}
+              columns={adminQuickMenuItems.length === 1 ? 1 : adminQuickMenuItems.length === 3 ? 3 : 2}
               compact={adminQuickMenuItems.length > 2}
             />
           </section>

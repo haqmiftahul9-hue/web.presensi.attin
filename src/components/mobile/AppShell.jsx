@@ -105,6 +105,42 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
           i === 0 && !isCompact
             ? 'bg-[var(--sp-min-navy)] text-white shadow-[0_6px_14px_-4px_rgba(16,31,106,0.38)]'
             : 'bg-[var(--sp-min-ice)] text-primary'
+
+        if (item.fullWidth) {
+          return (
+            <NavLink
+              key={item.to + i}
+              to={item.to}
+              style={{ gridColumn: '1 / -1' }}
+              className={`sp-shortcut-compact !flex-row !justify-between !items-center !px-3.5 !py-2.5 !min-h-[54px] !gap-3 sp-rise sp-rise-${Math.min(i + 1, 4)}`}
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="relative shrink-0">
+                  <span className={`sp-shortcut-compact-icon ${item.warna || defaultTone}`}>
+                    <Icon name={item.ikon} className="text-[18px]" />
+                  </span>
+                  {Boolean(item.badge && item.badge > 0) && (
+                    <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-card tabular-nums">
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-left min-w-0 flex-1">
+                  <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.3] text-[12px] truncate">
+                    {item.judul}
+                  </span>
+                  {item.sub && (
+                    <span className="block text-slate-500 dark:text-slate-400 leading-[1.3] text-[10.5px] mt-0.5 truncate">
+                      {item.sub}
+                    </span>
+                  )}
+                </span>
+              </div>
+              <Icon name="chevron_right" className="text-[18px] text-slate-400 dark:text-slate-500 shrink-0" />
+            </NavLink>
+          )
+        }
+
         return (
           <NavLink
             key={item.to + i}
