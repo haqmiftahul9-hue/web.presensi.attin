@@ -165,6 +165,7 @@ const PATHS = {
   // Modul Akademik, Kesiswaan, Piket Gerbang, & Sekolah Aman
   calendar_view_week: <><rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9 9.5v11M15 9.5v11" /></>,
   fact_check: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M7 9h4M7 13h4M7 17h3" /><path d="m13.5 13 2 2 3.5-4" /></>,
+  monitoring: <><rect x="3" y="4" width="18" height="13" rx="2.5" /><path d="M8 20.5h8M12 17v3.5" /><path d="m7 12 3-3 2.5 2.5L17 7.5" /></>,
   door_front: <><path d="M4 21h16" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /><circle cx="14.5" cy="12" r="1" /></>,
   shield: <><path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6z" /></>,
   shield_with_heart: <><path d="M12 3l7 3v5c0 4.8-3 8.5-7 10-4-1.5-7-5.2-7-10V6z" /><path d="M12 15.2 9.2 12.6a1.9 1.9 0 0 1 2.8-2.6 1.9 1.9 0 0 1 2.8 2.6z" /></>,

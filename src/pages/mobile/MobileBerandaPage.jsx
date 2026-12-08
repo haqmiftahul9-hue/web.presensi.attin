@@ -1,6 +1,6 @@
 import Icon from '../../components/Icon.jsx'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectSelfLeaves,
   selectCurrentUserRole, hasPermission, normalisasiRole, selectLeavesEnriched,
@@ -23,6 +23,7 @@ import { loadAnnouncements, subscribeAnnouncements } from '../../services/announ
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle, ShortcutGrid } from '../../components/mobile/AppShell.jsx'
 import { ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
+import { Button } from '@/components/ui/button'
 import { prewarmGeolocation } from '../../hooks/useGeofence.js'
 
 const QUICK_MENU = [
@@ -74,6 +75,7 @@ const QUICK_MENU = [
  */
 function MobileBerandaPage() {
   const ctx = useSimPresOptional()
+  const navigate = useNavigate()
   const state = ctx?.state ?? null
   const staff = state ? selectSelfStaff(state) : null
   const presensi = state ? selectSelfPresensi(state) : null
@@ -141,7 +143,7 @@ function MobileBerandaPage() {
     if (isKepsek) return { label: 'Kepala Sekolah', ikon: 'person' }
     if (isAdminUnit) return { label: 'Admin Unit', ikon: 'admin_panel_settings' }
     if (isPetugas) return { label: 'Petugas Presensi', ikon: 'qr_code_scanner' }
-    return null
+    return { label: 'Guru / Pegawai', ikon: 'school' }
   }, [isSuperadmin, isKepsek, isAdminUnit, isPetugas])
 
   const roleSalutation = useMemo(() => {
@@ -266,7 +268,7 @@ function MobileBerandaPage() {
               : myHomeroomClasses.length > 0
                 ? 'Mode Wali Kelas'
                 : 'Mode Guru Mapel',
-        ikon: isKepsek ? 'monitoring' : 'fact_check',
+        ikon: isKepsek ? 'user_round_check' : 'fact_check',
       },
       {
         to: '/mobile/piket-gerbang',
@@ -318,10 +320,10 @@ function MobileBerandaPage() {
 
   return (
     <div className="sp-page pb-2">
-      {/* 1. EDITORIAL GREETING HEADER — tipografi bersih tanpa kotak berlebihan */}
-      <section className="sp-page-container pt-3 pb-3">
-        <div className="flex items-start gap-3.5">
-          <div className="relative shrink-0 mt-0.5">
+      {/* 1. EDITORIAL GREETING HEADER — tipografi bersih + strip identitas seimbang */}
+      <section className="sp-page-container pt-3 pb-3 flex flex-col gap-3">
+        <div className="flex items-center gap-3.5">
+          <div className="relative shrink-0">
             <StaffAvatar
               staff={staff}
               size="w-12 h-12"
@@ -347,25 +349,31 @@ function MobileBerandaPage() {
               {roleSalutation ? leaderDisplayName : staff.name}
             </h1>
             <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate mt-0.5">
-              {roleSalutation || staff?.role}
+              {roleSalutation || staff?.role || 'Pegawai'}
             </span>
+          </div>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 mt-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-medium text-sp-ink dark:text-slate-200 tabular-nums">
-                <Icon name="badge" className="text-[12px] text-primary shrink-0" />
-                <span>NIY {staff.niy}</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-medium text-sp-ink dark:text-slate-200 max-w-full truncate">
-                <Icon name="domain" className="text-[12px] text-primary shrink-0" />
-                <span className="truncate">{unit?.nama || '-'}</span>
-              </span>
-              {roleBadgeStyle && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[10.5px] leading-[1.2] font-semibold text-primary">
-                  <Icon name={roleBadgeStyle.ikon} className="text-[11px]" />
-                  <span>{roleBadgeStyle.label}</span>
-                </span>
-              )}
-            </div>
+        {/* Strip identitas penuh: NIY, Jabatan/Posisi & Unit Kerja sejajar presisi */}
+        <div className="w-full rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] px-3.5 py-2.5 shadow-[0_2px_10px_-4px_rgba(16,31,106,0.06)]">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--sp-min-line)]">
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] leading-[1.2] font-semibold text-sp-ink dark:text-slate-100 tabular-nums min-w-0">
+              <Icon name="badge" className="text-[14px] text-primary shrink-0" />
+              <span className="truncate">NIY {staff.niy}</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[10.5px] leading-[1.2] font-semibold text-primary shrink-0">
+              <Icon name={roleBadgeStyle.ikon} className="text-[11px] shrink-0" />
+              <span>{roleBadgeStyle.label}</span>
+            </span>
+          </div>
+          <div className="pt-2 flex items-center justify-between gap-2 text-[11.5px] leading-[1.25]">
+            <span className="inline-flex items-center gap-1.5 font-medium text-sp-ink dark:text-slate-200 min-w-0">
+              <Icon name="domain" className="text-[14px] text-primary shrink-0" />
+              <span className="truncate">{unit?.nama || '-'}</span>
+            </span>
+            <span className="text-[10.5px] text-slate-400 dark:text-slate-500 font-medium shrink-0">
+              Unit Kerja
+            </span>
           </div>
         </div>
       </section>
@@ -538,39 +546,51 @@ function MobileBerandaPage() {
         {/* 5. MENU KHUSUS KEPALA SEKOLAH / ADMIN UNIT */}
         {isLeaderOrAdmin && adminQuickMenuItems.length > 0 && (
           <section className="sp-card p-4 flex flex-col gap-3.5 sp-rise sp-rise-2">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--sp-min-line)]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
-                  <Icon name={isKepsek ? 'school' : 'admin_panel_settings'} className="text-[18px]" />
+            <div className="flex items-start gap-3 pb-3 border-b border-[var(--sp-min-line)]">
+              <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0 mt-0.5">
+                <Icon name={isKepsek ? 'school' : 'admin_panel_settings'} className="text-[19px]" />
+              </span>
+              <div className="flex flex-col min-w-0 flex-1 gap-1.5">
+                <span className="font-headline-sm text-[14px] font-bold leading-[1.3] text-sp-ink dark:text-white">
+                  {isKepsek ? 'Menu Manajemen Kepala Sekolah' : isAdminUnit ? 'Menu Operasional Admin Unit' : 'Fitur Khusus Pimpinan & Admin'}
                 </span>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-headline-sm text-[14px] font-bold leading-[1.3] text-sp-ink dark:text-white truncate">
-                    {isKepsek ? 'Menu Manajemen Kepala Sekolah' : isAdminUnit ? 'Menu Operasional Admin Unit' : 'Fitur Khusus Pimpinan & Admin'}
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-[1.3] truncate mt-0.5">
-                    Penugasan Khusus • {unit?.nama || 'Sekolah'}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {roleBadgeStyle && (
+                    <span className="text-[10.5px] leading-[1.2] px-2.5 py-0.5 rounded-full font-semibold bg-[var(--sp-min-navy)] text-white shrink-0">
+                      {roleBadgeStyle.label}
+                    </span>
+                  )}
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-[1.3]">
+                    {unit?.nama || 'Unit Sekolah'}
                   </span>
                 </div>
               </div>
-              <span className="text-[10.5px] leading-[1.2] px-2.5 py-1 rounded-full font-semibold bg-[var(--sp-min-navy)] text-white shrink-0">
-                {roleBadgeStyle.label}
-              </span>
             </div>
 
             {pendingLeavesCount > 0 && (
-              <div className="rounded-2xl bg-status-warning-soft border border-status-warning-border px-3 py-2.5 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Icon name="pending_actions" className="text-[16px] text-status-warning-text shrink-0" />
-                  <span className="text-[11.5px] font-semibold text-status-warning-bright truncate">
-                    {pendingLeavesCount} permohonan izin/cuti menunggu
+              <div className="rounded-2xl bg-status-warning-soft border border-status-warning-border p-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-xl bg-amber-500/15 text-status-warning-text flex items-center justify-center shrink-0">
+                    <Icon name="pending_actions" className="text-[17px]" />
                   </span>
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-bold text-status-warning-bright leading-[1.3]">
+                      {pendingLeavesCount} permohonan izin/cuti menunggu
+                    </p>
+                    <p className="text-[10.5px] text-status-warning-text leading-[1.3] mt-0.5">
+                      Perlu verifikasi pimpinan unit
+                    </p>
+                  </div>
                 </div>
-                <Link
-                  to="/mobile/persetujuan-izin"
-                  className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white font-label-sm text-[11px] font-semibold shrink-0 transition-transform active:scale-95"
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => navigate('/mobile/persetujuan-izin')}
+                  className="shrink-0 h-9 px-3.5 rounded-xl bg-[var(--sp-min-navy)] hover:opacity-95 text-white font-semibold shadow-sm"
                 >
-                  Tinjau
-                </Link>
+                  <span>Tinjau</span>
+                  <Icon name="chevron_right" className="text-[15px]" />
+                </Button>
               </div>
             )}
 
