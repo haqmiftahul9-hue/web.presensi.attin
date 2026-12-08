@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panduan Penggunaan SIMPEG Mobile — Guru &amp; Pegawai</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- ===== COVER PAGE ===== -->
+  <section class="cover-page">
+    <div class="cover-orb-1"></div>
+    <div class="cover-orb-2"></div>
+
+    <div class="cover-brand">
+      <div class="cover-logo-box">
+        <img src="../../../public/icons/logo-simpeg.png" alt="Logo SIMPEG" />
+      </div>
+      <div class="cover-brand-text">
+        <strong>SIMPEG ATTIN</strong>
+        <span>Sistem Informasi Kepegawaian &amp; Presensi</span>
+      </div>
+    </div>
+
+    <div class="cover-hero">
+      <span class="cover-pill">Panduan Pengguna Akhir • Versi Mobile</span>
+      <h1 class="cover-title">Panduan Penggunaan Website Versi Mobile</h1>
+      <div class="cover-role-badge">Role: Guru &amp; Pegawai</div>
+      <p class="cover-subtitle">
+        Petunjuk lengkap, praktis, dan bergambar untuk menggunakan seluruh fitur layanan mandiri kepegawaian, presensi wajah &amp; geofence, izin/cuti, kartu ID, serta modul akademik di perangkat ponsel pintar.
+      </p>
+
+      <div class="cover-highlights">
+        <h3>Cakupan Menu pada Dokumen Ini</h3>
+        <ul>
+          <li>Akses Web Mobile, PWA &amp; Login NIY</li>
+          <li>Beranda &amp; Navigasi Bottom Bar</li>
+          <li>Presensi Wajah, QR &amp; Geofence</li>
+          <li>Pendaftaran Wajah 3 Tahap (Liveness)</li>
+          <li>Riwayat Presensi &amp; Slip Kehadiran</li>
+          <li>Pengajuan Izin/Cuti &amp; Form Cuti PDF</li>
+          <li>Kartu ID CR80 &amp; QR Presensi</li>
+          <li>Jadwal, Jurnal Mengajar, Absensi Siswa &amp; Piket</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      <span>Yayasan Islam Attin Indonesia</span>
+      <span>Tampilan Mobile 390×844 px • Dokumen Resmi Pengguna</span>
+    </div>
+  </section>
+
+  <!-- ===== DAFTAR ISI ===== -->
+  <section class="toc-page">
+    <h1 class="toc-title">Daftar Isi Panduan</h1>
+    <p class="toc-desc">Gunakan daftar isi berikut untuk langsung menuju bagian fitur yang ingin Anda pelajari.</p>
+
+    <div class="toc-list">
+      <div class="toc-item"><span class="toc-num">01</span><span class="toc-label">Akses Website, Pemasangan PWA &amp; Login</span><span class="toc-sub">/login</span></div>
+      <div class="toc-item"><span class="toc-num">02</span><span class="toc-label">Mengenal Beranda &amp; Bottom Navigation</span><span class="toc-sub">/mobile/home</span></div>
+      <div class="toc-item"><span class="toc-num">03</span><span class="toc-label">Presensi Harian (Wajah, QR/Barcode &amp; Geofence)</span><span class="toc-sub">/mobile/presensi</span></div>
+      <div class="toc-item"><span class="toc-num">04</span><span class="toc-label">Pendaftaran Biometrik Wajah (Liveness 3 Tahap)</span><span class="toc-sub">/mobile/presensi?enroll=1</span></div>
+      <div class="toc-item"><span class="toc-num">05</span><span class="toc-label">Riwayat Presensi Bulanan &amp; Rentang Tanggal</span><span class="toc-sub">/mobile/riwayat</span></div>
+      <div class="toc-item"><span class="toc-num">06</span><span class="toc-label">Pengajuan Izin &amp; Cuti (Alur 2 Tahap &amp; PDF Cuti)</span><span class="toc-sub">/mobile/izin-cuti</span></div>
+      <div class="toc-item"><span class="toc-num">07</span><span class="toc-label">Slip Kehadiran Bulanan &amp; Cetak Bukti</span><span class="toc-sub">/mobile/slip</span></div>
+      <div class="toc-item"><span class="toc-num">08</span><span class="toc-label">Kartu ID Pegawai Digital (2 Sisi CR80)</span><span class="toc-sub">/mobile/kartu-id</span></div>
+      <div class="toc-item"><span class="toc-num">09</span><span class="toc-label">QR Presensi &amp; Barcode Cadangan Kios</span><span class="toc-sub">/mobile/qr</span></div>
+      <div class="toc-item"><span class="toc-num">10</span><span class="toc-label">Akademik: Jadwal Mengajar, Kelas &amp; Data Siswa</span><span class="toc-sub">/mobile/akademik</span></div>
+      <div class="toc-item"><span class="toc-num">11</span><span class="toc-label">Jurnal Mengajar (Mapel, Inval &amp; Wali Kelas)</span><span class="toc-sub">/mobile/jurnal-mengajar</span></div>
+      <div class="toc-item"><span class="toc-num">12</span><span class="toc-label">Absensi Kehadiran Siswa &amp; Unduh Rekap</span><span class="toc-sub">/mobile/kehadiran-siswa</span></div>
+      <div class="toc-item"><span class="toc-num">13</span><span class="toc-label">Piket Gerbang (Jadwal &amp; Pencatatan Log)</span><span class="toc-sub">/mobile/piket-gerbang</span></div>
+      <div class="toc-item"><span class="toc-num">14</span><span class="toc-label">Profil Pegawai, Tampilan, Password &amp; Logout</span><span class="toc-sub">/mobile/profil</span></div>
+    </div>
+
+    <div class="callout-box callout-info" style="margin-top: 16px;">
+      <span class="callout-title">Informasi Jam Kerja Global Sekolah</span>
+      Sesuai kebijakan kepegawaian Yayasan Islam Attin, jadwal kerja global berlaku seragam untuk seluruh unit: <strong>Senin–Kamis</strong> masuk pukul <code>07:10</code> &amp; pulang <code>16:00</code>, <strong>Jumat</strong> masuk pukul <code>07:10</code> (jam pulang bebas tanpa batas minimal), dan <strong>Sabtu</strong> masuk pukul <code>07:30</code> &amp; pulang <code>13:00</code>.
+    </div>
+  </section>
+
+  <!-- ===== BAB 1: LOGIN ===== -->
+  <section class="chapter">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 01</span>
+      <h1 class="chapter-title">Akses Website &amp; Login Akun Guru / Pegawai</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>1.1 Masuk ke Akun &amp; Pemasangan Layar Utama (PWA)</h2>
+        <span class="route-pill">/login</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Pintu masuk resmi pegawai ke aplikasi mobile SIMPEG menggunakan NIY, username, atau email dinas yang terdaftar.
+          </div>
+          <ol class="steps-list">
+            <li>Buka Google Chrome (Android) atau Safari (iPhone), lalu kunjungi tautan website resmi SIMPEG sekolah Anda.</li>
+            <li>Pada kolom <strong>Username atau NIY</strong>, ketikkan NIY Anda (contoh: <code>049098034</code>) atau email dinas.</li>
+            <li>Masukkan <strong>Kata Sandi</strong> Anda. Bagi pegawai baru yang belum mengubah sandi, kata sandi awal bawaan adalah <strong>NIY</strong> milik Anda sendiri.</li>
+            <li>Ketuk ikon mata di sebelah kanan kolom sandi bila ingin memastikan karakter sudah benar.</li>
+            <li>Biarkan kotak <span class="ui-btn">Ingat saya</span> tercentang agar Anda tetap masuk di ponsel ini tanpa perlu login ulang setiap pagi.</li>
+            <li>Ketuk tombol <span class="ui-btn">Masuk ke SIMPEG</span>. Sistem otomatis mengarahkan Anda ke Beranda Mobile.</li>
+          </ol>
+          <div class="callout-box callout-tip">
+            <span class="callout-title">Tips Memasang Ikon Aplikasi (PWA)</span>
+            Jika muncul banner ajakan <strong>Pasang SIMPEG</strong> di bagian bawah layar, ketuk <strong>Pasang</strong> (Android) atau ikon <strong>Bagikan &rarr; Tambahkan ke Layar Utama</strong> (iPhone) agar SIMPEG dapat dibuka langsung dari layar beranda HP.
+          </div>
+          <div class="callout-box callout-warn">
+            <span class="callout-title">Keamanan Login</span>
+            Salah memasukkan kata sandi sebanyak <strong>5 kali berturut-turut</strong> akan mengunci login sementara selama <strong>5 menit</strong>. Jika lupa kata sandi, ketuk <strong>Lupa kata sandi?</strong> dan hubungi Superadmin unit/yayasan.
+          </div>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/01-login-mobile.png" alt="Halaman Login Mobile SIMPEG" />
+          </div>
+          <div class="screenshot-caption">Gambar 1.1 — Tampilan halaman Login versi Mobile (390×844)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 2: BERANDA ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 02</span>
+      <h1 class="chapter-title">Beranda &amp; Navigasi Utama Mobile</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>2.1 Kartu Identitas, Presensi Hari Ini &amp; Top Bar</h2>
+        <span class="route-pill">/mobile/home</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Menampilkan ringkasan status kehadiran hari ini secara real-time beserta akses cepat ke seluruh layanan pegawai dan akademik.
+          </div>
+          <ol class="steps-list">
+            <li><strong>Bilah Atas (Top Bar):</strong> Di sebelah kanan logo SIMPEG terdapat kontrol cepat untuk mengubah <strong>Mode Terang/Gelap</strong>, <strong>Pengaturan Tampilan</strong>, ikon <strong>Notifikasi</strong>, dan pintasan <strong>Foto Profil</strong>.</li>
+            <li><strong>Kartu Identitas:</strong> Menampilkan salam sapaan, nama lengkap, jabatan, <strong>NIY</strong>, lencana <strong>Guru / Pegawai</strong>, dan <strong>Unit Kerja</strong>.</li>
+            <li><strong>Kartu Biru Presensi Hari Ini:</strong> Memuat jam server resmi (bertanda centang hijau terverifikasi), jadwal jam kerja hari ini, batas jam masuk, titik lokasi unit, serta tombol <span class="ui-btn">Ambil Presensi Sekarang</span> (atau <span class="ui-btn">Ambil Presensi Pulang</span> setelah absen masuk).</li>
+            <li><strong>Ringkasan Presensi:</strong> Menampilkan catatan jam masuk &amp; pulang hari ini beserta tombol pintas <span class="ui-btn">Riwayat &gt;</span>.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/02-beranda-atas.png" alt="Beranda Mobile Bagian Atas" />
+          </div>
+          <div class="screenshot-caption">Gambar 2.1 — Header, identitas pegawai, &amp; kartu utama presensi</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>2.2 Pengumuman, Layanan Akademik, Menu Cepat &amp; Bottom Bar</h2>
+        <span class="route-pill">/mobile/home</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mengelompokkan pintasan fitur ke dalam dua kategori grid yang rapi serta navigasi bawah tetap untuk perpindahan antar-halaman.
+          </div>
+          <ol class="steps-list">
+            <li>Gulir layar ke bawah untuk melihat seksi <strong>Pengumuman</strong> resmi dari yayasan (bila tersedia).</li>
+            <li>Pada seksi <strong>Akademik &amp; Kesiswaan</strong>, ketuk salah satu dari 4 menu: <strong>Jadwal &amp; Kelas</strong>, <strong>Jurnal Mengajar</strong>, <strong>Absensi Siswa</strong>, atau <strong>Piket Gerbang</strong>.</li>
+            <li>Pada seksi <strong>Menu Cepat Pegawai</strong>, tersedia 6 layanan mandiri: <strong>Presensi Sekarang</strong>, <strong>Riwayat Presensi</strong>, <strong>Pengajuan Izin/Cuti</strong>, <strong>Slip Kehadiran</strong>, <strong>Kartu ID</strong>, dan <strong>QR Presensi</strong>.</li>
+            <li>Gunakan <strong>Bottom Bar</strong> di paling bawah layar (<strong>Beranda, Riwayat, Presensi, Izin/Cuti, Profil</strong>) kapan saja untuk berpindah halaman utama.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/03-beranda-menu-cepat.png" alt="Beranda Mobile Bagian Menu Cepat" />
+          </div>
+          <div class="screenshot-caption">Gambar 2.2 — Grid Akademik, Menu Cepat Pegawai &amp; Bottom Bar</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 3 & 4: PRESENSI & FACE ENROLLMENT ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 03 &amp; 04</span>
+      <h1 class="chapter-title">Presensi Harian &amp; Pendaftaran Biometrik Wajah</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>3.1 Mengambil Presensi Masuk &amp; Pulang (Wajah / QR &amp; Geofence)</h2>
+        <span class="route-pill">/mobile/presensi</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mencatat kehadiran masuk dan pulang dengan validasi berurutan: Lokasi GPS (Geofence), Waktu Server Resmi, dan Biometrik Wajah atau QR Kartu ID.
+          </div>
+          <ol class="steps-list">
+            <li>Ketuk tombol tengah <span class="ui-btn">Presensi</span> pada <em>bottom bar</em> atau tombol CTA biru di Beranda.</li>
+            <li>Periksa 3 indikator pada <strong>Status Sensor</strong> dan kartu <strong>Geofencing</strong>: pastikan <strong>Lokasi</strong> berstatus <em>Dalam radius</em>, <strong>Waktu</strong> sinkron dengan server, dan <strong>Kamera</strong> berstatus <em>Aktif</em>.</li>
+            <li>Pilih mode di atas bingkai kamera: <span class="ui-btn">Wajah</span> (utama) atau <span class="ui-btn">QR / Barcode</span> (dapat memindai Kartu ID atau ketik manual kode <code>SIMPEG-NIY</code> lalu ketuk <strong>Verifikasi</strong>).</li>
+            <li>Posisikan wajah di dalam bingkai oval kamera, lalu ketuk <span class="ui-btn">Ambil Presensi Sekarang</span> (atau <span class="ui-btn">Absen Pulang Sekarang</span> saat jam pulang terbuka).</li>
+            <li>Tunggu 3 tahap validasi selesai. Lembar konfirmasi <strong>Presensi Berhasil</strong> akan tampil beserta rincian jam dan status ketepatan waktu.</li>
+          </ol>
+          <div class="callout-box callout-warn">
+            <span class="callout-title">Aturan Anti-Kecurangan Lokasi &amp; Waktu</span>
+            Presensi otomatis ditolak apabila GPS berada di luar radius unit sekolah, terdeteksi menggunakan aplikasi lokasi palsu (Fake GPS), perangkat dalam mode offline/pesawat, atau jam/zona waktu HP diubah manual.
+          </div>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/04-presensi-wajah-geofence.png" alt="Halaman Presensi Mobile" />
+          </div>
+          <div class="screenshot-caption">Gambar 3.1 — Status Sensor, Geofence, &amp; kamera Presensi Wajah</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>4.1 Pendaftaran Scan Wajah Pertama Kali (Liveness 3 Tahap)</h2>
+        <span class="route-pill">/mobile/presensi?enroll=1</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Merekam data biometrik wajah 128-dimensi ke server agar sistem dapat mencocokkan wajah asli Anda secara cepat saat absensi harian.
+          </div>
+          <ol class="steps-list">
+            <li>Jika wajah belum terdaftar, ketuk tombol <span class="ui-btn">Daftarkan Wajah Sekarang</span> pada banner kuning di halaman Presensi (atau lewat menu <strong>Profil &gt; Pendaftaran Scan Wajah</strong>).</li>
+            <li>Tunggu sejenak hingga kamera depan aktif dan model AI selesai dimuat.</li>
+            <li>Ikuti <strong>3 Tahap Verifikasi</strong> secara bertahap:
+              <ul>
+                <li><strong>1. Depan:</strong> Hadapkan wajah lurus ke kamera hingga jarum indikator masuk zona hijau <em>Depan</em>.</li>
+                <li><strong>2. Samping:</strong> Tolehkan wajah perlahan ke kiri atau kanan hingga indikator masuk zona <em>Samping</em>.</li>
+                <li><strong>3. Senyum:</strong> Tersenyumlah ke arah kamera hingga persentase senyuman terpenuhi.</li>
+              </ul>
+            </li>
+            <li>Setelah tahap 3/3 terverifikasi, data tersimpan otomatis. Ketuk <span class="ui-btn">Selesai &amp; Siap Presensi</span>.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/05-pendaftaran-wajah.png" alt="Modal Pendaftaran Scan Wajah" />
+          </div>
+          <div class="screenshot-caption">Gambar 4.1 — Modal Pendaftaran Wajah 3 Tahap (Depan, Samping, Senyum)</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 5 & 6: RIWAYAT & IZIN CUTI ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 05 &amp; 06</span>
+      <h1 class="chapter-title">Riwayat Presensi &amp; Pengajuan Izin / Cuti</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>5.1 Melihat Riwayat Presensi Harian &amp; Bulanan</h2>
+        <span class="route-pill">/mobile/riwayat</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Memantau rekapitulasi jumlah hadir, tepat waktu, terlambat, dan izin/cuti beserta rincian jam dan lokasi setiap harinya.
+          </div>
+          <ol class="steps-list">
+            <li>Ketuk menu <span class="ui-btn">Riwayat</span> di <em>bottom bar</em>.</li>
+            <li>Kartu atas menampilkan ringkasan 4 angka periode aktif: <strong>Hadir</strong>, <strong>Tepat</strong>, <strong>Terlambat</strong>, dan <strong>Izin/Cuti</strong>.</li>
+            <li>Pada kartu <strong>Periode Presensi</strong>, pilih mode <span class="ui-btn">Bulanan</span> (pilih <em>chip</em> Bulan &amp; Tahun) atau <span class="ui-btn">Rentang Tanggal</span> (format <code>dd/mm/yyyy</code>), lalu ketuk <span class="ui-btn">Tampilkan</span>.</li>
+            <li>Pada daftar <strong>Presensi Harian</strong>, ketuk <span class="ui-btn">Detail presensi</span> untuk membuka rincian jam masuk/pulang, keterlambatan, metode, titik lokasi, koordinat, dan radius geofence.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/06-riwayat-presensi.png" alt="Halaman Riwayat Presensi" />
+          </div>
+          <div class="screenshot-caption">Gambar 5.1 — Ringkasan KPI &amp; filter periode Riwayat Presensi</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>6.1 Memantau Kuota &amp; Status Pengajuan Izin / Cuti</h2>
+        <span class="route-pill">/mobile/izin-cuti</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mengelola permohonan ketidakhadiran pribadi, melihat sisa kuota cuti tahunan/menikah/melahirkan, dan memantau progres persetujuan.
+          </div>
+          <ol class="steps-list">
+            <li>Ketuk menu <span class="ui-btn">Izin/Cuti</span> di <em>bottom bar</em>.</li>
+            <li>Lihat statistik status <strong>Menunggu</strong>, <strong>Disetujui</strong>, dan <strong>Ditolak</strong> di bagian atas, serta kartu <strong>Sisa Kuota Cuti</strong>.</li>
+            <li>Pada bagian <strong>Riwayat Pengajuan</strong>, setiap permohonan menampilkan alur 2 tahap: <strong>Menunggu Kepsek (Tahap 1)</strong> &rarr; <strong>Menunggu Superadmin (Tahap 2)</strong> &rarr; <strong>Disetujui / Ditolak</strong>.</li>
+            <li>Ketuk <span class="ui-btn">Unduh PDF</span> pada riwayat cuti untuk menyimpan Formulir Permohonan Cuti resmi, atau <span class="ui-btn">Lihat Surat</span> untuk membuka lampiran izin/surat dokter.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/07-izin-cuti-daftar.png" alt="Daftar & Kuota Izin/Cuti" />
+          </div>
+          <div class="screenshot-caption">Gambar 6.1 — Status pengajuan, kuota cuti, &amp; tombol Buat Pengajuan</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>6.2 Mengisi Form Pengajuan Izin atau Cuti Baru</h2>
+        <span class="route-pill">/mobile/izin-cuti</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mengirimkan permohonan cuti (dengan PDF otomatis) atau izin/sakit (dengan lampiran dokumen) ke Kepala Sekolah.
+          </div>
+          <ol class="steps-list">
+            <li>Ketuk tombol <span class="ui-btn">+ Buat Pengajuan</span> untuk membuka formulir.</li>
+            <li>Pilih <strong>Jenis Pengajuan</strong> di bawah kelompok <strong>Cuti</strong> atau <strong>Izin</strong> (untuk <em>Cuti Dispensasi</em>, pilih sub-jenis resmi yang tersedia).</li>
+            <li>Tentukan <strong>Tanggal mulai</strong> dan <strong>Tanggal selesai</strong>. Durasi hari kerja dihitung otomatis (hari Minggu dilewati).</li>
+            <li><strong>Untuk Pengajuan Cuti:</strong> Lengkapi <strong>Tanggal Masuk Kerja Kembali</strong>, <strong>No. Telp/HP</strong>, dan <strong>Alamat Selama Cuti</strong>. Anda tidak perlu mengunggah surat karena PDF formulir cuti resmi dibuat otomatis oleh sistem.</li>
+            <li><strong>Untuk Pengajuan Izin / Sakit:</strong> Isi <strong>Alasan</strong> dan unggah berkas pendukung. Khusus <strong>Izin Sakit Pribadi</strong>, wajib melampirkan <em>Surat Keterangan Dokter</em> (dan tidak memotong kuota Cuti Tahunan).</li>
+            <li>Ketuk <span class="ui-btn">Kirim Pengajuan</span>.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/08-izin-cuti-form.png" alt="Form Pengajuan Izin dan Cuti" />
+          </div>
+          <div class="screenshot-caption">Gambar 6.2 — Formulir pemilihan jenis pengajuan, tanggal, &amp; keterangan</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 7, 8, 9: SLIP, KARTU ID, QR ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 07 – 09</span>
+      <h1 class="chapter-title">Slip Kehadiran, Kartu ID &amp; QR Presensi</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>7.1 Slip Kehadiran Bulanan</h2>
+        <span class="route-pill">/mobile/slip</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Menyajikan dokumen rekap kehadiran resmi bulanan lengkap dengan kolom tanda tangan Kepala Unit dan Pegawai.
+          </div>
+          <ol class="steps-list">
+            <li>Dari Beranda, ketuk <strong>Menu Cepat Pegawai &rarr; Slip Kehadiran</strong>.</li>
+            <li>Pilih bulan pada deretan tombol pil di bagian atas (tersedia 6 bulan terakhir).</li>
+            <li>Periksa ringkasan jumlah <strong>Hadir, Tepat, Telat, Izin</strong> serta rincian log harian masuk/pulang dan rata-rata keterlambatan.</li>
+            <li>Ketuk <span class="ui-btn">Cetak Slip</span> di bagian bawah untuk mencetak langsung atau menyimpannya sebagai PDF dari menu cetak ponsel.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/09-slip-kehadiran.png" alt="Slip Kehadiran Bulanan" />
+          </div>
+          <div class="screenshot-caption">Gambar 7.1 — Tampilan Slip Kehadiran Bulanan &amp; tombol Cetak Slip</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>8.1 Kartu ID Pegawai Digital (CR80 2 Sisi)</h2>
+        <span class="route-pill">/mobile/kartu-id</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Menampilkan pratinjau kartu identitas pegawai resmi standar kartu PVC (53,98 × 85,6 mm) dan mengunduh file PDF siap cetak.
+          </div>
+          <ol class="steps-list">
+            <li>Buka <strong>Menu Cepat Pegawai &rarr; Kartu ID</strong> (atau lewat <strong>Profil &rarr; Kartu ID Pegawai</strong>).</li>
+            <li>Pilih tab <span class="ui-btn">Depan</span>, <span class="ui-btn">Belakang</span>, atau <span class="ui-btn">2 Sisi</span> untuk memeriksa tampilan foto, NIY, QR Code, dan Barcode 1D.</li>
+            <li>Periksa rincian nomor kartu, tanggal terbit, barcode, dan payload QR di bawah kartu.</li>
+            <li>Ketuk tombol <span class="ui-btn">Download Kartu ID</span> untuk mengunduh dokumen PDF 2 halaman (muka depan &amp; belakang).</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/10-kartu-id-pegawai.png" alt="Kartu ID Pegawai 2 Sisi" />
+          </div>
+          <div class="screenshot-caption">Gambar 8.1 — Pratinjau Kartu ID Pegawai dalam mode 2 Sisi</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>9.1 QR Presensi &amp; Barcode Cadangan</h2>
+        <span class="route-pill">/mobile/qr</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Menampilkan kode QR unik (identik dengan QR pada Kartu ID fisik) beserta Barcode 1D untuk dipindai di perangkat kios/pos gerbang sekolah.
+          </div>
+          <ol class="steps-list">
+            <li>Buka <strong>Menu Cepat Pegawai &rarr; QR Presensi</strong>.</li>
+            <li>Arahkan layar ponsel ke kamera pemindai kios atau petugas gerbang agar kode QR dan NIY Anda terbaca otomatis.</li>
+            <li>Di bagian bawah tersedia pula <strong>Barcode 1D</strong> sebagai cadangan pemindaian dan tombol pintas <span class="ui-btn">Lihat Kartu ID</span>.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/11-qr-presensi.png" alt="QR Presensi Pegawai" />
+          </div>
+          <div class="screenshot-caption">Gambar 9.1 — Tampilan QR Code Presensi &amp; payload identitas pegawai</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 10 & 11: AKADEMIK & JURNAL ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 10 &amp; 11</span>
+      <h1 class="chapter-title">Modul Akademik &amp; Jurnal Mengajar</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>10.1 Jadwal Mengajar, Kelas &amp; Daftar Siswa</h2>
+        <span class="route-pill">/mobile/akademik</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Menampilkan jadwal pelajaran mingguan pribadi, kelas binaan/ampuhan, mata pelajaran diampu, serta direktori siswa kelas Anda.
+          </div>
+          <ol class="steps-list">
+            <li>Dari Beranda, ketuk <strong>Akademik &amp; Kesiswaan &rarr; Jadwal &amp; Kelas</strong>.</li>
+            <li>Pada kartu header terdapat ringkasan kelas wali, jumlah mapel, serta tombol cepat <span class="ui-btn">Input Kehadiran Siswa Sekarang</span>.</li>
+            <li>Gunakan 3 tab yang tersedia:
+              <ul>
+                <li><strong>Jadwal Saya:</strong> Jadwal mengajar per hari (Senin–Sabtu) dengan penanda <em>Hari Ini</em>.</li>
+                <li><strong>Kelas &amp; Mapel:</strong> Daftar kelas binaan (Wali Kelas / Guru Mapel) dan daftar mata pelajaran.</li>
+                <li><strong>Siswa:</strong> Pencarian nama siswa atau NIS serta info kontak orang tua/wali.</li>
+              </ul>
+            </li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/12-akademik-jadwal-siswa.png" alt="Halaman Akademik Mobile" />
+          </div>
+          <div class="screenshot-caption">Gambar 10.1 — Kartu ringkasan akademik &amp; tab Jadwal / Kelas / Siswa</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>11.1 Jurnal Mengajar Guru Mapel, Inval &amp; Wali Kelas</h2>
+        <span class="route-pill">/mobile/jurnal-mengajar</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mengisi laporan harian kegiatan belajar mengajar (KBM) sesuai penugasan otomatis (Guru Mapel, Wali Kelas, atau keduanya) sekaligus mengunduh rekap jurnal pribadi.
+          </div>
+          <ol class="steps-list">
+            <li>Buka <strong>Akademik &amp; Kesiswaan &rarr; Jurnal Mengajar</strong>.</li>
+            <li><strong>Mode Guru Mapel (Tab Jurnal Mapel):</strong> Pilih tanggal, ketuk jadwal hari itu untuk <em>quick fill</em> (atau ketuk <span class="ui-btn">Tambah Jurnal Manual / Inval</span> bila menggantikan guru lain). Isi topik/materi, metode, capaian pembelajaran, dan maksimal 2 foto dokumentasi.</li>
+            <li><strong>Mode Wali Kelas (Tab Wali Kelas):</strong> Periksa ringkasan kehadiran harian siswa (tertarik otomatis jika absensi kelas sudah diisi, atau ketuk <span class="ui-btn">Isi Absensi</span>). Centang <strong>Kegiatan Pembiasaan</strong>, tulis <strong>Kondisi &amp; Suasana Kelas</strong>, tambahkan <strong>Catatan Khusus Siswa</strong> bila ada, lalu ketuk <strong>Simpan Jurnal Wali Kelas</strong>.</li>
+            <li><strong>Tab Riwayat:</strong> Filter riwayat jurnal per periode (<em>Harian, Mingguan, Bulanan, Semester</em>) lalu ketuk <span class="ui-btn">Word</span> atau <span class="ui-btn">PDF</span> untuk pratinjau dan unduh laporan.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/14-jurnal-wali-kelas-rekap.png" alt="Jurnal Mengajar Wali Kelas" />
+          </div>
+          <div class="screenshot-caption">Gambar 11.1 — Pengisian Jurnal Wali Kelas &amp; sinkronisasi kehadiran siswa</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 12, 13, 14: ABSENSI SISWA, PIKET GERBANG, PROFIL ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 12 – 14</span>
+      <h1 class="chapter-title">Absensi Siswa, Piket Gerbang &amp; Profil Pegawai</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>12.1 Input Kehadiran Siswa &amp; Unduh Rekap</h2>
+        <span class="route-pill">/mobile/kehadiran-siswa</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mencatat kehadiran harian siswa (Wali Kelas) maupun per mata pelajaran (Guru Mapel), dan mengekspor rekapitulasi ke Excel, Word, atau PDF.
+          </div>
+          <ol class="steps-list">
+            <li>Buka <strong>Akademik &amp; Kesiswaan &rarr; Absensi Siswa</strong>. Jika merangkap peran, pilih <strong>Wali Kelas</strong> atau <strong>Guru Mapel</strong> di paling atas.</li>
+            <li>Pada tab <strong>Input Kehadiran</strong>, pilih kelas/jadwal dan tanggal absensi. Seluruh siswa otomatis tercentang <strong>H (Hadir)</strong> — cukup ketuk kolom <strong>S</strong> (Sakit), <strong>I</strong> (Izin), atau <strong>A</strong> (Alpa) untuk siswa yang tidak hadir, atau ketuk ikon catatan di samping nama siswa.</li>
+            <li>Gunakan pemilih <span class="ui-btn">Mode Tabel</span> / <span class="ui-btn">Mode Kartu</span> atau tombol cepat <strong>Semua Hadir</strong> / <strong>Kosongkan</strong>, lalu ketuk <span class="ui-btn">Simpan Kehadiran</span>.</li>
+            <li>Buka tab <strong>Rekap &amp; Unduh</strong> untuk memilih periode (<em>Harian, Mingguan, Bulanan, Semester Ganjil/Genap</em>) dan mengunduh dokumen rekap.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/15-absensi-siswa-input.png" alt="Input Absensi Siswa Mode Tabel" />
+          </div>
+          <div class="screenshot-caption">Gambar 12.1 — Input cepat Absensi Siswa (Mode Tabel H/S/I/A)</div>
+        </div>
+      </div>
+
+      <div class="screenshot-row" style="margin-top: 8px;">
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/16-absensi-siswa-rekap.png" alt="Tab Rekap Absensi Siswa" />
+          </div>
+          <div class="screenshot-caption">Gambar 12.2 — Tab Rekap &amp; Unduh laporan kehadiran siswa</div>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/17-piket-gerbang.png" alt="Menu Piket Gerbang Mobile" />
+          </div>
+          <div class="screenshot-caption">Gambar 13.1 — Halaman Piket Gerbang (Catat Log, Jadwal Saya, Riwayat)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>13.1 Piket Gerbang &amp; 14.1 Profil Pegawai / Pengaturan Akun</h2>
+        <span class="route-pill">/mobile/piket-gerbang &amp; /mobile/profil</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mencatat keterlambatan/izin keluar-masuk siswa saat bertugas piket gerbang, serta mengelola biodata, foto, tampilan, sandi, dan logout pada menu Profil.
+          </div>
+          <ol class="steps-list">
+            <li><strong>Piket Gerbang:</strong> Apabila terjadwal piket pada hari tersebut, buka tab <strong>Catat Log</strong>, pilih kategori (<em>Siswa Terlambat, Izin Keluar, Izin Masuk, Kejadian Harian</em>), pilih siswa, tulis keterangan &amp; tindak lanjut, lalu ketuk <strong>Simpan Catatan Gerbang</strong>. Gunakan tab <strong>Jadwal Saya</strong> &amp; <strong>Riwayat</strong> untuk memantau jadwal dan catatan.</li>
+            <li><strong>Profil Pegawai:</strong> Ketuk menu <span class="ui-btn">Profil</span> di <em>bottom bar</em>. Ketuk <strong>Ganti Foto</strong> untuk memperbarui foto profil (juga tampil di Kartu ID).</li>
+            <li>Buka menu <strong>Ubah data pribadi</strong> untuk memperbarui biodata, <strong>Data pribadi</strong> untuk melihat riwayat pendidikan/kontak, <strong>Pendaftaran Scan Wajah</strong> untuk mendaftar ulang biometrik, dan atur <strong>Tema Aplikasi</strong> serta <strong>Ukuran font</strong>.</li>
+            <li>Ketuk <strong>Ubah password</strong> untuk mengganti kata sandi Anda, atau ketuk <strong>Logout &rarr; Ya, Keluar</strong> untuk mengakhiri sesi di HP.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/guru-pegawai/18-profil-dan-pengaturan.png" alt="Halaman Profil dan Pengaturan" />
+          </div>
+          <div class="screenshot-caption">Gambar 14.1 — Menu Profil, Tampilan, Ubah Password &amp; Logout</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

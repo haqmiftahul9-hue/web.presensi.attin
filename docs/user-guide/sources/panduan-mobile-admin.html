@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panduan Penggunaan SIMPEG Mobile — Admin (Superadmin)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- ===== COVER PAGE ===== -->
+  <section class="cover-page">
+    <div class="cover-orb-1"></div>
+    <div class="cover-orb-2"></div>
+
+    <div class="cover-brand">
+      <div class="cover-logo-box">
+        <img src="../../../public/icons/logo-simpeg.png" alt="Logo SIMPEG" />
+      </div>
+      <div class="cover-brand-text">
+        <strong>SIMPEG ATTIN</strong>
+        <span>Sistem Informasi Kepegawaian &amp; Presensi</span>
+      </div>
+    </div>
+
+    <div class="cover-hero">
+      <span class="cover-pill">Panduan Pengguna Akhir • Versi Mobile</span>
+      <h1 class="cover-title">Panduan Penggunaan Website Versi Mobile</h1>
+      <div class="cover-role-badge">Role: Admin (Superadmin Pusat)</div>
+      <p class="cover-subtitle">
+        Panduan operasional lengkap untuk Administrator Pusat (Superadmin) dalam mengelola seluruh unit sekolah, hak akses admin, data pegawai &amp; siswa, modul akademik, validasi presensi, persetujuan akhir izin/cuti, laporan resmi, serta konfigurasi global melalui layar ponsel.
+      </p>
+
+      <div class="cover-highlights">
+        <h3>Cakupan Menu pada Dokumen Ini</h3>
+        <ul>
+          <li>Login &amp; Navigasi Drawer Lintas Unit</li>
+          <li>Dashboard Pusat &amp; KPI Yayasan</li>
+          <li>Manajemen Unit, Admin &amp; Matriks Izin</li>
+          <li>Data Pegawai &amp; Cetak Kartu ID</li>
+          <li>Akademik: Kelas, Mapel, Jadwal &amp; Jurnal</li>
+          <li>Kesiswaan: Siswa, Absensi &amp; Sekolah Aman</li>
+          <li>Piket Gerbang, Kios Scan &amp; Edit Presensi</li>
+          <li>Rekap Resmi, Ranking, Cuti Tahap 2 &amp; Sistem</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      <span>Yayasan Islam Attin Indonesia</span>
+      <span>Tampilan Mobile Responsif 390×844 px • Dokumen Resmi Admin Pusat</span>
+    </div>
+  </section>
+
+  <!-- ===== DAFTAR ISI ===== -->
+  <section class="toc-page">
+    <h1 class="toc-title">Daftar Isi Panduan</h1>
+    <p class="toc-desc">Seluruh 23 menu Superadmin disusun mengikuti 7 kelompok menu pada Menu Drawer Mobile.</p>
+
+    <div class="toc-list">
+      <div class="toc-item"><span class="toc-num">01</span><span class="toc-label">Login Pusat, Header &amp; Navigasi Drawer Mobile</span><span class="toc-sub">/login &amp; Drawer</span></div>
+      <div class="toc-item"><span class="toc-num">02</span><span class="toc-label">Utama: Dashboard Pusat Multi-Unit</span><span class="toc-sub">/superadmin</span></div>
+      <div class="toc-item"><span class="toc-num">03</span><span class="toc-label">Manajemen Data: Unit, Admin, Pegawai &amp; Kartu ID</span><span class="toc-sub">4 Menu</span></div>
+      <div class="toc-item"><span class="toc-num">04</span><span class="toc-label">Akademik: Kelas, Mata Pelajaran, Jadwal &amp; Jurnal</span><span class="toc-sub">4 Menu</span></div>
+      <div class="toc-item"><span class="toc-num">05</span><span class="toc-label">Kesiswaan: Data Siswa, Kehadiran &amp; Sekolah Aman</span><span class="toc-sub">3 Menu</span></div>
+      <div class="toc-item"><span class="toc-num">06</span><span class="toc-label">Presensi &amp; Operasional (Piket, Live, Scan, Manual, Approval, Edit)</span><span class="toc-sub">6 Menu</span></div>
+      <div class="toc-item"><span class="toc-num">07</span><span class="toc-label">Laporan &amp; Izin (Rekap Resmi, Ranking &amp; Cuti Tahap 2)</span><span class="toc-sub">3 Menu</span></div>
+      <div class="toc-item"><span class="toc-num">08</span><span class="toc-label">Sistem: Log Aktivitas &amp; Pengaturan Global (7 Tab)</span><span class="toc-sub">2 Menu</span></div>
+    </div>
+
+    <div class="callout-box callout-info" style="margin-top: 16px;">
+      <span class="callout-title">Perbedaan Utama Tampilan Mobile Superadmin</span>
+      Berbeda dari Guru dan Kepala Sekolah yang menggunakan bilah navigasi bawah, akun <strong>Superadmin</strong> langsung membuka <strong>Portal Pusat Responsif</strong> dengan <strong>Menu Drawer (☰)</strong>. Di bagian atas <em>drawer</em>, hanya Superadmin yang memiliki pemilih <strong>Unit Terpilih</strong> untuk beralih antara <em>Semua Unit</em> maupun satu unit spesifik (TKIT, SDIT, SMPIT, SMAIT).
+    </div>
+  </section>
+
+  <!-- ===== BAB 1: LOGIN & DRAWER ===== -->
+  <section class="chapter">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 01</span>
+      <h1 class="chapter-title">Login, Header &amp; Navigasi Mobile Drawer</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>1.1 Masuk ke Portal Pusat dari Ponsel</h2>
+        <span class="route-pill">/login</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mengautentikasi akun Superadmin untuk mengakses kendali penuh seluruh unit sekolah yayasan melalui browser HP.
+          </div>
+          <ol class="steps-list">
+            <li>Buka browser HP lalu masuk ke halaman login SIMPEG.</li>
+            <li>Ketikkan <strong>Username</strong> pusat (<code>superadmin</code>) atau email dinas pusat beserta <strong>Kata Sandi</strong>.</li>
+            <li>Ketuk <span class="ui-btn">Masuk ke SIMPEG</span>. Anda akan langsung diarahkan ke <strong>Dashboard Pusat</strong> (<code>/superadmin</code>).</li>
+          </ol>
+          <div class="callout-box callout-warn">
+            <span class="callout-title">Keamanan Sesi Pusat</span>
+            Demi melindungi data lintas unit, sesi login Superadmin tidak disimpan permanen saat browser ditutup. Kesalahan sandi 5× berturut-turut memicu penguncian 5 menit.
+          </div>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/admin/01-login-mobile.png" alt="Login Mobile Admin" />
+          </div>
+          <div class="screenshot-caption">Gambar 1.1 — Halaman Login Mobile SIMPEG</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>1.2 Membuka Menu Drawer, Pemilih Unit &amp; Menu Akun</h2>
+        <span class="route-pill">Header &amp; SidebarNav</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Mengakses seluruh 7 kelompok menu administrasi, mengganti cakupan unit aktif, serta melihat log aktivitas pribadi atau keluar akun.
+          </div>
+          <ol class="steps-list">
+            <li>Ketuk tombol <strong>Hamburger (☰)</strong> di pojok kiri atas header untuk membuka <strong>Menu Drawer</strong>.</li>
+            <li>Di bagian paling atas <em>drawer</em>, ketuk kotak <span class="ui-btn">UNIT TERPILIH</span> untuk beralih antara <strong>Semua Unit</strong> atau unit spesifik (TKIT/SDIT/SMPIT/SMAIT).</li>
+            <li>Gunakan kolom pencarian di header atas untuk mencari pegawai, NIY, atau presensi secara cepat di halaman aktif.</li>
+            <li>Di bagian paling bawah <em>drawer</em>, ketuk ikon titik tiga (<strong>⋮</strong>) di kartu pengguna untuk membuka <strong>Aktivitas Saya</strong> atau <strong>Keluar</strong>.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/admin/03-navigasi-drawer-unit.png" alt="Menu Drawer & Pemilih Unit" />
+          </div>
+          <div class="screenshot-caption">Gambar 1.2 — Menu Drawer mobile &amp; dropdown Unit Terpilih</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 2: DASHBOARD ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 02</span>
+      <h1 class="chapter-title">Utama: Dashboard Pusat</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>2.1 Memantau KPI Kehadiran Lintas Unit</h2>
+        <span class="route-pill">/superadmin</span>
+      </div>
+      <div class="module-grid">
+        <div class="module-body">
+          <div class="purpose-box">
+            <strong>Fungsi:</strong> Menyajikan ringkasan statistik kehadiran harian, tren mingguan, perbandingan antar-unit, dan log aktivitas terbaru.
+          </div>
+          <ol class="steps-list">
+            <li>Ketuk <strong>Dashboard</strong> pada kelompok <em>Utama</em> di <em>drawer</em>.</li>
+            <li>Periksa lencana cakupan unit (<em>Semua Unit Sekolah</em> atau unit terpilih) dan indikator jam server sinkron di bagian atas.</li>
+            <li>Gulir ke bawah untuk melihat 4 kartu KPI (<strong>Total Pegawai</strong>, <strong>Hadir Hari Ini</strong>, <strong>Terlambat</strong>, <strong>Alpha / Belum</strong>), grafik <strong>Tren Mingguan</strong>, <strong>Ringkasan Unit</strong>, dan <strong>Aktivitas Terbaru</strong>.</li>
+          </ol>
+        </div>
+        <div class="screenshot-card">
+          <div class="screenshot-frame">
+            <img src="../screenshots/admin/02-dashboard-pusat.png" alt="Dashboard Pusat Mobile" />
+          </div>
+          <div class="screenshot-caption">Gambar 2.1 — Tampilan KPI Dashboard Pusat pada layar HP</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 3: MANAJEMEN DATA ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 03</span>
+      <h1 class="chapter-title">Manajemen Data (Unit, Admin, Pegawai &amp; Kartu ID)</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>3.1 Manajemen Unit &amp; 3.2 Manajemen Admin / Matriks Hak Akses</h2>
+        <span class="route-pill">/unit-sd-islam-rj &amp; /manajemen-admin-user</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Dua menu eksklusif Superadmin untuk mengelola data unit sekolah (termasuk koordinat &amp; radius geofence) serta mengatur akun administrator dan matriks izin tiap role.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Manajemen Unit:</strong> Ketuk tambah untuk menambah unit baru, atau gunakan aksi baris untuk <strong>Detail</strong>, <strong>Edit</strong> (alamat, latitude/longitude, radius geofence meter, toggle geofence aktif), <strong>Hapus</strong>, dan <strong>Ekspor CSV</strong>.</li>
+          <li><strong>Manajemen Admin:</strong> Saring akun berdasar Unit, Role (<em>Admin Unit, Kepala Sekolah, Petugas Presensi</em>), atau Status. Ketuk aksi untuk <strong>Aktif/Nonaktifkan</strong>, <strong>Reset Kata Sandi</strong>, atau <strong>Cabut Admin</strong>. Ketuk <span class="ui-btn">Matriks Hak Akses</span> untuk mengatur izin <em>View/Add/Edit/Delete</em> tiap modul per role.</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/04-manajemen-unit.png" alt="Manajemen Unit" />
+            </div>
+            <div class="screenshot-caption">Gambar 3.1 — Halaman Manajemen Unit Sekolah</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/05-manajemen-admin-hak-akses.png" alt="Manajemen Admin dan Hak Akses" />
+            </div>
+            <div class="screenshot-caption">Gambar 3.2 — Manajemen Admin &amp; Matriks Hak Akses</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>3.3 Data Guru/Pegawai &amp; 3.4 Cetak Kartu ID</h2>
+        <span class="route-pill">/data-guru-dan-pegawai &amp; /cetak-kartu-id</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Mengelola database induk seluruh guru/pegawai serta mencetak atau mengunduh Kartu ID PVC resmi secara massal.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Data Guru/Pegawai:</strong> Tambah pegawai baru satu per satu atau ketuk <strong>Impor</strong> untuk unggah massal Excel/CSV. Geser tabel ke samping pada layar HP untuk mengakses tombol <strong>Detail, Edit, Reset Password,</strong> dan <strong>Hapus</strong>.</li>
+          <li><strong>Cetak Kartu ID:</strong> Filter pegawai, pilih layout cetak <strong>CR80</strong> atau <strong>A4</strong>, centang pegawai (atau <strong>Pilih Semua</strong>), lalu ketuk <strong>Cetak</strong> atau <strong>Unduh PDF</strong> (2 sisi lengkap QR &amp; Barcode).</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/06-data-guru-pegawai.png" alt="Data Guru dan Pegawai" />
+            </div>
+            <div class="screenshot-caption">Gambar 3.3 — Data Guru/Pegawai &amp; toolbar aksi</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/07-cetak-kartu-id.png" alt="Cetak Kartu ID" />
+            </div>
+            <div class="screenshot-caption">Gambar 3.4 — Pratinjau &amp; seleksi Cetak Kartu ID</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 4: MODUL AKADEMIK ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 04</span>
+      <h1 class="chapter-title">Modul Akademik (Kelas, Mapel, Jadwal &amp; Jurnal)</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>4.1 Kelas, Mata Pelajaran, Jadwal Pelajaran &amp; Jurnal Mengajar</h2>
+        <span class="route-pill">/akademik/*</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Mengelola struktur rombongan belajar, mata pelajaran, jadwal mengajar guru, hingga supervisi &amp; ekspor jurnal mengajar lintas unit.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Kelas (<code>/akademik/kelas</code>):</strong> Tambah/edit kelas per unit, tahun ajaran, kapasitas, ruang kelas, dan penetapan <strong>Wali Kelas</strong>.</li>
+          <li><strong>Mata Pelajaran (<code>/akademik/mata-pelajaran</code>):</strong> Kelola kode, nama mapel, jenjang, dan deskripsi mata pelajaran per unit.</li>
+          <li><strong>Jadwal Pelajaran (<code>/akademik/jadwal-pelajaran</code>):</strong> Atur jadwal sesi mengajar (unit, kelas, mapel, guru, hari Senin–Sabtu, jam mulai–selesai) beserta filter pencarian lengkap.</li>
+          <li><strong>Jurnal Mengajar (<code>/akademik/jurnal-mengajar</code>):</strong> Pantau tab <strong>Jurnal Masuk</strong>, <strong>Belum Mengisi</strong>, dan <strong>Kepatuhan Guru</strong>. Superadmin berhak menambahkan <strong>Catatan Pembinaan</strong> (satuan/massal) dan mengekspor laporan ke <strong>Excel / Word / PDF</strong>.</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/08-akademik-kelas.png" alt="Akademik Kelas" />
+            </div>
+            <div class="screenshot-caption">Gambar 4.1 — Manajemen Kelas &amp; Wali Kelas</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/09-akademik-mapel.png" alt="Akademik Mata Pelajaran" />
+            </div>
+            <div class="screenshot-caption">Gambar 4.2 — Manajemen Mata Pelajaran</div>
+          </div>
+        </div>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/10-akademik-jadwal.png" alt="Akademik Jadwal Pelajaran" />
+            </div>
+            <div class="screenshot-caption">Gambar 4.3 — Penyusunan Jadwal Pelajaran</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/11-akademik-jurnal-mengajar.png" alt="Supervisi Jurnal Mengajar" />
+            </div>
+            <div class="screenshot-caption">Gambar 4.4 — Monitoring &amp; Supervisi Jurnal Mengajar</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 5: MODUL KESISWAAN ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 05</span>
+      <h1 class="chapter-title">Modul Kesiswaan (Siswa, Kehadiran &amp; Sekolah Aman)</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>5.1 Data Siswa, Kehadiran Siswa &amp; Sekolah Aman</h2>
+        <span class="route-pill">/kesiswaan/*</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Mengelola data induk siswa lintas unit, memantau &amp; mengekspor kehadiran siswa, serta menangani laporan rahasia Sekolah Aman.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Data Siswa (<code>/kesiswaan/data-siswa</code>):</strong> Tambah/edit siswa (NIS, NISN, kelas, kontak orang tua/wali), saring per kelas/status, serta <strong>Impor Spreadsheet</strong> &amp; <strong>Unduh Template</strong>.</li>
+          <li><strong>Kehadiran Siswa (<code>/kesiswaan/kehadiran-siswa</code>):</strong> Pantau kehadiran seluruh kelas, lakukan input/koreksi tingkat unit, lihat pratinjau dokumen, dan ekspor laporan (Harian, Mingguan, Bulanan, Semester) ke <strong>Excel / Word / PDF</strong>.</li>
+          <li><strong>Sekolah Aman (<code>/kesiswaan/sekolah-aman</code>):</strong> Hanya dapat dibuka <strong>Superadmin &amp; Kepala Sekolah</strong>. Kelola tiket laporan rahasia pada tab <strong>Laporan</strong> (update status &amp; catatan internal/publik), lihat statistik &amp; ekspor di tab <strong>Rekap</strong>, serta unduh QR portal publik <code>/lapor-sekolah-aman</code> di tab <strong>Setelan</strong>.</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/12-kesiswaan-data-siswa.png" alt="Data Siswa" />
+            </div>
+            <div class="screenshot-caption">Gambar 5.1 — Data Siswa &amp; Impor Spreadsheet</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/13-kesiswaan-kehadiran-siswa.png" alt="Kehadiran Siswa" />
+            </div>
+            <div class="screenshot-caption">Gambar 5.2 — Monitoring &amp; Rekap Kehadiran Siswa</div>
+          </div>
+        </div>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/14-kesiswaan-sekolah-aman.png" alt="Sekolah Aman" />
+            </div>
+            <div class="screenshot-caption">Gambar 5.3 — Kanal Rahasia Sekolah Aman (Superadmin)</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/15-piket-gerbang.png" alt="Piket Gerbang" />
+            </div>
+            <div class="screenshot-caption">Gambar 6.1 — Modul Piket Gerbang (Log, Jadwal, Rekap)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 6: PRESENSI & OPERASIONAL ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 06</span>
+      <h1 class="chapter-title">Presensi &amp; Operasional</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>6.1 Piket Gerbang, Monitoring Live &amp; Scan Presensi (Kios)</h2>
+        <span class="route-pill">/piket-gerbang, /presensi, /presensi-scan</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Mengatur operasional gerbang, memantau presensi pegawai secara langsung, dan mengoperasikan pemindai presensi kios dari perangkat mobile/tablet.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Piket Gerbang (<code>/piket-gerbang</code>):</strong> Catat log gerbang, atur jadwal petugas piket multi-hari/shift, dan ekspor rekap Excel/PDF.</li>
+          <li><strong>Presensi Live (<code>/presensi</code>):</strong> Pantau kehadiran real-time dengan pengaturan <strong>Auto-Refresh</strong> (5d–1m) dan filter tab (<em>Semua, Tepat Waktu, Terlambat, Face Recognition, QR / Mobile</em>).</li>
+          <li><strong>Scan Presensi Kios (<code>/presensi-scan</code>):</strong> Pilih mode verifikasi <strong>QR</strong> atau <strong>Wajah</strong>, pindai Kartu ID pegawai (atau ketik NIY), lalu catat presensi masuk/pulang di pos unit.</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/16-monitoring-presensi.png" alt="Monitoring Presensi Real-Time" />
+            </div>
+            <div class="screenshot-caption">Gambar 6.2 — Monitoring Presensi Real-Time</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/17-scan-presensi-kios.png" alt="Scan Presensi Kios" />
+            </div>
+            <div class="screenshot-caption">Gambar 6.3 — Terminal Scan Presensi (Kios)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>6.2 Presensi Manual, Persetujuan Presensi &amp; Edit Presensi</h2>
+        <span class="route-pill">/presensi-manual, /attendance-approvals, /edit-presensi</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Menangani pengajuan presensi manual, menyetujui presensi manual (eksklusif Superadmin), serta mengoreksi catatan kehadiran yang salah.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Presensi Manual (<code>/presensi-manual</code>):</strong> Mengajukan catatan masuk/pulang manual bagi pegawai yang terkendala perangkat serta melihat riwayat pengajuan.</li>
+          <li><strong>Persetujuan Presensi (<code>/attendance-approvals</code>):</strong> <em>Khusus Superadmin.</em> Meninjau pengajuan presensi manual yang <em>pending</em>; jika ditekan <strong>Setujui</strong>, data langsung masuk ke tabel presensi &amp; rekap resmi.</li>
+          <li><strong>Edit Presensi (<code>/edit-presensi</code>):</strong> Mengubah jam masuk, jam pulang, status, metode, atau menghapus baris presensi yang keliru tercatat.</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/18-presensi-manual.png" alt="Presensi Manual" />
+            </div>
+            <div class="screenshot-caption">Gambar 6.4 — Form &amp; riwayat Presensi Manual</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/19-persetujuan-presensi.png" alt="Persetujuan Presensi Manual" />
+            </div>
+            <div class="screenshot-caption">Gambar 6.5 — Persetujuan Presensi Manual (Superadmin)</div>
+          </div>
+        </div>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/20-edit-presensi.png" alt="Edit dan Hapus Presensi" />
+            </div>
+            <div class="screenshot-caption">Gambar 6.6 — Halaman Edit &amp; Hapus Presensi</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/21-rekap-dan-laporan.png" alt="Rekap dan Laporan" />
+            </div>
+            <div class="screenshot-caption">Gambar 7.1 — Rekap &amp; Laporan Resmi (PDF/Excel/Cetak)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BAB 7 & 8: LAPORAN, IZIN & SISTEM ===== -->
+  <section class="chapter chapter-break">
+    <div class="chapter-header">
+      <span class="chapter-badge">Bab 07 &amp; 08</span>
+      <h1 class="chapter-title">Laporan, Persetujuan Cuti &amp; Pengaturan Sistem</h1>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>7.1 Rekap &amp; Laporan, Ranking Kehadiran &amp; Persetujuan Final Izin/Cuti</h2>
+        <span class="route-pill">/rekap-dan-laporan, /ranking-kehadiran, /pengajuan-izin-dan-cuti</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Menghasilkan laporan resmi berkop yayasan, memantau peringkat kedisiplinan pegawai, dan melakukan persetujuan final (Tahap 2) izin/cuti.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Rekap &amp; Laporan:</strong> Pilih jenis laporan (<em>Rekap Presensi</em> atau <em>Rekap Izin/Cuti</em>) dan periode (<em>Harian, Mingguan, Bulanan, Tahunan</em>), lalu ketuk <strong>Cetak</strong>, <strong>Ekspor PDF</strong>, atau <strong>Ekspor Excel</strong>.</li>
+          <li><strong>Ranking Kehadiran:</strong> Tampilkan peringkat ketepatan waktu dan keterlambatan terbanyak per periode/unit, serta unduh <strong>Ekspor Excel</strong>.</li>
+          <li><strong>Pengajuan Izin/Cuti:</strong> Gunakan filter <strong>Menunggu Superadmin (Tahap 2)</strong> untuk melihat permohonan yang sudah disetujui Kepala Sekolah. Periksa lampiran atau unduh PDF Form Cuti, lalu ketuk <strong>Setujui</strong> (status menjadi <em>Disetujui Penuh</em>) atau <strong>Tolak</strong> beserta catatan keputusan.</li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/22-ranking-kehadiran.png" alt="Ranking Kehadiran" />
+            </div>
+            <div class="screenshot-caption">Gambar 7.2 — Ranking Kehadiran Pegawai</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/23-pengajuan-izin-cuti.png" alt="Pengajuan Izin dan Cuti Superadmin" />
+            </div>
+            <div class="screenshot-caption">Gambar 7.3 — Persetujuan Final Izin/Cuti (Tahap 2)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-card">
+      <div class="module-head">
+        <h2>8.1 Log Aktivitas &amp; 8.2 Pengaturan Global (7 Tab Konfigurasi)</h2>
+        <span class="route-pill">/log-aktivitas &amp; /pengaturan-global</span>
+      </div>
+      <div class="module-body">
+        <div class="purpose-box">
+          <strong>Fungsi:</strong> Mengaudit seluruh aktivitas &amp; anomali keamanan sistem serta mengatur identitas yayasan, penandatangan, parameter operasional, keamanan, backup, dan pengumuman.
+        </div>
+        <ol class="steps-list">
+          <li><strong>Log Aktivitas (<code>/log-aktivitas</code>):</strong> Lacak setiap aksi (<em>Login, Tambah, Ubah, Hapus, Reset Password, Approval, Konfigurasi,</em> serta peringatan <em>Keamanan Waktu/Lokasi</em>), filter menurut aksi/pengguna/tanggal, dan ekspor CSV.</li>
+          <li><strong>Pengaturan Global (<code>/pengaturan-global</code>):</strong> <em>Khusus Superadmin.</em> Geser deretan 7 tab secara horizontal di layar HP:
+            <strong>(1) Informasi Aplikasi</strong> (nama, logo yayasan &amp; unit, zona waktu, format NIY),
+            <strong>(2) Informasi Penandatangan Dokumen</strong>,
+            <strong>(3) Parameter Operasional</strong> (geofence &amp; notifikasi),
+            <strong>(4) Kebijakan Keamanan</strong> (panjang password, sesi, auto-logout),
+            <strong>(5) Default Sistem</strong> (hari libur),
+            <strong>(6) Backup &amp; Restore</strong> (ekspor/pulihkan JSON), dan
+            <strong>(7) Pengumuman</strong> (terbitkan pengumuman ke Beranda Mobile pegawai).
+          </li>
+        </ol>
+        <div class="screenshot-row">
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/24-log-aktivitas.png" alt="Log Aktivitas Sistem" />
+            </div>
+            <div class="screenshot-caption">Gambar 8.1 — Audit Log Aktivitas Pengguna</div>
+          </div>
+          <div class="screenshot-card">
+            <div class="screenshot-frame">
+              <img src="../screenshots/admin/25-pengaturan-global.png" alt="Pengaturan Global" />
+            </div>
+            <div class="screenshot-caption">Gambar 8.2 — Pengaturan Global (7 Tab Konfigurasi Pusat)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>
