@@ -17,7 +17,6 @@ import {
   isLeavePending, isLeaveApproved, isLeaveRejected,
   JENIS_CUTI_DISPENSASI, isFormCutiEligible, isSakit, hitungTanggalMasukKembali,
 } from '../../data/jenisIzinCuti.js'
-import { downloadFormCutiPDF } from '../../utils/generateFormCutiPDF.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
 import { EmptyState, ErrorState, LoadingState, Spinner } from '../../components/mobile/Feedback.jsx'
@@ -337,9 +336,8 @@ function MobileIzinCutiPage() {
   const [pesan, setPesan] = useState('')
   const [galat, setGalat] = useState('')
   const [mengirim, setMengirim] = useState(false)
-  const [selectedLeaveDoc, setSelectedLeaveDoc] = useState(null)
+  const [viewerDocState, setViewerDocState] = useState({ leave: null, mode: 'auto' })
   const [pengajuanCutiBaru, setPengajuanCutiBaru] = useState(null)
-  const [downloadingPdf, setDownloadingPdf] = useState(false)
   const inputLampiran = useRef(null)
 
   const durasi = hitungDurasiHari(mulai, selesai)
@@ -361,25 +359,6 @@ function MobileIzinCutiPage() {
     setSubJenisDispensasi('Pernikahan Karyawan')
     setAnakKe('')
     setGalat('')
-  }
-
-  async function handleDownloadPDF(leaveItem) {
-    if (!leaveItem) return
-    setDownloadingPdf(true)
-    try {
-      await downloadFormCutiPDF({
-        leave: leaveItem,
-        staff,
-        unit,
-        settings: state?.settings || {},
-        allStaff: state?.staff || [],
-      })
-    } catch (err) {
-      console.error('Gagal unduh form cuti:', err)
-      alert('Gagal mengunduh dokumen formulir cuti: ' + (err?.message || err))
-    } finally {
-      setDownloadingPdf(false)
-    }
   }
 
   if (!state) {
@@ -513,10 +492,28 @@ function MobileIzinCutiPage() {
     const pengajuan = {
       ...basePengajuan,
       ...fileMeta,
+      unitId: staff.unitId || state.currentUser?.unitId || null,
+      unitName: unit?.nama || '',
+      niy: staff.niy || '',
+      staffName: staff.name || '',
+      role: staff.role || '',
       lampiran_url: fileMeta.lampiranUrl,
       lampiran_nama: fileMeta.lampiranNama,
       lampiran_tipe: fileMeta.lampiranTipe,
       lampiran_ukuran: fileMeta.lampiranUkuran,
+      ...(isKepsek
+        ? {
+            status: 'Menunggu Superadmin',
+            tahapApproval: 2,
+            approvalKepsek: {
+              status: 'Disetujui',
+              approverName: staff.name || 'Kepala Sekolah',
+              approverRole: 'Kepala Sekolah',
+              tanggal: new Date().toISOString(),
+              catatan: 'Pengajuan pribadi Kepala Sekolah (diteruskan ke Superadmin)',
+            },
+          }
+        : {}),
     }
 
     dispatch({ type: 'ADD_LEAVE', payload: pengajuan })
@@ -538,7 +535,11 @@ function MobileIzinCutiPage() {
     if (inputLampiran.current) inputLampiran.current.value = ''
     setMengirim(false)
     setFormTerbuka(false)
-    setPesan(`Pengajuan ${pengajuan.jenis} terkirim dan menunggu persetujuan Kepala Unit.`)
+    setPesan(
+      isKepsek
+        ? `Pengajuan ${pengajuan.jenis} terkirim dan diteruskan langsung ke Superadmin Yayasan.`
+        : `Pengajuan ${pengajuan.jenis} terkirim dan menunggu persetujuan Kepala Sekolah unit Anda.`,
+    )
   }
 
   return (
@@ -641,16 +642,15 @@ function MobileIzinCutiPage() {
               </button>
             </div>
             <p className="text-xs text-status-success-bright/85 leading-relaxed">
-              Dokumen Formulir Permohonan Cuti resmi ({pengajuanCutiBaru.jenis}) telah otomatis terisi. Anda dapat langsung mengunduhnya sekarang dalam format PDF.
+              Dokumen Formulir Permohonan Cuti resmi ({pengajuanCutiBaru.jenis}) telah otomatis terisi. Anda dapat meninjau pratinjau formulir di layar lalu mengunduhnya dalam format PDF.
             </p>
             <button
               type="button"
-              onClick={() => handleDownloadPDF(pengajuanCutiBaru)}
-              disabled={downloadingPdf}
-              className="w-full py-3 bg-[var(--sp-min-navy)] text-white font-semibold text-xs rounded-full flex items-center justify-center gap-2 active:scale-98 transition-all disabled:opacity-50 cursor-pointer"
+              onClick={() => setViewerDocState({ leave: pengajuanCutiBaru, mode: 'form-cuti' })}
+              className="w-full py-3 bg-[var(--sp-min-navy)] text-white font-semibold text-xs rounded-full flex items-center justify-center gap-2 active:scale-98 transition-all cursor-pointer"
             >
-              <Icon name="download" className="text-[16px]" />
-              <span>{downloadingPdf ? 'Menyiapkan Dokumen PDF...' : 'Download Form Cuti (PDF)'}</span>
+              <Icon name="visibility" className="text-[16px]" />
+              <span>Pratinjau &amp; Unduh Form Cuti (PDF)</span>
             </button>
           </div>
         )}
@@ -741,11 +741,39 @@ function MobileIzinCutiPage() {
                         <span>Disetujui Kepala Sekolah • Menunggu persetujuan Superadmin</span>
                       </p>
                     )}
-                    {item.status === 'Menunggu Kepsek' && (
+                    {(item.status === 'Menunggu' || item.status === 'Menunggu Kepsek') && (
                       <p className="text-[11px] font-medium text-status-warning-bright bg-status-warning-soft px-3 py-1.5 rounded-xl border border-status-warning-border flex items-center gap-1.5">
                         <Icon name="hourglass_empty" className="text-[14px] text-status-warning-text shrink-0" />
                         <span>Menunggu peninjauan &amp; persetujuan Kepala Sekolah</span>
                       </p>
+                    )}
+                    {isLeaveApproved(item.status) && (
+                      <div className="text-[11px] font-medium text-status-success-text bg-status-success-soft px-3 py-2 rounded-xl border border-status-success-border space-y-0.5">
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <Icon name="check_circle" className="text-[14px] shrink-0" />
+                          <span>Disetujui Penuh (Kepala Sekolah &amp; Superadmin)</span>
+                        </div>
+                        {(item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan) && (
+                          <p className="text-[10.5px] opacity-90 italic">
+                            Catatan: &ldquo;{item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan}&rdquo;
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {isLeaveRejected(item.status) && (
+                      <div className="text-[11px] font-medium text-status-danger-text bg-status-danger-soft px-3 py-2 rounded-xl border border-status-danger-border space-y-0.5">
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <Icon name="cancel" className="text-[14px] shrink-0" />
+                          <span>
+                            Ditolak {item.rejectedStage === 'superadmin' ? 'oleh Superadmin' : 'oleh Kepala Sekolah'}
+                          </span>
+                        </div>
+                        {(item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan) && (
+                          <p className="text-[10.5px] opacity-90 italic">
+                            Alasan: &ldquo;{item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan}&rdquo;
+                          </p>
+                        )}
+                      </div>
                     )}
                     <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 flex-wrap">
                       <Icon name="event" className="text-[14px] shrink-0" />
@@ -759,7 +787,12 @@ function MobileIzinCutiPage() {
                       <p className="font-body-sm text-[12px] text-slate-600 dark:text-slate-300 leading-relaxed">{item.keterangan || item.alasan}</p>
                     )}
                     {isFormCutiEligible(item.jenis) && (
-                      <div className="p-2.5 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setViewerDocState({ leave: item, mode: 'form-cuti' })}
+                        className="w-full text-left p-2.5 rounded-2xl bg-[var(--sp-min-ice)] hover:opacity-95 border border-[var(--sp-min-ice-border)] flex items-center justify-between gap-2 cursor-pointer transition-all"
+                        title="Pratinjau & Unduh Formulir Cuti PDF"
+                      >
                         <div className="flex items-center gap-2 min-w-0">
                           <Icon name="picture_as_pdf" className="text-[17px] text-primary shrink-0" />
                           <div className="min-w-0">
@@ -767,24 +800,23 @@ function MobileIzinCutiPage() {
                               Formulir Permohonan Cuti (PDF)
                             </span>
                             <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block truncate">
-                              Format resmi Yayasan At-Tin Indonesia
+                              Ketuk untuk pratinjau formulir &amp; unduh PDF
                             </span>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadPDF(item)}
-                          disabled={downloadingPdf}
-                          className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white font-semibold text-[11.5px] flex items-center gap-1.5 shrink-0 transition-all cursor-pointer disabled:opacity-50"
-                          title="Unduh Formulir Cuti PDF"
-                        >
-                          <Icon name="download" className="text-[14px]" />
-                          <span>Unduh PDF</span>
-                        </button>
-                      </div>
+                        <span className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white font-semibold text-[11.5px] flex items-center gap-1.5 shrink-0">
+                          <Icon name="visibility" className="text-[14px]" />
+                          <span>Pratinjau</span>
+                        </span>
+                      </button>
                     )}
                     {(item.lampiran || item.lampiranUrl || item.lampiran_url) && (
-                      <div className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setViewerDocState({ leave: item, mode: 'lampiran' })}
+                        className="w-full text-left p-3 rounded-2xl bg-[var(--sp-min-muted)] hover:opacity-95 border border-[var(--sp-min-line)] flex items-center justify-between gap-2 cursor-pointer transition-all"
+                        title={`Lihat surat: ${getAttachmentName(item) || 'lampiran'}`}
+                      >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <Icon name="attach_file" className="text-[16px] text-sp-ink dark:text-slate-200 shrink-0" />
                           <div className="min-w-0">
@@ -800,16 +832,11 @@ function MobileIzinCutiPage() {
                             </span>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedLeaveDoc(item)}
-                          className="px-3 py-1.5 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-white font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-all cursor-pointer"
-                          title={`Lihat surat: ${getAttachmentName(item) || 'lampiran'}`}
-                        >
+                        <span className="px-3 py-1.5 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-white font-label-sm text-[11px] font-semibold flex items-center gap-1 shrink-0">
                           <Icon name="visibility" className="text-[13px]" />
                           <span>{isSakit(item.jenis) ? 'Lihat Surat Dokter' : 'Lihat Surat'}</span>
-                        </button>
-                      </div>
+                        </span>
+                      </button>
                     )}
                   </li>
                 )
@@ -826,9 +853,10 @@ function MobileIzinCutiPage() {
       </div>
 
       <DocumentViewerModal
-        isOpen={Boolean(selectedLeaveDoc)}
-        onClose={() => setSelectedLeaveDoc(null)}
-        leave={selectedLeaveDoc}
+        isOpen={Boolean(viewerDocState.leave)}
+        onClose={() => setViewerDocState({ leave: null, mode: 'auto' })}
+        leave={viewerDocState.leave}
+        mode={viewerDocState.mode}
       />
     </div>
   )

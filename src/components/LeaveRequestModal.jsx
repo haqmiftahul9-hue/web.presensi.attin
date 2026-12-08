@@ -200,6 +200,11 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
       onSave({
         ...basePengajuan,
         ...fileMeta,
+        unitId: selectedStaff?.unitId || null,
+        unitName: selectedUnit?.nama || '',
+        niy: selectedStaff?.niy || '',
+        staffName: selectedStaff?.name || '',
+        role: selectedStaff?.role || '',
         lampiran_url: fileMeta.lampiranUrl,
         lampiran_nama: fileMeta.lampiranNama,
         lampiran_tipe: fileMeta.lampiranTipe,

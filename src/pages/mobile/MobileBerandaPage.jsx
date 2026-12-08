@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectSelfLeaves,
-  selectCurrentUserRole, hasPermission, normalisasiRole, selectLeavesEnriched,
+  selectCurrentUserRole, hasPermission, normalisasiRole, selectActionablePendingLeavesCount,
   ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI,
   selectTeacherSchedules, selectTeacherHomeroomClasses, selectTeacherGateDutySchedules,
   selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
@@ -124,19 +124,13 @@ function MobileBerandaPage() {
   const safeSchoolOpenCount = canAccessSafeSchool && state ? selectSafeSchoolOpenCount(state) : 0
 
   const canApproveLeaves = state
-    ? hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit')
+    ? ((isSuperadmin || isKepsek) && hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit'))
     : false
 
-  const pendingLeavesUnit = useMemo(() => {
-    if (!state || !canApproveLeaves) return []
-    let list = selectLeavesEnriched(state).filter((l) => isLeavePending(l.status))
-    if (!isSuperadmin && staff?.unitId) {
-      list = list.filter((l) => l.unitId === staff.unitId)
-    }
-    return list
-  }, [state, canApproveLeaves, isSuperadmin, staff?.unitId])
-
-  const pendingLeavesCount = pendingLeavesUnit.length
+  const pendingLeavesCount = useMemo(() => {
+    if (!state || !canApproveLeaves) return 0
+    return selectActionablePendingLeavesCount(state)
+  }, [state, canApproveLeaves])
 
   const roleBadgeStyle = useMemo(() => {
     if (isSuperadmin) return { label: 'Superadmin', ikon: 'shield_person' }

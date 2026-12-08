@@ -6,6 +6,7 @@ import {
   selectCanChangeOwnPassword, performLogout, selectAppHomePath, ROLE_SUPERADMIN,
   ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_KEPALA_SEKOLAH, selectSelfStaff,
   appModeOfRole, MODE_MOBILE, selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
+  selectActionablePendingLeavesCount,
 } from '../store/simPresStore.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { buildUserMenuItems } from './userMenuItems.js'
@@ -181,6 +182,7 @@ function UserMenu() {
   const canSeeSafeSchool = currentRole === ROLE_SUPERADMIN || currentRole === ROLE_KEPALA_SEKOLAH
   const safeSchoolUrgent = canSeeSafeSchool ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpen = canSeeSafeSchool ? selectSafeSchoolOpenCount(state) : 0
+  const pendingLeavesCount = canSeeSafeSchool ? selectActionablePendingLeavesCount(state) : 0
   const canChangePassword = selectCanChangeOwnPassword(state)
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
 
@@ -337,6 +339,7 @@ function SidebarNav({ open = false, onTutup } = {}) {
   const canSeeSafeSchool = currentRole === ROLE_SUPERADMIN || currentRole === ROLE_KEPALA_SEKOLAH
   const safeSchoolUrgent = canSeeSafeSchool ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpen = canSeeSafeSchool ? selectSafeSchoolOpenCount(state) : 0
+  const pendingLeavesCount = canSeeSafeSchool ? selectActionablePendingLeavesCount(state) : 0
   // Item beranda memakai path mode milik role: Superadmin -> /superadmin,
   // Admin Unit & Petugas & Kepala Sekolah -> /dashboard.
   const berandaPath = currentRole === ROLE_SUPERADMIN ? '/superadmin' : '/dashboard'
@@ -435,6 +438,17 @@ function SidebarNav({ open = false, onTutup } = {}) {
                         <>
                           <span className={`material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
                           <span className="truncate flex-1">{item.label}</span>
+                          {item.menuKey === 'pengajuanIzinCuti' && canSeeSafeSchool && pendingLeavesCount > 0 && (
+                            <span
+                              className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {pendingLeavesCount}
+                            </span>
+                          )}
                           {item.menuKey === 'sekolahAman' && canSeeSafeSchool && (safeSchoolUrgent > 0 || safeSchoolOpen > 0) && (
                             <span
                               className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${

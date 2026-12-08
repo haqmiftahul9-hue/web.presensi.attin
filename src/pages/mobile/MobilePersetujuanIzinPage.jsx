@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import DocumentViewerModal from '../../components/DocumentViewerModal.jsx'
@@ -11,11 +11,12 @@ import {
   warnaJenis,
   warnaAvatarJenis,
   isFormCutiEligible,
+  hitungSisaKuota,
 } from '../../data/jenisIzinCuti.js'
-import { downloadFormCutiPDF } from '../../utils/generateFormCutiPDF.js'
 import {
   useSimPresOptional, selectLeavesEnriched, selectSelfStaff,
   addActivityLog, hasPermission, selectCurrentUserRole, ROLE_SUPERADMIN,
+  canRoleActOnLeave, buildLeaveApprovalPayload,
 } from '../../store/simPresStore.jsx'
 import { EmptyState, LoadingState } from '../../components/mobile/Feedback.jsx'
 
@@ -38,42 +39,41 @@ function MobilePersetujuanIzinPage() {
   const ctx = useSimPresOptional()
   const state = ctx?.state ?? null
   const dispatch = ctx?.dispatch ?? null
-  const [pesan, setPesan] = useState('')
-  const [selectedDocument, setSelectedDocument] = useState(null)
+  const [pesan, setPesan] = useState(null) // { type: 'success'|'error', text: string }
+  const [viewerState, setViewerState] = useState({ leave: null, mode: 'auto' })
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    leave: null,
+    action: 'approve', // 'approve' | 'reject'
+    note: '',
+  })
   const [activeTab, setActiveTab] = useState('semua')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedUnit, setSelectedUnit] = useState('all')
 
   const selfStaff = state ? selectSelfStaff(state) : null
-  const userUnitId = selfStaff?.unitId || state?.currentUser?.unitId
+  const userUnitId = state?.currentUser?.unitId || selfStaff?.unitId
   const currentRole = state ? selectCurrentUserRole(state) : ''
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
 
-  const canApprove = state ? (isSuperadmin || hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit')) : false
+  const canApprove = state
+    ? ((isSuperadmin || currentRole === 'Kepala Sekolah') && hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit'))
+    : false
 
-  const handleDownloadFormCuti = async (leaveItem) => {
-    if (!leaveItem) return
-    try {
-      const staff = state?.staff?.find((s) => s.id === leaveItem.staffId) || {
-        id: leaveItem.staffId,
-        name: leaveItem.name || leaveItem.staffName || 'Pegawai',
-        role: leaveItem.role || leaveItem.jabatan || 'Guru',
-        unitId: leaveItem.unitId,
-        kontak: leaveItem.telpCuti,
-        alamat: leaveItem.alamatCuti,
+  useEffect(() => {
+    if (!confirmModal.isOpen || typeof window === 'undefined') return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })
       }
-      const unit = state?.units?.find((u) => u.id === (staff.unitId || leaveItem.unitId))
-      await downloadFormCutiPDF({
-        leave: leaveItem,
-        staff,
-        unit,
-        settings: state?.settings || {},
-        allStaff: state?.staff || [],
-      })
-    } catch (err) {
-      console.error('Gagal unduh form cuti:', err)
-      alert('Gagal mengunduh dokumen formulir cuti: ' + (err?.message || err))
     }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [confirmModal.isOpen])
+
+  const openPreview = (leaveItem, mode = 'auto') => {
+    if (!leaveItem) return
+    setViewerState({ leave: leaveItem, mode })
   }
 
   const baseList = useMemo(() => {
@@ -127,7 +127,7 @@ function MobilePersetujuanIzinPage() {
         l.jenis?.toLowerCase().includes(q) ||
         l.alasan?.toLowerCase().includes(q) ||
         l.keterangan?.toLowerCase().includes(q) ||
-        l.unitName?.toLowerCase().includes(q)
+        l.unitName?.toLowerCase().includes(q),
       )
     }
     return list
@@ -141,87 +141,39 @@ function MobilePersetujuanIzinPage() {
     )
   }
 
-  const handleApprove = (id) => {
-    const leave = state.leaves.find((l) => l.id === id)
-    const staff = leave ? state.staff.find((s) => s.id === leave.staffId) : null
-    const approverName = state.currentUser?.name || selfStaff?.name || (isSuperadmin ? 'Superadmin' : 'Kepala Sekolah')
-
-    if (!isSuperadmin) {
-      dispatch({
-        type: 'UPDATE_LEAVE_STATUS',
-        id,
-        status: 'Menunggu Superadmin',
-        tahapApproval: 2,
-        approvalKepsek: {
-          status: 'Disetujui',
-          approverName,
-          approverRole: 'Kepala Sekolah',
-          tanggal: new Date().toISOString(),
-          catatan: 'Disetujui oleh Kepala Sekolah',
-        },
-      })
-      if (leave && staff) {
-        addActivityLog(dispatch, state, 'Persetujuan Tahap 1', `Cuti/Izin • ${staff.name}`, `Kepala Sekolah (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${staff.name}. Menunggu persetujuan Superadmin.`, approverName, currentRole, staff.unitId)
-      }
-      setPesan('Pengajuan disetujui Kepala Sekolah. Menunggu persetujuan akhir dari Superadmin.')
-    } else {
-      dispatch({
-        type: 'UPDATE_LEAVE_STATUS',
-        id,
-        status: 'Disetujui',
-        tahapApproval: 3,
-        approvalSuperadmin: {
-          status: 'Disetujui',
-          approverName,
-          approverRole: 'Superadmin',
-          tanggal: new Date().toISOString(),
-          catatan: 'Disetujui penuh oleh Superadmin',
-        },
-      })
-      if (leave && staff) {
-        addActivityLog(dispatch, state, 'Persetujuan Final', `Cuti/Izin • ${staff.name}`, `Superadmin (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${staff.name}. Status pengajuan: Disetujui Penuh.`, approverName, currentRole, staff.unitId)
-      }
-      setPesan('Pengajuan disetujui penuh oleh Superadmin.')
-    }
-    setTimeout(() => setPesan(''), 4000)
+  const openApprovalConfirm = (leaveItem, action) => {
+    if (!canApprove || !canRoleActOnLeave(state, leaveItem)) return
+    setConfirmModal({
+      isOpen: true,
+      leave: leaveItem,
+      action,
+      note: action === 'approve'
+        ? (isSuperadmin ? 'Disetujui penuh oleh Superadmin' : 'Disetujui oleh Kepala Sekolah')
+        : '',
+    })
   }
 
-  const handleReject = (id) => {
-    const leave = state.leaves.find((l) => l.id === id)
-    const staff = leave ? state.staff.find((s) => s.id === leave.staffId) : null
-    const approverName = state.currentUser?.name || selfStaff?.name || (isSuperadmin ? 'Superadmin' : 'Kepala Sekolah')
+  const handleConfirmAction = () => {
+    const { leave, action, note } = confirmModal
+    if (!leave || !canApprove) return
+    if (action === 'reject' && !note.trim()) return
+    if (!canRoleActOnLeave(state, leave)) return
 
-    dispatch({
-      type: 'UPDATE_LEAVE_STATUS',
-      id,
-      status: 'Ditolak',
-      tahapApproval: 3,
-      rejectedStage: isSuperadmin ? 'superadmin' : 'kepsek',
-      ...(isSuperadmin
-        ? {
-            approvalSuperadmin: {
-              status: 'Ditolak',
-              approverName,
-              approverRole: 'Superadmin',
-              tanggal: new Date().toISOString(),
-              catatan: 'Ditolak oleh Superadmin',
-            },
-          }
-        : {
-            approvalKepsek: {
-              status: 'Ditolak',
-              approverName,
-              approverRole: 'Kepala Sekolah',
-              tanggal: new Date().toISOString(),
-              catatan: 'Ditolak oleh Kepala Sekolah',
-            },
-          }),
-    })
-    if (leave && staff) {
-      addActivityLog(dispatch, state, 'Penolakan', `Cuti/Izin • ${staff.name}`, `${isSuperadmin ? 'Superadmin' : 'Kepala Sekolah'} (${approverName}) menolak pengajuan ${leave.jenis} (${leave.durasi}) untuk ${staff.name}`, approverName, currentRole, staff.unitId)
-    }
-    setPesan('Pengajuan ditolak.')
-    setTimeout(() => setPesan(''), 3000)
+    const { updateAction, logMeta, feedbackMessage } = buildLeaveApprovalPayload(state, leave, { action, note })
+    dispatch(updateAction)
+    addActivityLog(
+      dispatch,
+      state,
+      logMeta.actionLabel,
+      logMeta.target,
+      logMeta.desc,
+      logMeta.approverName,
+      logMeta.role,
+      logMeta.unitId,
+    )
+    setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })
+    setPesan({ type: action === 'approve' ? 'success' : 'error', text: feedbackMessage })
+    setTimeout(() => setPesan(null), 4500)
   }
 
   const tabs = [
@@ -233,7 +185,7 @@ function MobilePersetujuanIzinPage() {
 
   return (
     <div className="sp-page pb-8">
-      {/* Header & Pencarian Bergaya Layar 2 Referensi */}
+      {/* Header & Pencarian */}
       <section className="sp-hero sp-page-container pt-3 pb-3">
         <div className="flex items-center gap-3 mb-3">
           <Link to="/mobile/home" className="sp-icon-btn shrink-0" aria-label="Kembali">
@@ -315,8 +267,13 @@ function MobilePersetujuanIzinPage() {
 
       <div className="px-4 relative z-[2] flex flex-col gap-3 pb-2">
         {pesan && (
-          <p className="rounded-2xl bg-status-success-soft text-status-success-bright border border-status-success-border px-3.5 py-3 font-body-sm text-[12px]">
-            {pesan}
+          <p className={`rounded-2xl border px-3.5 py-3 font-body-sm text-[12px] flex items-center gap-2 ${
+            pesan.type === 'error'
+              ? 'bg-status-danger-soft text-status-danger-text border-status-danger-border'
+              : 'bg-status-success-soft text-status-success-bright border-status-success-border'
+          }`}>
+            <Icon name={pesan.type === 'error' ? 'cancel' : 'check_circle'} className="text-[16px] shrink-0" />
+            <span>{pesan.text}</span>
           </p>
         )}
 
@@ -327,7 +284,7 @@ function MobilePersetujuanIzinPage() {
               const approved = isLeaveApproved(item.status)
               const rejected = isLeaveRejected(item.status)
               const isKepsekApproved = item.approvalKepsek?.status === 'Disetujui' || item.status === 'Menunggu Superadmin'
-              const canAct = isSuperadmin ? pending : (pending && !isKepsekApproved)
+              const canAct = canApprove && canRoleActOnLeave(state, item)
               const initials = item.name ? item.name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() : '?'
 
               return (
@@ -358,73 +315,94 @@ function MobilePersetujuanIzinPage() {
                     </div>
                   </div>
 
+                  {String(item.jenis || '').toLowerCase().includes('tahunan') && (
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Sisa kuota cuti tahunan: <strong className="text-sp-ink dark:text-white">{hitungSisaKuota(item.staffId, 'Cuti Tahunan', state.leaves)} hari</strong>
+                    </div>
+                  )}
+
                   {(item.keterangan || item.alasan) && (
                     <div className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                       {item.keterangan || item.alasan}
                     </div>
                   )}
 
+                  {/* Formulir Cuti Resmi: Ketuk kartu/tombol untuk Pratinjau di layar terlebih dahulu */}
                   {isFormCutiEligible(item.jenis) && (
-                    <div className="p-3 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => openPreview(item, 'form-cuti')}
+                      className="w-full text-left p-3 rounded-2xl bg-[var(--sp-min-ice)] hover:opacity-95 border border-[var(--sp-min-ice-border)] flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.99] transition-all"
+                      title="Ketuk untuk pratinjau Formulir Permohonan Cuti di layar"
+                    >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-full bg-white dark:bg-card flex items-center justify-center text-primary shrink-0">
                           <Icon name="picture_as_pdf" className="text-[17px]" />
                         </div>
                         <div className="min-w-0">
                           <span className="font-semibold text-sp-ink dark:text-white text-xs block truncate">
-                            Formulir Cuti Resmi (PDF)
+                            Formulir Cuti Resmi
                           </span>
                           <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block truncate">
-                            Format resmi Yayasan At-Tin Indonesia
+                            Ketuk untuk pratinjau formulir &amp; unduh PDF
                           </span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadFormCuti(item)}
-                        className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white font-label-sm text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition-all shrink-0 cursor-pointer"
-                        title="Unduh Formulir Permohonan Cuti PDF"
-                      >
-                        <Icon name="download" className="text-[14px]" />
-                        <span>Unduh PDF</span>
-                      </button>
-                    </div>
+                      <span className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white font-label-sm text-[11px] font-semibold flex items-center gap-1.5 shrink-0">
+                        <Icon name="visibility" className="text-[14px]" />
+                        <span>Pratinjau</span>
+                      </span>
+                    </button>
                   )}
 
-                  <div className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] flex items-center justify-center text-sp-ink dark:text-slate-200 shrink-0">
-                        <Icon name="description" className="text-[16px]" />
+                  {/* Bukti Surat Izin / Lampiran: Ketuk kartu/tombol untuk Pratinjau Surat di layar */}
+                  {adaLampiran(item) ? (
+                    <button
+                      type="button"
+                      onClick={() => openPreview(item, 'lampiran')}
+                      className="w-full text-left p-3 rounded-2xl bg-[var(--sp-min-muted)] hover:opacity-95 border border-[var(--sp-min-line)] flex items-center justify-between gap-2.5 cursor-pointer active:scale-[0.99] transition-all"
+                      title={`Lihat bukti surat: ${namaLampiran(item)}`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] flex items-center justify-center text-sp-ink dark:text-slate-200 shrink-0">
+                          <Icon name="description" className="text-[16px]" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-sp-ink dark:text-white text-xs block truncate">
+                            {namaLampiran(item)}
+                          </span>
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
+                            {item.lampiranUkuran || item.lampiran_ukuran
+                              ? formatDocumentSize(item.lampiranUkuran || item.lampiran_ukuran)
+                              : 'Ketuk untuk pratinjau & unduh surat'}
+                          </span>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <span className="font-semibold text-sp-ink dark:text-white text-xs block truncate">
-                          {namaLampiran(item)}
-                        </span>
-                        <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
-                          {item.lampiranUkuran || item.lampiran_ukuran
-                            ? formatDocumentSize(item.lampiranUkuran || item.lampiran_ukuran)
-                            : adaLampiran(item)
-                              ? 'Berkas bukti diunggah pemohon'
-                              : 'Pemohon tidak melampirkan berkas'}
-                        </span>
-                      </div>
-                    </div>
-                    {adaLampiran(item) ? (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedDocument(item)}
-                        className="px-3 py-1.5 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-white font-label-sm text-[11px] font-semibold flex items-center gap-1.5 active:scale-95 transition-all shrink-0 cursor-pointer"
-                        title={`Lihat bukti surat: ${namaLampiran(item)}`}
-                      >
+                      <span className="px-3 py-1.5 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-white font-label-sm text-[11px] font-semibold flex items-center gap-1.5 shrink-0">
                         <Icon name="visibility" className="text-[13px]" />
                         <span>Lihat Bukti</span>
-                      </button>
-                    ) : (
+                      </span>
+                    </button>
+                  ) : !isFormCutiEligible(item.jenis) ? (
+                    <div className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] flex items-center justify-center text-slate-400 shrink-0">
+                          <Icon name="description" className="text-[16px]" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="font-semibold text-sp-ink dark:text-white text-xs block truncate">
+                            Tanpa berkas surat
+                          </span>
+                          <span className="text-[10.5px] text-slate-500 dark:text-slate-400 block">
+                            Pemohon tidak melampirkan berkas
+                          </span>
+                        </div>
+                      </div>
                       <span className="px-2.5 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-slate-500 dark:text-slate-400 font-label-sm text-[10.5px] font-medium shrink-0">
                         Tanpa lampiran
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  ) : null}
 
                   <div className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
@@ -444,31 +422,36 @@ function MobilePersetujuanIzinPage() {
                         Tahap 2 (Superadmin):
                       </span>
                       <span className={`font-semibold text-[11px] ${
-                        approved ? 'text-status-success-text' : rejected ? 'text-status-danger-text' : 'text-primary'
+                        approved ? 'text-status-success-text' : item.approvalSuperadmin?.status === 'Ditolak' ? 'text-status-danger-text' : rejected ? 'text-slate-400' : 'text-primary'
                       }`}>
-                        {approved ? 'Disetujui Penuh' : rejected ? 'Ditolak' : 'Menunggu'}
+                        {approved ? 'Disetujui Penuh' : item.approvalSuperadmin?.status === 'Ditolak' ? 'Ditolak' : rejected ? 'Dibatalkan' : 'Menunggu'}
                       </span>
                     </div>
                     {item.approvalKepsek?.catatan && (
                       <p className="text-[10.5px] text-slate-500 dark:text-slate-400 italic mt-0.5">
-                        &ldquo;{item.approvalKepsek.catatan}&rdquo;
+                        Kepsek: &ldquo;{item.approvalKepsek.catatan}&rdquo;
+                      </p>
+                    )}
+                    {item.approvalSuperadmin?.catatan && (
+                      <p className="text-[10.5px] text-slate-500 dark:text-slate-400 italic">
+                        Superadmin: &ldquo;{item.approvalSuperadmin.catatan}&rdquo;
                       </p>
                     )}
                   </div>
 
-                  {canAct && canApprove ? (
+                  {canAct ? (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => handleApprove(item.id)}
-                        className="sp-btn flex-1 h-11 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold"
+                        onClick={() => openApprovalConfirm(item, 'approve')}
+                        className="sp-btn flex-1 h-11 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold cursor-pointer"
                       >
                         {isSuperadmin ? 'Setujui (Final)' : 'Setujui (Tahap 1)'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleReject(item.id)}
-                        className="sp-btn flex-1 h-11 rounded-full bg-status-danger-soft text-status-danger-text border border-status-danger-border font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold"
+                        onClick={() => openApprovalConfirm(item, 'reject')}
+                        className="sp-btn flex-1 h-11 rounded-full bg-status-danger-soft text-status-danger-text border border-status-danger-border font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold cursor-pointer"
                       >
                         Tolak
                       </button>
@@ -500,7 +483,7 @@ function MobilePersetujuanIzinPage() {
                       <span className="text-slate-500 dark:text-slate-400 text-[10px]">Selesai</span>
                     </div>
                   ) : (
-                    <p className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Menunggu persetujuan kepala sekolah / admin.</p>
+                    <p className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Menunggu persetujuan kepala sekolah / yayasan.</p>
                   )}
                 </li>
               )
@@ -519,10 +502,134 @@ function MobilePersetujuanIzinPage() {
         )}
       </div>
 
+      {/* Modal Konfirmasi Persetujuan / Penolakan Mobile (dengan alasan wajib saat tolak) */}
+      {confirmModal.isOpen && confirmModal.leave && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-approval-title"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-black/60 backdrop-blur-xs overscroll-contain"
+          onClick={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-card rounded-3xl border border-[var(--sp-min-line)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`px-5 py-4 border-b border-[var(--sp-min-line)] flex items-center justify-between ${
+              confirmModal.action === 'approve'
+                ? 'bg-emerald-500/10'
+                : 'bg-red-500/10'
+            }`}>
+              <div className="min-w-0">
+                <h2 id="mobile-approval-title" className="text-sm font-bold text-sp-ink dark:text-white">
+                  {confirmModal.action === 'approve'
+                    ? (isSuperadmin ? 'Konfirmasi Setujui (Final)' : 'Konfirmasi Setujui (Tahap 1)')
+                    : 'Konfirmasi Penolakan'}
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  {confirmModal.leave.name} • {confirmModal.leave.jenis} ({confirmModal.leave.durasi})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-black/5 cursor-pointer"
+                aria-label="Tutup konfirmasi"
+              >
+                <Icon name="close" className="text-[18px]" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3.5 overflow-y-auto text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>Unit: <strong className="text-sp-ink dark:text-white">{confirmModal.leave.unitName}</strong></span>
+                  <span>{confirmModal.leave.periode}</span>
+                </div>
+                <p className="text-xs text-sp-ink dark:text-slate-200 leading-relaxed pt-1">
+                  {confirmModal.leave.keterangan || confirmModal.leave.alasan || '-'}
+                </p>
+              </div>
+
+              {(isFormCutiEligible(confirmModal.leave.jenis) || adaLampiran(confirmModal.leave)) && (
+                <div className="flex flex-wrap gap-2">
+                  {isFormCutiEligible(confirmModal.leave.jenis) && (
+                    <button
+                      type="button"
+                      onClick={() => openPreview(confirmModal.leave, 'form-cuti')}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-primary font-semibold text-[11.5px] flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Icon name="picture_as_pdf" className="text-[15px]" />
+                      <span>Pratinjau Formulir</span>
+                    </button>
+                  )}
+                  {adaLampiran(confirmModal.leave) && (
+                    <button
+                      type="button"
+                      onClick={() => openPreview(confirmModal.leave, 'lampiran')}
+                      className="flex-1 py-2 px-3 rounded-xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-sp-ink dark:text-white font-semibold text-[11.5px] flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Icon name="visibility" className="text-[15px]" />
+                      <span>Pratinjau Surat</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="mobile-approval-note" className="text-xs font-semibold text-sp-ink dark:text-white block mb-1.5">
+                  {confirmModal.action === 'approve'
+                    ? 'Catatan Persetujuan (Opsional)'
+                    : 'Alasan Penolakan (Wajib Diisi) *'}
+                </label>
+                <textarea
+                  id="mobile-approval-note"
+                  rows={3}
+                  value={confirmModal.note}
+                  onChange={(e) => setConfirmModal((prev) => ({ ...prev, note: e.target.value }))}
+                  placeholder={confirmModal.action === 'approve'
+                    ? 'Tambahkan catatan untuk pemohon atau Superadmin...'
+                    : 'Tuliskan alasan penolakan yang jelas untuk pemohon...'}
+                  className="w-full p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] resize-none"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-[var(--sp-min-line)] flex items-center gap-2.5 bg-[var(--sp-min-muted)]/40">
+              <button
+                type="button"
+                onClick={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
+                className="px-4 h-11 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs font-semibold text-sp-ink dark:text-white cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAction}
+                disabled={confirmModal.action === 'reject' && !confirmModal.note.trim()}
+                className={`flex-1 h-11 rounded-full text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  confirmModal.action === 'approve'
+                    ? 'bg-[var(--sp-min-navy)]'
+                    : 'bg-red-600'
+                }`}
+              >
+                <Icon name={confirmModal.action === 'approve' ? 'check' : 'close'} className="text-[16px]" />
+                <span>
+                  {confirmModal.action === 'approve'
+                    ? (isSuperadmin ? 'Konfirmasi Setujui (Final)' : 'Setujui & Teruskan')
+                    : 'Konfirmasi Tolak'}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <DocumentViewerModal
-        isOpen={Boolean(selectedDocument)}
-        onClose={() => setSelectedDocument(null)}
-        leave={selectedDocument}
+        isOpen={Boolean(viewerState.leave)}
+        onClose={() => setViewerState({ leave: null, mode: 'auto' })}
+        leave={viewerState.leave}
+        mode={viewerState.mode}
       />
     </div>
   )

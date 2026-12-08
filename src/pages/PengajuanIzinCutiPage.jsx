@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import * as XLSX from 'xlsx'
 import { downloadBlob } from '../utils/download.js'
-import { useSimPres, selectLeavesEnriched, selectActiveStaff, selectCurrentUserRole, addActivityLog, selectUnitName, selectActiveUnitId, selectCanSwitchUnit, selectIsAllUnits, ALL_UNITS, selectSearchTerm, hasPermission } from '../store/simPresStore.jsx'
+import { useSimPres, selectLeavesEnriched, selectActiveStaff, selectCurrentUserRole, addActivityLog, selectUnitName, selectActiveUnitId, selectCanSwitchUnit, selectIsAllUnits, ALL_UNITS, selectSearchTerm, hasPermission, canRoleActOnLeave, buildLeaveApprovalPayload } from '../store/simPresStore.jsx'
 import { initialsOf } from '../store/simPresStore.jsx'
 import { selectLeavesByStatus, selectPendingLeaves, selectApprovedLeaves, selectRejectedLeaves } from '../store/simPresStore.jsx'
 import LeaveRequestModal from '../components/LeaveRequestModal.jsx'
@@ -14,7 +14,6 @@ import {
   isLeavePending, isLeaveApproved, isLeaveRejected, ikonJenis, LABEL_STATUS_PANJANG,
   isFormCutiEligible,
 } from '../data/jenisIzinCuti.js'
-import { downloadFormCutiPDF } from '../utils/generateFormCutiPDF.js'
 import { rentangPengajuan } from '../data/presensiMobile.js'
 
 const statusTabs = [
@@ -57,7 +56,7 @@ function PengajuanIzinCutiPage() {
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [detailLeave, setDetailLeave] = useState(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
-  const [viewerLeave, setViewerLeave] = useState(null)
+  const [viewerModal, setViewerModal] = useState({ leave: null, mode: 'auto' })
   
   // State untuk Approval Modal Superadmin
   const [approvalModal, setApprovalModal] = useState({
@@ -208,16 +207,25 @@ function PengajuanIzinCutiPage() {
 
   const handleSaveLeave = (newLeave) => {
     const newId = state.leaves.length > 0 ? Math.max(...state.leaves.map(l => l.id)) + 1 : 1
-    const leaveData = { ...newLeave, id: newId }
+    const staff = state.staff.find(s => s.id === newLeave.staffId)
+    const unit = state.units.find(u => u.id === (newLeave.unitId || staff?.unitId))
+    const leaveData = {
+      ...newLeave,
+      id: newId,
+      unitId: newLeave.unitId || staff?.unitId || null,
+      unitName: newLeave.unitName || unit?.nama || '',
+      niy: newLeave.niy || staff?.niy || '',
+      staffName: newLeave.staffName || staff?.name || '',
+      role: newLeave.role || staff?.role || '',
+    }
     dispatch({
       type: 'ADD_LEAVE',
       payload: leaveData,
     })
-    const staff = state.staff.find(s => s.id === newLeave.staffId)
-    addActivityLog(dispatch, state, 'Pengajuan', `Cuti/Izin • ${staff?.name || newLeave.staffId}`, `${staff?.name || 'Pegawai'} mengajukan ${newLeave.jenis} (${newLeave.durasi}): ${newLeave.keterangan}`, currentUser?.name, currentUserRole, staff?.unitId)
+    addActivityLog(dispatch, state, 'Pengajuan', `Cuti/Izin • ${staff?.name || newLeave.staffName || newLeave.staffId}`, `${staff?.name || newLeave.staffName || 'Pegawai'} mengajukan ${newLeave.jenis} (${newLeave.durasi}): ${newLeave.keterangan}`, currentUser?.name, currentUserRole, leaveData.unitId)
     setFeedbackAlert({
       type: 'success',
-      message: `Pengajuan ${newLeave.jenis} untuk ${staff?.name || 'pegawai'} berhasil disimpan.`,
+      message: `Pengajuan ${newLeave.jenis} untuk ${staff?.name || newLeave.staffName || 'pegawai'} berhasil disimpan.`,
     })
     setTimeout(() => setFeedbackAlert(null), 4000)
   }
@@ -225,6 +233,7 @@ function PengajuanIzinCutiPage() {
   // Buka Modal Approval (Setujui atau Tolak)
   const handleOpenApprovalModal = (leave, action) => {
     if (!canApproveLeave) return
+    if (!canRoleActOnLeave(state, leave, { allowOverride: isSuperadmin })) return
     setApprovalModal({
       isOpen: true,
       leave,
@@ -240,112 +249,24 @@ function PengajuanIzinCutiPage() {
     if (!canApproveLeave) return
     const { leave, action, note } = approvalModal
     if (!leave) return
-    const approverName = currentUser?.name || (isSuperadmin ? 'Superadmin Yayasan' : 'Kepala Sekolah')
+    if (!canRoleActOnLeave(state, leave, { allowOverride: isSuperadmin })) return
 
-    if (action === 'approve') {
-      if (!isSuperadmin) {
-        // Persetujuan Tahap 1 oleh Kepala Sekolah -> lanjut ke Superadmin
-        dispatch({
-          type: 'UPDATE_LEAVE_STATUS',
-          id: leave.id,
-          status: 'Menunggu Superadmin',
-          tahapApproval: 2,
-          approvalKepsek: {
-            status: 'Disetujui',
-            approverName,
-            approverRole: 'Kepala Sekolah',
-            tanggal: new Date().toISOString(),
-            catatan: note.trim() || 'Disetujui oleh Kepala Sekolah',
-          },
-        })
-        addActivityLog(
-          dispatch,
-          state,
-          'Persetujuan Tahap 1',
-          `Cuti/Izin • ${leave.name}`,
-          `Kepala Sekolah (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${leave.name}. Menunggu persetujuan Superadmin.${note ? ` Catatan: ${note}` : ''}`,
-          approverName,
-          currentUserRole,
-          leave.unitId
-        )
-        setFeedbackAlert({
-          type: 'success',
-          message: `Pengajuan ${leave.jenis} untuk ${leave.name} berhasil disetujui Kepala Sekolah. Menunggu persetujuan Superadmin.`,
-        })
-      } else {
-        // Setujui oleh Superadmin (Tahap 2)
-        dispatch({
-          type: 'UPDATE_LEAVE_STATUS',
-          id: leave.id,
-          status: 'Disetujui',
-          tahapApproval: 3,
-          approvalSuperadmin: {
-            status: 'Disetujui',
-            approverName,
-            approverRole: 'Superadmin',
-            tanggal: new Date().toISOString(),
-            catatan: note.trim() || 'Disetujui penuh oleh Superadmin',
-          },
-        })
-        addActivityLog(
-          dispatch,
-          state,
-          'Persetujuan Final',
-          `Cuti/Izin • ${leave.name}`,
-          `Superadmin (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${leave.name}. Status: Disetujui Penuh.${note ? ` Catatan: ${note}` : ''}`,
-          approverName,
-          currentUserRole,
-          leave.unitId
-        )
-        setFeedbackAlert({
-          type: 'success',
-          message: `Pengajuan ${leave.jenis} untuk ${leave.name} berhasil disetujui (Status: Disetujui Penuh).`,
-        })
-      }
-    } else {
-      // Tolak pengajuan
-      const stage = isSuperadmin ? 'superadmin' : 'kepsek'
-      dispatch({
-        type: 'UPDATE_LEAVE_STATUS',
-        id: leave.id,
-        status: 'Ditolak',
-        tahapApproval: 3,
-        rejectedStage: stage,
-        ...(isSuperadmin
-          ? {
-              approvalSuperadmin: {
-                status: 'Ditolak',
-                approverName,
-                approverRole: 'Superadmin',
-                tanggal: new Date().toISOString(),
-                catatan: note.trim() || 'Ditolak oleh Superadmin',
-              },
-            }
-          : {
-              approvalKepsek: {
-                status: 'Ditolak',
-                approverName,
-                approverRole: 'Kepala Sekolah',
-                tanggal: new Date().toISOString(),
-                catatan: note.trim() || 'Ditolak oleh Kepala Sekolah',
-              },
-            }),
-      })
-      addActivityLog(
-        dispatch,
-        state,
-        'Penolakan',
-        `Cuti/Izin • ${leave.name}`,
-        `${isSuperadmin ? 'Superadmin' : 'Kepala Sekolah'} (${approverName}) menolak pengajuan ${leave.jenis} (${leave.durasi}) untuk ${leave.name}. Alasan: ${note || 'Tidak memenuhi ketentuan'}`,
-        approverName,
-        currentUserRole,
-        leave.unitId
-      )
-      setFeedbackAlert({
-        type: 'error',
-        message: `Pengajuan ${leave.jenis} untuk ${leave.name} telah ditolak.`,
-      })
-    }
+    const { updateAction, logMeta, feedbackMessage } = buildLeaveApprovalPayload(state, leave, { action, note })
+    dispatch(updateAction)
+    addActivityLog(
+      dispatch,
+      state,
+      logMeta.actionLabel,
+      logMeta.target,
+      logMeta.desc,
+      logMeta.approverName,
+      logMeta.role,
+      logMeta.unitId,
+    )
+    setFeedbackAlert({
+      type: action === 'approve' ? 'success' : 'error',
+      message: feedbackMessage,
+    })
 
     setApprovalModal({ isOpen: false, leave: null, action: 'approve', note: '' })
     setTimeout(() => setFeedbackAlert(null), 4000)
@@ -361,33 +282,9 @@ function PengajuanIzinCutiPage() {
     setDetailLeave(null)
   }
 
-  const handleViewAttachment = (leave) => {
-    setViewerLeave(leave)
-  }
-
-  const handleDownloadFormCuti = async (leave) => {
+  const handleViewDocument = (leave, mode = 'lampiran') => {
     if (!leave) return
-    try {
-      const staff = state?.staff?.find((s) => s.id === leave.staffId) || {
-        id: leave.staffId,
-        name: leave.name || leave.staffName || 'Pegawai',
-        role: leave.role || leave.jabatan || 'Guru',
-        unitId: leave.unitId,
-        kontak: leave.telpCuti,
-        alamat: leave.alamatCuti,
-      }
-      const unit = state?.units?.find((u) => u.id === (staff.unitId || leave.unitId))
-      await downloadFormCutiPDF({
-        leave,
-        staff,
-        unit,
-        settings: state?.settings || {},
-        allStaff: state?.staff || [],
-      })
-    } catch (err) {
-      console.error('Gagal unduh form cuti:', err)
-      alert('Gagal mengunduh dokumen formulir cuti: ' + (err?.message || err))
-    }
+    setViewerModal({ leave, mode })
   }
 
   const handleExportExcel = () => {
@@ -776,34 +673,39 @@ function PengajuanIzinCutiPage() {
                         </span>
                       </td>
 
-                      {/* Lampiran / Dokumen */}
+                      {/* Lampiran / Dokumen (Klik langsung tampil preview di layar, lalu ada tombol Unduh) */}
                       <td className="py-3.5 px-3 text-center whitespace-nowrap">
                         <div className="flex flex-col items-center gap-1.5">
                           {isFormCutiEligible(row.jenis) && (
                             <button
-                              onClick={() => handleDownloadFormCuti(row)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border border-emerald-300 dark:border-emerald-800 transition-colors text-xs font-semibold cursor-pointer max-w-[150px] justify-center mx-auto"
-                              title="Unduh Formulir Permohonan Cuti Resmi (PDF)"
+                              onClick={() => handleViewDocument(row, 'form-cuti')}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50 border border-emerald-300 dark:border-emerald-800 transition-colors text-xs font-semibold cursor-pointer max-w-[165px] justify-center mx-auto"
+                              title="Pratinjau Formulir Permohonan Cuti Resmi di layar"
                               type="button"
                             >
                               <span className="material-symbols-outlined text-[15px] shrink-0 text-emerald-600 dark:text-emerald-400">picture_as_pdf</span>
-                              <span className="truncate block">Form Cuti (PDF)</span>
+                              <span className="truncate block">Form Cuti (Preview)</span>
                             </button>
                           )}
                           {hasLampiran(row) ? (
                             <>
                               <button
-                                onClick={() => handleViewAttachment(row)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border/60 transition-colors text-xs font-medium cursor-pointer max-w-[150px] justify-center mx-auto"
-                                title={`Lihat bukti: ${namaLampiran(row)}`}
+                                onClick={() => handleViewDocument(row, 'lampiran')}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border/60 transition-colors text-xs font-medium cursor-pointer max-w-[165px] justify-center mx-auto"
+                                title={`Pratinjau surat: ${namaLampiran(row)}`}
                                 type="button"
                               >
                                 <span className="material-symbols-outlined text-[14px] shrink-0 text-primary">visibility</span>
                                 <span className="truncate block">Lihat Bukti</span>
                               </button>
-                              <span className="text-[10.5px] text-muted-foreground truncate max-w-[150px] inline-block">
+                              <button
+                                type="button"
+                                onClick={() => handleViewDocument(row, 'lampiran')}
+                                className="text-[10.5px] text-primary hover:underline truncate max-w-[165px] inline-block cursor-pointer"
+                                title={`Klik untuk pratinjau ${namaLampiran(row)}`}
+                              >
                                 {namaLampiran(row)}
-                              </span>
+                              </button>
                             </>
                           ) : !isFormCutiEligible(row.jenis) ? (
                             <span className="text-[11px] text-muted-foreground italic">- Tidak ada -</span>
@@ -852,7 +754,7 @@ function PengajuanIzinCutiPage() {
                       {/* Aksi Approval */}
                       <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          {canApproveLeave && (isSuperadmin ? row.isPending : (row.isPending && row.approvalKepsekStatus !== 'Disetujui' && row.status !== 'Menunggu Superadmin')) ? (
+                          {canApproveLeave && canRoleActOnLeave(state, row) ? (
                             <>
                               <button
                                 onClick={() => handleOpenApprovalModal(row, 'approve')}
@@ -1135,20 +1037,37 @@ function PengajuanIzinCutiPage() {
                     {approvalModal.leave.keterangan || approvalModal.leave.alasan || '-'}
                   </p>
                 </div>
-                {approvalModal.leave.lampiran && (
-                  <div className="col-span-2 pt-1 flex items-center justify-between bg-secondary/40 p-2 rounded-lg border border-border/50">
+                {isFormCutiEligible(approvalModal.leave.jenis) && (
+                  <div className="col-span-2 pt-1 flex items-center justify-between bg-emerald-500/10 p-2 rounded-lg border border-emerald-500/25">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="material-symbols-outlined text-[16px] text-primary shrink-0">attach_file</span>
-                      <span className="text-xs text-foreground font-medium truncate">
-                        {approvalModal.leave.lampiran}
+                      <span className="material-symbols-outlined text-[16px] text-emerald-600 shrink-0">picture_as_pdf</span>
+                      <span className="text-xs text-foreground font-semibold truncate">
+                        Formulir Permohonan Cuti Resmi
                       </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleViewAttachment(approvalModal.leave)}
+                      onClick={() => handleViewDocument(approvalModal.leave, 'form-cuti')}
+                      className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer shrink-0 transition-colors"
+                    >
+                      Pratinjau Formulir
+                    </button>
+                  </div>
+                )}
+                {hasLampiran(approvalModal.leave) && (
+                  <div className="col-span-2 pt-1 flex items-center justify-between bg-secondary/40 p-2 rounded-lg border border-border/50">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="material-symbols-outlined text-[16px] text-primary shrink-0">attach_file</span>
+                      <span className="text-xs text-foreground font-medium truncate">
+                        {namaLampiran(approvalModal.leave)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleViewDocument(approvalModal.leave, 'lampiran')}
                       className="px-2.5 py-1 rounded bg-card hover:bg-muted border border-border text-[11px] font-medium text-foreground cursor-pointer shrink-0 transition-colors"
                     >
-                      Buka Dokumen
+                      Pratinjau Surat
                     </button>
                   </div>
                 )}
@@ -1274,11 +1193,12 @@ function PengajuanIzinCutiPage() {
         units={state.units}
       />
 
-      {/* Modal Pratinjau Dokumen Lampiran Resmi */}
+      {/* Modal Pratinjau Dokumen Formulir Cuti & Surat Izin Resmi */}
       <DocumentViewerModal
-        isOpen={Boolean(viewerLeave)}
-        onClose={() => setViewerLeave(null)}
-        leave={viewerLeave}
+        isOpen={Boolean(viewerModal.leave)}
+        onClose={() => setViewerModal({ leave: null, mode: 'auto' })}
+        leave={viewerModal.leave}
+        mode={viewerModal.mode}
       />
     </>
   )

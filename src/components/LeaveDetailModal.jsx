@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import {
   SEMUA_JENIS, WARNA_STATUS_PORTAL, WARNA_TITIK_STATUS, LABEL_STATUS_PANJANG,
   isLeavePending, isFormCutiEligible,
 } from '../data/jenisIzinCuti.js'
-import { downloadFormCutiPDF } from '../utils/generateFormCutiPDF.js'
+import { buildFormCutiPreviewHtml, downloadFormCutiPDF } from '../utils/generateFormCutiPDF.js'
 import {
   resolveDocumentUrl,
   getAttachmentName,
@@ -11,9 +11,10 @@ import {
   isImageDocument,
   isPdfDocument,
   formatDocumentSize,
+  downloadAttachmentFile,
 } from '../services/leaveAttachmentService.js'
 import DocumentViewerModal from './DocumentViewerModal.jsx'
-import { useSimPresOptional, selectCurrentUserRole, ROLE_SUPERADMIN } from '../store/simPresStore.jsx'
+import { useSimPresOptional, selectCurrentUserRole, ROLE_SUPERADMIN, canRoleActOnLeave } from '../store/simPresStore.jsx'
 
 /** Nama berkas lampiran yang ditampilkan ke approver. */
 function namaBerkasLampiran(leave = {}) {
@@ -28,7 +29,7 @@ function ukuranLampiran(leave = {}) {
 
 function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprove, onReject }) {
   const [activeTab, setActiveTab] = useState('detail')
-  const [viewerTerbuka, setViewerTerbuka] = useState(false)
+  const [viewerMode, setViewerMode] = useState(null) // null | 'lampiran' | 'form-cuti'
   const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   // Semua hook harus dipanggil sebelum keluar lebih awal: modal ini selalu
@@ -37,23 +38,48 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
   const ctx = useSimPresOptional()
   const currentRole = ctx?.state ? selectCurrentUserRole(ctx.state) : ''
 
+  const matchedStaff = useMemo(() => {
+    if (!leave) return {}
+    return ctx?.state?.staff?.find((s) =>
+      (leave.niy && s.niy === leave.niy) ||
+      (leave.staffId != null && String(s.id) === String(leave.staffId)),
+    ) || {
+      id: leave.staffId,
+      niy: leave.niy || '',
+      name: leave.name || leave.staffName || 'Pegawai',
+      role: leave.role || leave.jabatan || 'Guru',
+      unitId: leave.unitId,
+      kontak: leave.telpCuti,
+      alamat: leave.alamatCuti,
+    }
+  }, [ctx?.state?.staff, leave])
+
+  const matchedUnit = useMemo(() => {
+    if (!leave) return null
+    const uid = matchedStaff?.unitId || leave.unitId
+    return ctx?.state?.units?.find((u) => u.id === uid) || (leave.unitName ? { id: uid, nama: leave.unitName } : null)
+  }, [ctx?.state?.units, matchedStaff?.unitId, leave])
+
+  const inlineFormHtml = useMemo(() => {
+    if (!isOpen || !leave || !isFormCutiEligible(leave.jenis)) return ''
+    return buildFormCutiPreviewHtml({
+      leave,
+      staff: matchedStaff,
+      unit: matchedUnit,
+      settings: ctx?.state?.settings || {},
+      allStaff: ctx?.state?.staff || [],
+      allLeaves: ctx?.state?.leaves || [],
+    })
+  }, [isOpen, leave, matchedStaff, matchedUnit, ctx?.state?.settings, ctx?.state?.staff, ctx?.state?.leaves])
+
   const handleDownloadFormCuti = async () => {
     if (!leave) return
     setDownloadingPdf(true)
     try {
-      const staff = ctx?.state?.staff?.find((s) => s.id === leave.staffId) || {
-        id: leave.staffId,
-        name: leave.name || leave.staffName || 'Pegawai',
-        role: leave.role || leave.jabatan || 'Guru',
-        unitId: leave.unitId,
-        kontak: leave.telpCuti,
-        alamat: leave.alamatCuti,
-      }
-      const unit = ctx?.state?.units?.find((u) => u.id === (staff.unitId || leave.unitId))
       await downloadFormCutiPDF({
         leave,
-        staff,
-        unit,
+        staff: matchedStaff,
+        unit: matchedUnit,
         settings: ctx?.state?.settings || {},
         allStaff: ctx?.state?.staff || [],
       })
@@ -81,7 +107,9 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
   const isKepsekApproved = kepsekStatus === 'Disetujui' || leave.status === 'Menunggu Superadmin'
   const isPending = isLeavePending(leave.status)
-  const canActOnLeave = isSuperadmin ? isPending : (isPending && !isKepsekApproved)
+  const canActOnLeave = ctx?.state
+    ? canRoleActOnLeave(ctx.state, leave)
+    : (isSuperadmin ? isPending : (isPending && !isKepsekApproved))
 
   const formatWaktu = (iso) => {
     if (!iso || iso === '-') return '-'
@@ -288,25 +316,30 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
               {isFormCutiEligible(leave.jenis) && (
                 <div className="flex flex-col gap-1">
                   <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Formulir Cuti Resmi (PDF)</span>
-                  <div className="p-3 bg-emerald-500/10 border border-emerald-500/25 rounded-xl flex items-center justify-between gap-3">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setViewerMode('form-cuti')}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setViewerMode('form-cuti') } }}
+                    className="p-3 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/25 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors"
+                  >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="material-symbols-outlined text-[20px] text-emerald-600 shrink-0">picture_as_pdf</span>
                       <div className="min-w-0">
                         <span className="text-xs font-bold text-foreground truncate block">Formulir Permohonan Cuti</span>
                         <span className="text-[11px] text-muted-foreground block truncate">
-                          Format resmi Yayasan At-Tin Indonesia terisi otomatis
+                          Klik untuk pratinjau formulir di layar sebelum mengunduh PDF
                         </span>
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={handleDownloadFormCuti}
-                      disabled={downloadingPdf}
-                      className="px-3 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
-                      title="Unduh Formulir Permohonan Cuti PDF"
+                      onClick={(e) => { e.stopPropagation(); setViewerMode('form-cuti') }}
+                      className="px-3 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+                      title="Pratinjau Formulir Permohonan Cuti"
                     >
-                      <span className="material-symbols-outlined text-[15px]">download</span>
-                      <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh Form Cuti'}</span>
+                      <span className="material-symbols-outlined text-[15px]">visibility</span>
+                      <span>Pratinjau Formulir</span>
                     </button>
                   </div>
                 </div>
@@ -315,19 +348,25 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Bukti Surat Izin / Lampiran</span>
                 {leave.lampiran || leave.lampiranUrl || leave.lampiran_url ? (
-                  <div className="p-3 bg-primary/5 border border-primary/20 rounded-xl flex items-center justify-between gap-3">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setViewerMode('lampiran')}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setViewerMode('lampiran') } }}
+                    className="p-3 bg-primary/5 hover:bg-primary/10 border border-primary/20 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors"
+                  >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="material-symbols-outlined text-[18px] text-primary shrink-0">attach_file</span>
                       <div className="min-w-0">
                         <span className="text-xs font-semibold text-foreground truncate block">{namaBerkasLampiran(leave)}</span>
                         <span className="text-[11px] text-muted-foreground block">
-                          {ukuranLampiran(leave) || 'Berkas lampiran pengajuan'}
+                          {ukuranLampiran(leave) || 'Klik untuk pratinjau surat di layar'}
                         </span>
                       </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => setViewerTerbuka(true)}
+                      onClick={(e) => { e.stopPropagation(); setViewerMode('lampiran') }}
                       className="px-3 h-8 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
                       title={`Lihat bukti surat: ${namaBerkasLampiran(leave)}`}
                     >
@@ -386,7 +425,7 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <button
-                            onClick={() => setViewerTerbuka(true)}
+                            onClick={() => setViewerMode('lampiran')}
                             className="h-8 px-3 rounded-lg bg-primary text-primary-foreground font-semibold text-xs shadow-xs hover:bg-primary/90 transition-colors flex items-center gap-1.5 cursor-pointer"
                             type="button"
                             title="Pratinjau dokumen layar penuh"
@@ -404,14 +443,7 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
                             <span className="hidden sm:inline">Tab Baru</span>
                           </button>
                           <button
-                            onClick={() => {
-                              const a = document.createElement('a')
-                              a.href = docUrl
-                              a.download = fileName
-                              document.body.appendChild(a)
-                              a.click()
-                              a.remove()
-                            }}
+                            onClick={() => downloadAttachmentFile(docUrl, fileName)}
                             className="h-8 px-3 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                             type="button"
                             title="Unduh berkas"
@@ -450,23 +482,45 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
                   )
                 })()
               ) : isFormCutiEligible(leave.jenis) ? (
-                <div className="p-8 text-center text-muted-foreground text-xs bg-muted/20 rounded-xl border border-dashed border-border space-y-3">
-                  <span className="material-symbols-outlined text-[32px] text-emerald-600 dark:text-emerald-400 mb-1 block">description</span>
-                  <div>
-                    <span className="font-bold text-foreground text-xs block">Formulir Permohonan Cuti Resmi (PDF)</span>
-                    <span className="text-[11px] text-muted-foreground block mt-0.5">
-                      Pengajuan cuti tidak memerlukan upload berkas surat terpisah karena formulir resmi dihasilkan otomatis oleh sistem.
-                    </span>
+                <div className="space-y-3">
+                  <div className="p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="material-symbols-outlined text-[20px] text-emerald-600 shrink-0">picture_as_pdf</span>
+                      <div className="min-w-0">
+                        <span className="font-bold text-foreground text-xs block truncate">Pratinjau Formulir Permohonan Cuti Resmi</span>
+                        <span className="text-[11px] text-muted-foreground block truncate">
+                          Periksa isi formulir di bawah ini, lalu tekan Unduh untuk menyimpan PDF.
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setViewerMode('form-cuti')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-card hover:bg-muted border border-border text-foreground font-semibold text-xs transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">open_in_full</span>
+                        <span>Layar Penuh</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadFormCuti}
+                        disabled={downloadingPdf}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[15px]">download</span>
+                        <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh Form Cuti PDF'}</span>
+                      </button>
+                    </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleDownloadFormCuti}
-                    disabled={downloadingPdf}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[15px]">download</span>
-                    <span>{downloadingPdf ? 'Mengunduh...' : 'Unduh Form Cuti PDF'}</span>
-                  </button>
+                  <div className="p-2.5 bg-slate-200/80 dark:bg-black/40 rounded-xl border border-border overflow-auto max-h-[380px]">
+                    <iframe
+                      title="Pratinjau Formulir Permohonan Cuti"
+                      srcDoc={inlineFormHtml}
+                      sandbox="allow-same-origin"
+                      className="w-full h-[540px] rounded-lg border border-slate-300 bg-white shadow-xs"
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="p-8 text-center text-muted-foreground text-xs bg-muted/20 rounded-xl border border-dashed border-border">
@@ -526,11 +580,12 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
         </div>
       </div>
 
-      {/* Pratinjau berkas layar penuh (bukti surat yang diunggah pengaju) */}
+      {/* Pratinjau berkas layar penuh (Formulir Cuti maupun Surat Izin) */}
       <DocumentViewerModal
-        isOpen={viewerTerbuka}
-        onClose={() => setViewerTerbuka(false)}
+        isOpen={Boolean(viewerMode)}
+        onClose={() => setViewerMode(null)}
         leave={leave}
+        mode={viewerMode || 'auto'}
       />
     </div>
   )

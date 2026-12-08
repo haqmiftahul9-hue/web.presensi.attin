@@ -18,6 +18,7 @@ import {
 } from '../data/jenisIzinCuti.js'
 import {
   ambilLeaveDariSupabase, simpanLeaveKeSupabase, simpanBanyakLeaveKeSupabase, refIdLeave,
+  barisKeLeave, subscribeLeavesRealtime,
 } from '../services/leaveService.js'
 import { getPeriodeInfo } from '../utils/periodFormatter.js'
 import {
@@ -1248,13 +1249,14 @@ export function gabungLeaveRemote(lokal = [], remote = []) {
     const waktuRemote = Date.parse(baris.updatedAt || '') || 0
     const waktuLokal = Date.parse(lokalIni.updatedAt || lokalIni.createdAt || '') || 0
     if (waktuRemote > waktuLokal) {
-      hasil[posisi] = {
+      hasil[posisi] = normalizeLeaveApprovals({
         ...lokalIni,
         ...baris,
         id: lokalIni.id,
         // Data lokal yang tidak ada di server tetap dipertahankan.
         staffId: baris.staffId ?? lokalIni.staffId,
-      }
+        unitId: baris.unitId || lokalIni.unitId || null,
+      })
     }
   })
 
@@ -1322,8 +1324,11 @@ export function simPresReducer(state, action) {
 function reducerDasar(state, action) {
   switch (action.type) {
     case 'UPDATE_LEAVE_STATUS': {
+      let updatedTarget = null
       const nextLeaves = state.leaves.map((l) => {
-        if (l.id !== action.id) return l
+        const matchById = action.id != null && l.id === action.id
+        const matchByRef = action.refId && l.refId === action.refId
+        if (!matchById && !matchByRef) return l
         const updates = { ...action }
         delete updates.type
         delete updates.id
@@ -1337,10 +1342,11 @@ function reducerDasar(state, action) {
           ...(action.approvalSuperadmin ? { approvalSuperadmin: { ...(l.approvalSuperadmin || {}), ...action.approvalSuperadmin } } : {}),
           updatedAt: new Date().toISOString(),
         }
-        return normalizeLeaveApprovals(merged)
+        updatedTarget = normalizeLeaveApprovals(merged)
+        return updatedTarget
       })
       persistLeaves(nextLeaves)
-      antrekanLeaveSyncTambah(nextLeaves.find((l) => l.id === action.id))
+      antrekanLeaveSyncTambah(updatedTarget)
       return {
         ...state,
         leaves: nextLeaves,
@@ -3464,7 +3470,26 @@ export function SimPresProvider({ children }) {
 
     tarikRemote()
     tarikModulSekolah()
-    return () => { dibatalkan = true }
+
+    const unsubLeaves = subscribeLeavesRealtime((evt) => {
+      if (dibatalkan || !evt) return
+      if ((evt.eventType === 'INSERT' || evt.eventType === 'UPDATE') && evt.record) {
+        const staffIdByNiy = {}
+        ;(staffRef.current || []).forEach((s) => {
+          if (s?.niy) {
+            staffIdByNiy[s.niy] = s.id
+            staffIdByNiy[String(s.niy).trim().toLowerCase()] = s.id
+          }
+        })
+        const mapped = barisKeLeave(evt.record, { staffIdByNiy })
+        dispatch({ type: 'HYDRATE_LEAVES_REMOTE', payload: [mapped] })
+      }
+    })
+
+    return () => {
+      dibatalkan = true
+      unsubLeaves()
+    }
   }, [state.currentUser])
 
   // Tarik ulang data pengajuan & modul sekolah dari server saat tab kembali aktif, supaya
@@ -3578,7 +3603,7 @@ export function selectJumlahTerlambat(state, tanggal = getTrustedNowOrFallback()
 export function selectAlpha(state) {
   const activeLeaveStaffIds = new Set(
     selectScopedLeaves(state)
-      .filter((l) => l.status === 'Disetujui' || l.status === 'Menunggu')
+      .filter((l) => isLeaveApproved(l.status) || isLeavePending(l.status))
       .map((l) => l.staffId),
   )
   return selectActiveStaff(state).filter(
@@ -3902,19 +3927,202 @@ function syncAdminUserFromStaff(adminUsers, staffUser, action) {
   return adminUsers
 }
 
+export function resolveLeaveStaff(state, leave) {
+  if (!state || !leave) return null
+  const list = state.staff || []
+  const leaveNiy = normalizeIdentifier(leave.niy)
+  if (leaveNiy) {
+    const byNiy = list.find((s) =>
+      normalizeIdentifier(s.niy) === leaveNiy &&
+      (!leave.unitId || s.unitId === leave.unitId),
+    ) || list.find((s) => normalizeIdentifier(s.niy) === leaveNiy)
+    if (byNiy) return byNiy
+  }
+  if (leave.staffId != null) {
+    const byId = list.find((s) => String(s.id) === String(leave.staffId))
+    if (byId && (!leave.unitId || byId.unitId === leave.unitId)) return byId
+  }
+  return null
+}
+
 export function selectLeavesEnriched(state) {
   return selectScopedLeaves(state).map((l) => {
-    const staff = selectStaffById(state, l.staffId)
+    const staff = resolveLeaveStaff(state, l)
     const normalized = normalizeLeaveApprovals(l)
+    const resolvedUnitId = staff ? staff.unitId : (l.unitId || null)
     return {
       ...normalized,
-      name: staff ? staff.name : (l.name || 'N/A'),
+      staffId: staff ? staff.id : l.staffId,
+      name: staff ? staff.name : (l.name || l.staffName || 'N/A'),
       niy: staff ? staff.niy : (l.niy || '-'),
       role: staff ? staff.role : (l.role || '-'),
-      unitId: staff ? staff.unitId : (l.unitId || null),
-      unitName: staff ? selectUnitName(state, staff.unitId) : (l.unitName || '-'),
+      unitId: resolvedUnitId,
+      unitName: resolvedUnitId ? selectUnitName(state, resolvedUnitId) : (l.unitName || '-'),
     }
   })
+}
+
+export function canRoleActOnLeave(state, leave, { allowOverride = false } = {}) {
+  if (!state || !leave) return false
+  const role = selectCurrentUserRole(state)
+  if (role !== ROLE_SUPERADMIN && role !== ROLE_KEPALA_SEKOLAH) return false
+  if (!hasPermission(state, role, 'pengajuanIzinCuti', 'edit')) return false
+
+  const isSuperadmin = role === ROLE_SUPERADMIN
+  const isPending = isLeavePending(leave.status)
+  const kepsekStatus = leave.approvalKepsek?.status
+  const isKepsekApproved = kepsekStatus === 'Disetujui' || leave.status === 'Menunggu Superadmin'
+
+  if (isSuperadmin) {
+    return allowOverride ? true : isPending
+  }
+
+  const myUnitId = state.currentUser?.unitId || selectSelfStaff(state)?.unitId || null
+  const leaveUnitId = leave.unitId || resolveLeaveStaff(state, leave)?.unitId || null
+  if (myUnitId && leaveUnitId && leaveUnitId !== myUnitId) return false
+
+  const selfStaffId = selectSelfStaffId(state)
+  const selfNiy = normalizeIdentifier(state.currentUser?.niy || state.currentUser?.username)
+  const leaveNiy = normalizeIdentifier(leave.niy)
+  const isOwnLeave =
+    (selfStaffId != null && leave.staffId != null && String(leave.staffId) === String(selfStaffId)) ||
+    (Boolean(selfNiy) && Boolean(leaveNiy) && selfNiy === leaveNiy)
+  if (isOwnLeave) return false
+
+  return isPending && !isKepsekApproved
+}
+
+export function buildLeaveApprovalPayload(state, leave, { action = 'approve', note = '' } = {}) {
+  const role = selectCurrentUserRole(state)
+  const isSuperadmin = role === ROLE_SUPERADMIN
+  const selfStaff = selectSelfStaff(state)
+  const approverName = state.currentUser?.name || selfStaff?.name || (isSuperadmin ? 'Superadmin Yayasan' : 'Kepala Sekolah')
+  const now = new Date().toISOString()
+  const cleanNote = String(note || '').trim()
+  const staff = resolveLeaveStaff(state, leave)
+  const targetName = leave.name || staff?.name || 'Pegawai'
+  const targetUnitId = leave.unitId || staff?.unitId || null
+
+  if (action === 'approve') {
+    if (!isSuperadmin) {
+      const catatan = cleanNote || 'Disetujui oleh Kepala Sekolah'
+      return {
+        updateAction: {
+          type: 'UPDATE_LEAVE_STATUS',
+          id: leave.id,
+          refId: leave.refId,
+          status: 'Menunggu Superadmin',
+          tahapApproval: 2,
+          rejectedStage: null,
+          approvalKepsek: {
+            status: 'Disetujui',
+            approverName,
+            approverRole: 'Kepala Sekolah',
+            tanggal: now,
+            catatan,
+          },
+        },
+        logMeta: {
+          actionLabel: 'Persetujuan Tahap 1',
+          target: `Cuti/Izin • ${targetName}`,
+          desc: `Kepala Sekolah (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Menunggu persetujuan Superadmin.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`,
+          approverName,
+          role,
+          unitId: targetUnitId,
+        },
+        feedbackMessage: `Pengajuan ${leave.jenis} untuk ${targetName} disetujui Kepala Sekolah. Menunggu persetujuan akhir Superadmin.`,
+      }
+    }
+
+    const catatanSuper = cleanNote || 'Disetujui penuh oleh Superadmin'
+    const kepsekSudahSetuju = leave.approvalKepsek?.status === 'Disetujui'
+    const approvalKepsek = kepsekSudahSetuju
+      ? leave.approvalKepsek
+      : {
+          ...(leave.approvalKepsek || {}),
+          status: 'Disetujui',
+          approverName: leave.approvalKepsek?.approverName || 'Superadmin (Otorisasi Pusat)',
+          approverRole: leave.approvalKepsek?.approverRole || 'Kepala Sekolah',
+          tanggal: leave.approvalKepsek?.tanggal || now,
+          catatan: leave.approvalKepsek?.catatan || 'Diotorisasi langsung oleh Superadmin Yayasan',
+        }
+
+    return {
+      updateAction: {
+        type: 'UPDATE_LEAVE_STATUS',
+        id: leave.id,
+        refId: leave.refId,
+        status: 'Disetujui',
+        tahapApproval: 3,
+        rejectedStage: null,
+        approvalKepsek,
+        approvalSuperadmin: {
+          status: 'Disetujui',
+          approverName,
+          approverRole: 'Superadmin',
+          tanggal: now,
+          catatan: catatanSuper,
+        },
+      },
+      logMeta: {
+        actionLabel: 'Persetujuan Final',
+        target: `Cuti/Izin • ${targetName}`,
+        desc: `Superadmin (${approverName}) menyetujui penuh pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`,
+        approverName,
+        role,
+        unitId: targetUnitId,
+      },
+      feedbackMessage: `Pengajuan ${leave.jenis} untuk ${targetName} berhasil disetujui penuh (Status: Disetujui).`,
+    }
+  }
+
+  const stage = isSuperadmin ? 'superadmin' : 'kepsek'
+  const rejectNote = cleanNote || (isSuperadmin ? 'Ditolak oleh Superadmin' : 'Ditolak oleh Kepala Sekolah')
+  return {
+    updateAction: {
+      type: 'UPDATE_LEAVE_STATUS',
+      id: leave.id,
+      refId: leave.refId,
+      status: 'Ditolak',
+      tahapApproval: 3,
+      rejectedStage: stage,
+      ...(isSuperadmin
+        ? {
+            approvalSuperadmin: {
+              status: 'Ditolak',
+              approverName,
+              approverRole: 'Superadmin',
+              tanggal: now,
+              catatan: rejectNote,
+            },
+          }
+        : {
+            approvalKepsek: {
+              status: 'Ditolak',
+              approverName,
+              approverRole: 'Kepala Sekolah',
+              tanggal: now,
+              catatan: rejectNote,
+            },
+          }),
+    },
+    logMeta: {
+      actionLabel: 'Penolakan',
+      target: `Cuti/Izin • ${targetName}`,
+      desc: `${isSuperadmin ? 'Superadmin' : 'Kepala Sekolah'} (${approverName}) menolak pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Alasan: ${rejectNote}`,
+      approverName,
+      role,
+      unitId: targetUnitId,
+    },
+    feedbackMessage: `Pengajuan ${leave.jenis} untuk ${targetName} telah ditolak.`,
+  }
+}
+
+export function selectActionablePendingLeavesCount(state) {
+  if (!state) return 0
+  const role = selectCurrentUserRole(state)
+  if (role !== ROLE_SUPERADMIN && role !== ROLE_KEPALA_SEKOLAH) return 0
+  return selectLeavesEnriched(state).filter((l) => canRoleActOnLeave(state, l)).length
 }
 
 // ===== Kartu ID Pegawai =====
@@ -4174,8 +4382,8 @@ export function selectRekapReportData(state, unitId = null, period = 'Bulanan', 
     const tepatWaktu = staffAttendance.filter((a) => a.masuk && a.lateMinutes === 0).length
     const terlambat = staffAttendance.filter((a) => a.masuk && a.lateMinutes > 0).length
     const totalLateMinutes = staffAttendance.reduce((sum, a) => sum + (a.lateMinutes || 0), 0)
-    const staffLeaves = leaves.filter((l) => 
-      l.staffId === s.id && (l.status === 'Disetujui' || l.status === 'Menunggu')
+    const staffLeaves = leaves.filter((l) =>
+      l.staffId === s.id && (isLeaveApproved(l.status) || isLeavePending(l.status))
     )
     const izinSakit = staffLeaves.length
     const alpha = Math.max(0, daysInPeriod - hadir - izinSakit)
@@ -4235,11 +4443,11 @@ export function selectRekapSummary(state, unitId = null, period = 'Bulanan', tan
   const rules = jamKerjaRules(tanggal)
   const leaves = selectScopedLeaves(state)
   const izinSakit = leaves.filter((l) =>
-    (l.status === 'Disetujui' || l.status === 'Menunggu') &&
+    (isLeaveApproved(l.status) || isLeavePending(l.status)) &&
     staff.some((s) => s.id === l.staffId)
   ).length
   const alpha = staff.filter((s) => !s.masuk && !leaves.some((l) =>
-    (l.status === 'Disetujui' || l.status === 'Menunggu') && l.staffId === s.id
+    (isLeaveApproved(l.status) || isLeavePending(l.status)) && l.staffId === s.id
   )).length
   const persentaseKehadiran = totalPegawai > 0 ? ((hadir / totalPegawai) * 100).toFixed(1) : '0.0'
   return {
@@ -4294,8 +4502,8 @@ export function selectRekapChartData(state, unitId = null, period = 'Bulanan') {
     attendance = attendance.filter((a) => a.unitId === effUnit)
   }
   const leaves = selectScopedLeaves(state)
-  const approvedLeaves = leaves.filter((l) => l.status === 'Disetujui' && staff.some((s) => s.id === l.staffId)).length
-  const pendingLeaves = leaves.filter((l) => l.status === 'Menunggu' && staff.some((s) => s.id === l.staffId)).length
+  const approvedLeaves = leaves.filter((l) => isLeaveApproved(l.status) && staff.some((s) => s.id === l.staffId)).length
+  const pendingLeaves = leaves.filter((l) => isLeavePending(l.status) && staff.some((s) => s.id === l.staffId)).length
   const alphaCount = attendance.filter((a) => a.alpha && !a.masuk).length
 
   const chartData = Array.from({ length: Math.min(daysInPeriod, trendData.length || daysInPeriod) }, (_, i) => {
@@ -4977,8 +5185,13 @@ export function selectRiwayatPresensiSaya(state, limit = 7) {
 // catatan pada halaman Riwayat mobile.
 export function selectSelfLeaves(state) {
   const staffId = selectSelfStaffId(state)
-  if (staffId == null) return []
-  return (state.leaves || []).filter((l) => l.staffId === staffId)
+  const selfNiy = normalizeIdentifier(state.currentUser?.niy || state.currentUser?.username)
+  if (staffId == null && !selfNiy) return []
+  return (state.leaves || []).filter((l) => {
+    if (staffId != null && l.staffId != null && String(l.staffId) === String(staffId)) return true
+    const lNiy = normalizeIdentifier(l.niy)
+    return Boolean(selfNiy && lNiy && lNiy === selfNiy)
+  })
 }
 
 // Hanya Superadmin yang punya selector unit.
@@ -5047,9 +5260,20 @@ export function selectScopedStaff(state) {
 }
 
 export function selectScopedLeaves(state) {
+  if (selectIsSelfScope(state)) {
+    return selectSelfLeaves(state)
+  }
   if (selectIsAllUnits(state)) return state.leaves
-  const staffIds = new Set(selectScopedStaff(state).map((s) => s.id))
-  return state.leaves.filter((l) => staffIds.has(l.staffId))
+  const activeId = selectActiveUnitId(state)
+  const scopedStaff = selectScopedStaff(state)
+  const staffIds = new Set(scopedStaff.map((s) => s.id))
+  const staffNiys = new Set(scopedStaff.map((s) => normalizeIdentifier(s.niy)).filter(Boolean))
+  return state.leaves.filter((l) => {
+    if (l.unitId) return l.unitId === activeId
+    const lNiy = normalizeIdentifier(l.niy)
+    if (lNiy && staffNiys.has(lNiy)) return true
+    return staffIds.has(l.staffId)
+  })
 }
 
 export function selectScopedLogs(state) {

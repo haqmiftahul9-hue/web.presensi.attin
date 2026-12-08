@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
+import { downloadBlob } from '../utils/download.js'
 
 export const LEAVE_BUCKET = 'leave-attachments'
 export const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024 // 5MB
@@ -392,4 +393,47 @@ export function resolveDocumentUrl(leave = {}) {
   if (lampiran) return lampiran
   // Fallback demo/mock official certificate
   return getMockDocumentSvg(leave)
+}
+
+/**
+ * Mengunduh berkas lampiran secara andal di semua browser (mengatasi URL lintas-domain
+ * yang mengabaikan atribut `download` pada tag <a>).
+ *
+ * @param {string} documentUrl
+ * @param {string} [fileName]
+ * @returns {Promise<boolean>}
+ */
+export async function downloadAttachmentFile(documentUrl, fileName = 'dokumen_lampiran') {
+  if (!documentUrl) return false
+  const isSvgData = String(documentUrl).startsWith('data:image/svg+xml')
+  const finalName = isSvgData && !String(fileName).toLowerCase().endsWith('.svg')
+    ? `${String(fileName).replace(/\.[a-z0-9]+$/i, '')}_surat_bukti.svg`
+    : fileName
+
+  if (/^(https?:|blob:|data:)/i.test(documentUrl) && typeof fetch === 'function') {
+    try {
+      const response = await fetch(documentUrl)
+      if (response.ok) {
+        const blob = await response.blob()
+        downloadBlob(blob, finalName)
+        return true
+      }
+    } catch {
+      // Fallback ke klik <a> langsung di bawah
+    }
+  }
+
+  try {
+    const a = document.createElement('a')
+    a.href = documentUrl
+    a.download = finalName
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    return true
+  } catch {
+    window.open(documentUrl, '_blank', 'noopener,noreferrer')
+    return false
+  }
 }

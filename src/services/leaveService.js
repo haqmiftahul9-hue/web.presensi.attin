@@ -128,7 +128,11 @@ export function barisKeLeave(baris = {}, { staffIdByNiy = {} } = {}) {
   const selesai = baris.tanggal_selesai || mulai
   const durasiHari = Number(baris.durasi_hari) || hitungDurasiHari(mulai, selesai)
   const niy = baris.staff_niy || null
-  const staffId = (niy && staffIdByNiy[niy]) ?? baris.staff_id ?? null
+  const niyKey = niy ? String(niy).trim().toLowerCase() : ''
+  const matchedStaffId = niy
+    ? (staffIdByNiy[niy] ?? staffIdByNiy[niyKey] ?? null)
+    : null
+  const staffId = matchedStaffId ?? baris.staff_id ?? null
   const lampiranUrl = baris.lampiran_url || ''
 
   return {
@@ -270,5 +274,39 @@ export async function ambilLeaveDariSupabase({ staffIdByNiy = {}, unitIds = null
   } catch (err) {
     console.warn('[LeaveService] Exception membaca pengajuan dari Supabase:', err)
     return []
+  }
+}
+
+/**
+ * Langganan realtime perubahan tabel `public.leaves` (INSERT / UPDATE / DELETE)
+ * agar pengajuan Guru, persetujuan Kepala Sekolah, dan otorisasi Superadmin
+ * langsung tersinkron lintas perangkat & role tanpa refresh manual.
+ *
+ * @param {Function} onEvent Dipanggil dengan `{ eventType, record, oldRecord }`.
+ * @returns {Function} fungsi unsubscribe.
+ */
+export function subscribeLeavesRealtime(onEvent) {
+  if (!isSupabaseConfigured || !supabase) return () => {}
+  const channel = supabase
+    .channel('simpres-leaves-realtime')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: LEAVE_TABLE },
+      (payload) => {
+        onEvent?.({
+          eventType: payload.eventType,
+          record: payload.new || null,
+          oldRecord: payload.old || null,
+        })
+      },
+    )
+    .subscribe()
+
+  return () => {
+    try {
+      supabase.removeChannel(channel)
+    } catch {
+      /* ignore */
+    }
   }
 }
