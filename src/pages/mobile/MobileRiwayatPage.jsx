@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById,
   selectRiwayatPresensiSaya, selectSelfLeaves,
 } from '../../store/simPresStore.jsx'
+import { isLeaveApproved, isLeaveRejected, LABEL_STATUS_PANJANG } from '../../data/jenisIzinCuti.js'
 import {
   BULAN_ID, isoHariIni, jamPendek, hariPendekISO, tanggalLengkapISO,
   isoKeTanggalID, tanggalIDKeISO, hitungRentangHari,
@@ -438,6 +440,62 @@ function MobileRiwayatPage() {
           <p className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug tabular-nums">
             {rekap.hadir} hari hadir · {rekap.izin + rekap.cuti} hari izin/cuti · {rekap.persen}% dari {rekap.totalHariKerja} hari kerja
           </p>
+        </section>
+
+        {/* Riwayat Pengajuan Cuti & Izin milik akun yang login */}
+        <section className="sp-card p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-headline-sm text-[14.5px] font-bold text-sp-ink dark:text-white flex items-center gap-1.5 min-w-0">
+              <Icon name="event_available" className="text-[17px] text-primary shrink-0" />
+              <span className="truncate">Riwayat Pengajuan Cuti &amp; Izin Saya</span>
+            </span>
+            <Link
+              to="/mobile/izin-cuti"
+              className="px-3 py-1 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[11px] font-semibold text-primary shrink-0"
+            >
+              Kelola / Ajukan
+            </Link>
+          </div>
+          {izin.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {izin.slice(0, 5).map((item) => {
+                const stApproved = isLeaveApproved(item.status)
+                const stRejected = isLeaveRejected(item.status)
+                const stBadge = stApproved
+                  ? 'bg-status-success-soft text-status-success-text'
+                  : stRejected
+                  ? 'bg-status-danger-soft text-status-danger-text'
+                  : 'bg-status-warning-soft text-status-warning-text'
+                return (
+                  <div key={`riw-cuti-${item.id}`} className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-sp-ink dark:text-white truncate">
+                        {item.jenis} • {item.durasi}
+                      </span>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${stBadge}`}>
+                        {LABEL_STATUS_PANJANG[item.status] || item.status}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>{item.periode}</span>
+                      <span>
+                        Kepsek: <strong>{item.approvalKepsek?.status || 'Menunggu'}</strong> • Superadmin: <strong>{item.approvalSuperadmin?.status || 'Menunggu'}</strong>
+                      </span>
+                    </div>
+                    {stRejected && (item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan) && (
+                      <p className="text-[10.5px] text-status-danger-text italic">
+                        Alasan: &ldquo;{item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan}&rdquo;
+                      </p>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Belum ada pengajuan izin atau cuti pada akun Anda.
+            </p>
+          )}
         </section>
 
         <section className="flex flex-col gap-2.5">

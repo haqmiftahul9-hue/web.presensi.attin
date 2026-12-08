@@ -93,7 +93,7 @@ function MobilePersetujuanIzinPage() {
     const total = baseList.length
     const pending = baseList.filter((l) => {
       if (isSuperadmin) return isLeavePending(l.status)
-      return isLeavePending(l.status) && l.approvalKepsek?.status !== 'Disetujui' && l.status !== 'Menunggu Superadmin'
+      return isLeavePending(l.status) && l.approvalKepsek?.status !== 'Disetujui'
     }).length
     const approved = baseList.filter((l) => {
       if (isSuperadmin) return isLeaveApproved(l.status)
@@ -108,7 +108,7 @@ function MobilePersetujuanIzinPage() {
     if (activeTab === 'menunggu') {
       list = list.filter((l) => {
         if (isSuperadmin) return isLeavePending(l.status)
-        return isLeavePending(l.status) && l.approvalKepsek?.status !== 'Disetujui' && l.status !== 'Menunggu Superadmin'
+        return isLeavePending(l.status) && l.approvalKepsek?.status !== 'Disetujui'
       })
     } else if (activeTab === 'disetujui') {
       list = list.filter((l) => {
@@ -199,6 +199,15 @@ function MobilePersetujuanIzinPage() {
               {counts.total} pengajuan • {counts.pending} menunggu ({isSuperadmin ? 'Superadmin' : 'Kepala Sekolah'})
             </span>
           </div>
+          {!isSuperadmin && (
+            <Link
+              to="/mobile/izin-cuti"
+              className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 active:scale-95 transition-all"
+            >
+              <Icon name="add" className="text-[14px]" />
+              <span>Cuti Saya</span>
+            </Link>
+          )}
         </div>
 
         {isSuperadmin && (
@@ -422,9 +431,23 @@ function MobilePersetujuanIzinPage() {
                         Tahap 2 (Superadmin):
                       </span>
                       <span className={`font-semibold text-[11px] ${
-                        approved ? 'text-status-success-text' : item.approvalSuperadmin?.status === 'Ditolak' ? 'text-status-danger-text' : rejected ? 'text-slate-400' : 'text-primary'
+                        approved || item.approvalSuperadmin?.status === 'Disetujui'
+                          ? 'text-status-success-text'
+                          : item.approvalSuperadmin?.status === 'Ditolak'
+                          ? 'text-status-danger-text'
+                          : rejected
+                          ? 'text-slate-400'
+                          : 'text-primary'
                       }`}>
-                        {approved ? 'Disetujui Penuh' : item.approvalSuperadmin?.status === 'Ditolak' ? 'Ditolak' : rejected ? 'Dibatalkan' : 'Menunggu'}
+                        {approved
+                          ? 'Disetujui Penuh'
+                          : item.approvalSuperadmin?.status === 'Disetujui'
+                          ? 'Disetujui'
+                          : item.approvalSuperadmin?.status === 'Ditolak'
+                          ? 'Ditolak'
+                          : rejected
+                          ? 'Dibatalkan'
+                          : 'Menunggu'}
                       </span>
                     </div>
                     {item.approvalKepsek?.catatan && (
@@ -444,16 +467,18 @@ function MobilePersetujuanIzinPage() {
                       <button
                         type="button"
                         onClick={() => openApprovalConfirm(item, 'approve')}
-                        className="sp-btn flex-1 h-11 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold cursor-pointer"
+                        className="sp-btn flex-1 h-11 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        {isSuperadmin ? 'Setujui (Final)' : 'Setujui (Tahap 1)'}
+                        <Icon name="check" className="text-[16px]" />
+                        <span>Setujui</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => openApprovalConfirm(item, 'reject')}
-                        className="sp-btn flex-1 h-11 rounded-full bg-status-danger-soft text-status-danger-text border border-status-danger-border font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold cursor-pointer"
+                        className="sp-btn flex-1 h-11 rounded-full bg-status-danger-soft text-status-danger-text border border-status-danger-border font-label-md text-[12px] px-4 py-2 active:scale-95 transition-all font-semibold cursor-pointer flex items-center justify-center gap-1.5"
                       >
-                        Tolak
+                        <Icon name="close" className="text-[16px]" />
+                        <span>Tolak</span>
                       </button>
                     </div>
                   ) : isKepsekApproved && pending ? (
@@ -464,6 +489,16 @@ function MobilePersetujuanIzinPage() {
                       </span>
                       <span className="text-primary font-bold text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-card shrink-0">
                         Tahap 2
+                      </span>
+                    </div>
+                  ) : item.approvalSuperadmin?.status === 'Disetujui' && pending ? (
+                    <div className="p-2.5 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-xs flex items-center justify-between gap-2">
+                      <span className="text-primary text-[11px] font-semibold flex items-center gap-1.5">
+                        <Icon name="check_circle" className="text-[14px] shrink-0" />
+                        Disetujui Superadmin • Menunggu Kepala Sekolah
+                      </span>
+                      <span className="text-primary font-bold text-[10px] px-2 py-0.5 rounded-full bg-white dark:bg-card shrink-0">
+                        Tahap 1
                       </span>
                     </div>
                   ) : approved ? (

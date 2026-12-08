@@ -60,11 +60,14 @@ const {
   selectActionablePendingLeavesCount,
   canRoleActOnLeave,
   buildLeaveApprovalPayload,
+  authenticateCredentials,
 } = storeModule
 
 const DocumentViewerModal = (await server.ssrLoadModule('/src/components/DocumentViewerModal.jsx')).default
 const LeaveDetailModal = (await server.ssrLoadModule('/src/components/LeaveDetailModal.jsx')).default
 const MobilePersetujuanIzinPage = (await server.ssrLoadModule('/src/pages/mobile/MobilePersetujuanIzinPage.jsx')).default
+const MobileIzinCutiPage = (await server.ssrLoadModule('/src/pages/mobile/MobileIzinCutiPage.jsx')).default
+const MobileRiwayatPage = (await server.ssrLoadModule('/src/pages/mobile/MobileRiwayatPage.jsx')).default
 const PengajuanIzinCutiPage = (await server.ssrLoadModule('/src/pages/PengajuanIzinCutiPage.jsx')).default
 
 const URL_SURAT = 'https://proyek.supabase.co/storage/v1/object/public/leave-attachments/sd/2026-12/surat_dokter_uji.pdf'
@@ -321,7 +324,7 @@ await uji('Siklus penuh Guru -> Kepsek Setuju -> Superadmin Setuju memperbarui s
   assert.equal(guruLeaves[0].approvalSuperadmin?.catatan, 'Disetujui Yayasan')
 })
 
-await uji('Superadmin otorisasi langsung pada pengajuan Tahap 1 tetap memotong kuota secara konsisten', () => {
+await uji('Superadmin menyetujui dulu pada Tahap 1 TIDAK memotong kuota dan tetap menunggu persetujuan Kepala Sekolah', () => {
   const cutiTahap1 = {
     ...buildPengajuan({
       id: 8004,
@@ -336,14 +339,134 @@ await uji('Superadmin otorisasi langsung pada pengajuan Tahap 1 tetap memotong k
   }
 
   let state = { ...initialState, leaves: [cutiTahap1], currentUser: superadminUser, selectedUnitId: 'all' }
-  const payload = buildLeaveApprovalPayload(state, cutiTahap1, { action: 'approve', note: 'Otorisasi langsung pusat' })
-  state = simPresReducer(state, payload.updateAction)
+  const payloadSA = buildLeaveApprovalPayload(state, cutiTahap1, { action: 'approve', note: 'Disetujui Yayasan terlebih dahulu' })
+  state = simPresReducer(state, payloadSA.updateAction)
 
-  const finalLeave = state.leaves.find((l) => l.id === cutiTahap1.id)
+  const afterSA = state.leaves.find((l) => l.id === cutiTahap1.id)
+  assert.equal(afterSA.status, 'Menunggu Kepsek')
+  assert.equal(afterSA.approvalSuperadmin?.status, 'Disetujui')
+  assert.equal(afterSA.approvalKepsek?.status, 'Menunggu')
+  assert.equal(isLeaveFullyApproved(afterSA), false)
+  assert.equal(hitungSisaKuota(guruSD.id, 'Cuti Tahunan', state.leaves), 7, 'Kuota belum terpotong sebelum Kepsek menyetujui')
+
+  const stateKepsekSD = { ...state, currentUser: kepsekSDUser, selectedUnitId: 'sd' }
+  const stateSuperadminAfter = { ...state, currentUser: superadminUser, selectedUnitId: 'all' }
+  assert.equal(canRoleActOnLeave(stateKepsekSD, afterSA), true, 'Kepala Sekolah tetap wajib memiliki tombol Setujui/Tolak')
+  assert.equal(canRoleActOnLeave(stateSuperadminAfter, afterSA), false, 'Superadmin sudah menyetujui sehingga tidak bertindak ulang')
+
+  const payloadKS = buildLeaveApprovalPayload(stateKepsekSD, afterSA, { action: 'approve', note: 'Disetujui Kepsek SD' })
+  const stateFinal = simPresReducer(stateKepsekSD, payloadKS.updateAction)
+  const finalLeave = stateFinal.leaves.find((l) => l.id === cutiTahap1.id)
   assert.equal(finalLeave.status, 'Disetujui')
   assert.equal(finalLeave.approvalKepsek?.status, 'Disetujui')
+  assert.equal(finalLeave.approvalSuperadmin?.status, 'Disetujui')
   assert.equal(isLeaveFullyApproved(finalLeave), true)
-  assert.equal(hitungSisaKuota(guruSD.id, 'Cuti Tahunan', state.leaves), 5)
+  assert.equal(hitungSisaKuota(guruSD.id, 'Cuti Tahunan', stateFinal.leaves), 5, 'Kuota terpotong setelah kedua pihak menyetujui')
+})
+
+await uji('Login Kepala Sekolah lewat NIY atau username tetap mempertahankan role Kepala Sekolah dan bisa mengajukan cuti pribadi ke Superadmin', () => {
+  const kepsekAccount = (initialState.userAccounts || []).find((a) => a.niy === kepsekSDUser.niy)
+  assert.equal(kepsekAccount?.role, ROLE_KEPALA_SEKOLAH, 'Akun Kepsek di userAccounts harus memakai ROLE_KEPALA_SEKOLAH')
+
+  const authByNiy = authenticateCredentials(initialState, kepsekSDUser.niy, kepsekSDUser.password || 'KepalaSekolah@2026')
+  assert.equal(authByNiy.ok, true, 'Login Kepsek via NIY berhasil')
+  assert.equal(authByNiy.user?.role, ROLE_KEPALA_SEKOLAH)
+
+  const authByUsername = authenticateCredentials(initialState, kepsekSDUser.username, kepsekSDUser.password || 'KepalaSekolah@2026')
+  assert.equal(authByUsername.ok, true, 'Login Kepsek via username berhasil')
+  assert.equal(authByUsername.user?.role, ROLE_KEPALA_SEKOLAH)
+
+  const kepsekStaff = initialState.staff.find((s) => s.niy === kepsekSDUser.niy)
+  assert.ok(kepsekStaff, 'Data staff Kepala Sekolah SD ditemukan')
+
+  const cutiKepsek = {
+    ...buildPengajuan({
+      id: 8006,
+      staffId: kepsekStaff.id,
+      jenis: 'Cuti Tahunan',
+      mulai: '2026-12-23',
+      selesai: '2026-12-24',
+      alasan: 'Urusan keluarga Kepala Sekolah',
+    }),
+    niy: kepsekStaff.niy,
+    unitId: kepsekStaff.unitId,
+    role: ROLE_KEPALA_SEKOLAH,
+    status: 'Menunggu Superadmin',
+    tahapApproval: 2,
+    approvalKepsek: {
+      status: 'Disetujui',
+      oleh: kepsekStaff.name,
+      tanggal: '2026-12-08',
+      catatan: 'Pengajuan pribadi Kepala Sekolah (langsung ke Superadmin)',
+    },
+  }
+
+  const stateKepsek = { ...initialState, leaves: [cutiKepsek], currentUser: authByNiy.user, selectedUnitId: 'sd' }
+  const stateSuperadmin = { ...initialState, leaves: [cutiKepsek], currentUser: superadminUser, selectedUnitId: 'all' }
+
+  assert.equal(canRoleActOnLeave(stateKepsek, cutiKepsek), false, 'Kepala Sekolah tidak boleh menyetujui cutinya sendiri')
+  assert.equal(canRoleActOnLeave(stateSuperadmin, cutiKepsek), true, 'Superadmin harus dapat menyetujui/menolak cuti Kepala Sekolah')
+  assert.equal(selectSelfLeaves(stateKepsek).some((l) => l.id === cutiKepsek.id), true, 'Cuti pribadi Kepala Sekolah muncul di riwayat akun sendiri')
+
+  const payloadSA = buildLeaveApprovalPayload(stateSuperadmin, cutiKepsek, { action: 'approve', note: 'Disetujui Yayasan untuk Kepsek' })
+  const stateAfterSA = simPresReducer(stateSuperadmin, payloadSA.updateAction)
+  const approvedKepsekLeave = stateAfterSA.leaves.find((l) => l.id === cutiKepsek.id)
+  assert.equal(approvedKepsekLeave.status, 'Disetujui')
+  assert.equal(selectSelfLeaves({ ...stateAfterSA, currentUser: authByNiy.user })[0].status, 'Disetujui')
+})
+
+await uji('Riwayat pengajuan di akun user terurut terbaru, terisolasi per akun, dan tampil di MobileIzinCutiPage & MobileRiwayatPage', () => {
+  const guruUser = { id: 500, niy: guruSD.niy, username: guruSD.niy, role: ROLE_GURU, unitId: 'sd', staffId: guruSD.id }
+  const olderLeave = {
+    ...buildPengajuan({ id: 9001, staffId: guruSD.id, jenis: 'Izin Sakit', mulai: '2026-12-02', selesai: '2026-12-02', alasan: 'Demam' }),
+    niy: guruSD.niy,
+    unitId: 'sd',
+    createdAt: '2026-12-01T08:00:00Z',
+  }
+  const newerLeave = {
+    ...buildPengajuan({ id: 9002, staffId: guruSD.id, jenis: 'Cuti Tahunan', mulai: '2026-12-28', selesai: '2026-12-29', alasan: 'Cuti akhir tahun' }),
+    niy: guruSD.niy,
+    unitId: 'sd',
+    createdAt: '2026-12-08T09:00:00Z',
+  }
+  const otherLeave = {
+    ...buildPengajuan({ id: 9003, staffId: guruSMP.id, jenis: 'Izin Khusus', mulai: '2026-12-10', selesai: '2026-12-10', alasan: 'Acara keluarga' }),
+    niy: guruSMP.niy,
+    unitId: 'smp',
+    createdAt: '2026-12-09T10:00:00Z',
+  }
+
+  const stateGuru = { ...initialState, leaves: [olderLeave, otherLeave, newerLeave], currentUser: guruUser }
+  const selfLeaves = selectSelfLeaves(stateGuru)
+  assert.equal(selfLeaves.length, 2, 'Hanya pengajuan milik user yang bersangkutan yang muncul')
+  assert.equal(selfLeaves[0].id, 9002, 'Pengajuan terbaru muncul paling atas')
+  assert.equal(selfLeaves[1].id, 9001)
+
+  storageApi.setItem('simpres.auth.session', JSON.stringify({ v: 1, user: { username: guruSD.niy } }))
+  try {
+    const htmlIzin = renderToString(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/mobile/izin-cuti'] },
+        createElement(SimPresProvider, null, createElement(MobileIzinCutiPage)),
+      ),
+    )
+    assert.ok(htmlIzin.includes('Riwayat Pengajuan Saya'), 'MobileIzinCutiPage merender bagian Riwayat Pengajuan Saya')
+
+    const htmlRiwayat = renderToString(
+      createElement(
+        MemoryRouter,
+        { initialEntries: ['/mobile/riwayat'] },
+        createElement(SimPresProvider, null, createElement(MobileRiwayatPage)),
+      ),
+    )
+    assert.ok(
+      htmlRiwayat.includes('Riwayat Pengajuan Cuti &amp; Izin Saya') || htmlRiwayat.includes('Riwayat Pengajuan Cuti & Izin Saya'),
+      'MobileRiwayatPage merender riwayat pengajuan cuti/izin saya',
+    )
+  } finally {
+    storageApi.removeItem('simpres.auth.session')
+  }
 })
 
 await uji('Penolakan oleh Kepala Sekolah dengan alasan tersimpan dan terbaca di akun Guru', () => {

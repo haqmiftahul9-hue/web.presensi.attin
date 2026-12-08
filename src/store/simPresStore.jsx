@@ -404,7 +404,7 @@ export function roleDikenal(role) {
 
 /** Bangun satu akun user dari baris pegawai. */
 export function buildUserAccount(staff, { credentials = null, role, password, mustChangePassword } = {}) {
-  const roleKanon = normalisasiRole(role || ROLE_GURU_PEGAWAI)
+  const roleKanon = normalisasiRole(role || staff.role || ROLE_GURU_PEGAWAI)
   const finalPassword = password || credentials?.password || staff.niy
   const finalMustChange = mustChangePassword !== undefined
     ? Boolean(mustChangePassword)
@@ -450,7 +450,7 @@ function upsertUserAccount(accounts, staff, { action, role, password, mustChange
     credentials: { password: finalPassword, mustChangePassword: finalMustChange },
     password: finalPassword,
     mustChangePassword: finalMustChange,
-    role: role || lama?.role || ROLE_GURU_PEGAWAI,
+    role: role || staff.role || lama?.role || ROLE_GURU_PEGAWAI,
   })
   return [...tanpaIni, akun]
 }
@@ -835,9 +835,19 @@ function getInitialAdminUsers() {
 function getInitialUserAccounts(staffList) {
   const saved = readPersistedItem(PERSISTED_USER_ACCOUNTS_KEY, null)
   const built = buildUserAccounts(staffList || [])
+  const staffById = new Map((staffList || []).map((s) => [s.id, s]))
   const byKey = new Map()
   ;(built || []).forEach((a) => byKey.set(a.pegawaiId ?? a.niy, a))
-  ;(saved || []).forEach((a) => byKey.set(a.pegawaiId ?? a.niy, a))
+  ;(saved || []).forEach((a) => {
+    const key = a.pegawaiId ?? a.niy
+    const staffMatch = staffById.get(a.pegawaiId)
+    const staffRole = staffMatch?.role ? normalisasiRole(staffMatch.role) : null
+    if (staffRole && staffRole !== ROLE_GURU_PEGAWAI && normalisasiRole(a.role) === ROLE_GURU_PEGAWAI) {
+      byKey.set(key, { ...a, role: staffRole, unitId: staffMatch.unitId ?? a.unitId })
+    } else {
+      byKey.set(key, a)
+    }
+  })
   return [...byKey.values()]
 }
 
@@ -3164,7 +3174,18 @@ export function authenticateCredentials(state, identifier, password) {
   }
 
   const expectedPassword = account.password || account.niy || INITIAL_ACCOUNT_PASSWORD
-  if (password !== expectedPassword) return { ok: false, error: AUTH_ERRORS.WRONG_PASSWORD, code: 'PASSWORD_SALAH' }
+  if (password !== expectedPassword) {
+    // Jika akun pegawai masih memakai sandi bawaan NIY tetapi akunnya juga terdaftar
+    // di adminUsers dengan sandi portal (mis. Kepala Sekolah login via NIY/email),
+    // izinkan login menggunakan sandi adminUsers tersebut.
+    const adminPortalMatch = (state.adminUsers || []).find(
+      (u) => identifierMatches(u, normalizeIdentifier(identifier)) || (account.niy && normalizeIdentifier(u.niy) === normalizeIdentifier(account.niy)),
+    )
+    const isDefaultNiyPassword = account.isStaffAccount && expectedPassword === account.niy
+    if (!(isDefaultNiyPassword && adminPortalMatch?.password && password === adminPortalMatch.password)) {
+      return { ok: false, error: AUTH_ERRORS.WRONG_PASSWORD, code: 'PASSWORD_SALAH' }
+    }
+  }
 
   return { ok: true, user: { ...account, role, status } }
 }
@@ -3969,12 +3990,17 @@ export function canRoleActOnLeave(state, leave, { allowOverride = false } = {}) 
   if (!hasPermission(state, role, 'pengajuanIzinCuti', 'edit')) return false
 
   const isSuperadmin = role === ROLE_SUPERADMIN
-  const isPending = isLeavePending(leave.status)
+  const isApproved = isLeaveApproved(leave.status)
+  const isRejected = isLeaveRejected(leave.status)
   const kepsekStatus = leave.approvalKepsek?.status
-  const isKepsekApproved = kepsekStatus === 'Disetujui' || leave.status === 'Menunggu Superadmin'
+  const superadminStatus = leave.approvalSuperadmin?.status
+  const isKepsekApproved = kepsekStatus === 'Disetujui'
+  const isSuperadminApproved = superadminStatus === 'Disetujui'
 
   if (isSuperadmin) {
-    return allowOverride ? true : isPending
+    if (allowOverride) return true
+    if (isApproved || isRejected) return false
+    return !isSuperadminApproved
   }
 
   const myUnitId = state.currentUser?.unitId || selectSelfStaff(state)?.unitId || null
@@ -3989,7 +4015,8 @@ export function canRoleActOnLeave(state, leave, { allowOverride = false } = {}) 
     (Boolean(selfNiy) && Boolean(leaveNiy) && selfNiy === leaveNiy)
   if (isOwnLeave) return false
 
-  return isPending && !isKepsekApproved
+  if (isApproved || isRejected) return false
+  return !isKepsekApproved
 }
 
 export function buildLeaveApprovalPayload(state, leave, { action = 'approve', note = '' } = {}) {
@@ -4006,13 +4033,16 @@ export function buildLeaveApprovalPayload(state, leave, { action = 'approve', no
   if (action === 'approve') {
     if (!isSuperadmin) {
       const catatan = cleanNote || 'Disetujui oleh Kepala Sekolah'
+      const superadminSudahSetuju = leave.approvalSuperadmin?.status === 'Disetujui'
+      const nextStatus = superadminSudahSetuju ? 'Disetujui' : 'Menunggu Superadmin'
+      const nextTahap = superadminSudahSetuju ? 3 : 2
       return {
         updateAction: {
           type: 'UPDATE_LEAVE_STATUS',
           id: leave.id,
           refId: leave.refId,
-          status: 'Menunggu Superadmin',
-          tahapApproval: 2,
+          status: nextStatus,
+          tahapApproval: nextTahap,
           rejectedStage: null,
           approvalKepsek: {
             status: 'Disetujui',
@@ -4023,37 +4053,56 @@ export function buildLeaveApprovalPayload(state, leave, { action = 'approve', no
           },
         },
         logMeta: {
-          actionLabel: 'Persetujuan Tahap 1',
+          actionLabel: superadminSudahSetuju ? 'Persetujuan Final' : 'Persetujuan Tahap 1',
           target: `Cuti/Izin • ${targetName}`,
-          desc: `Kepala Sekolah (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Menunggu persetujuan Superadmin.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`,
+          desc: superadminSudahSetuju
+            ? `Kepala Sekolah (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Status: Disetujui Penuh (Kepala Sekolah & Superadmin).${cleanNote ? ` Catatan: ${cleanNote}` : ''}`
+            : `Kepala Sekolah (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Menunggu persetujuan Superadmin.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`,
           approverName,
           role,
           unitId: targetUnitId,
         },
-        feedbackMessage: `Pengajuan ${leave.jenis} untuk ${targetName} disetujui Kepala Sekolah. Menunggu persetujuan akhir Superadmin.`,
+        feedbackMessage: superadminSudahSetuju
+          ? `Pengajuan ${leave.jenis} untuk ${targetName} telah disetujui Kepala Sekolah & Superadmin (Status: Disetujui Penuh).`
+          : `Pengajuan ${leave.jenis} untuk ${targetName} disetujui Kepala Sekolah. Menunggu persetujuan Superadmin.`,
       }
     }
 
-    const catatanSuper = cleanNote || 'Disetujui penuh oleh Superadmin'
+    const catatanSuper = cleanNote || 'Disetujui oleh Superadmin'
+    const applicantRole = normalisasiRole(staff?.role || leave.role || '')
+    const isKepsekApplicant = applicantRole === ROLE_KEPALA_SEKOLAH
     const kepsekSudahSetuju = leave.approvalKepsek?.status === 'Disetujui'
-    const approvalKepsek = kepsekSudahSetuju
-      ? leave.approvalKepsek
+
+    // Pengajuan guru/pegawai wajib disetujui Kepala Sekolah DAN Superadmin.
+    // Hanya pengajuan pribadi milik Kepala Sekolah yang tidak perlu persetujuan Kepsek lagi.
+    const approvalKepsek = (kepsekSudahSetuju || !isKepsekApplicant)
+      ? (leave.approvalKepsek || {
+          status: 'Menunggu',
+          approverName: null,
+          approverRole: 'Kepala Sekolah',
+          tanggal: null,
+          catatan: null,
+        })
       : {
           ...(leave.approvalKepsek || {}),
           status: 'Disetujui',
-          approverName: leave.approvalKepsek?.approverName || 'Superadmin (Otorisasi Pusat)',
-          approverRole: leave.approvalKepsek?.approverRole || 'Kepala Sekolah',
-          tanggal: leave.approvalKepsek?.tanggal || now,
-          catatan: leave.approvalKepsek?.catatan || 'Diotorisasi langsung oleh Superadmin Yayasan',
+          approverName: leave.approvalKepsek?.approverName || targetName,
+          approverRole: 'Kepala Sekolah',
+          tanggal: leave.approvalKepsek?.tanggal || leave.createdAt || now,
+          catatan: leave.approvalKepsek?.catatan || 'Pengajuan pribadi Kepala Sekolah (menunggu persetujuan Superadmin)',
         }
+
+    const keduaPihakSetuju = approvalKepsek?.status === 'Disetujui'
+    const nextStatus = keduaPihakSetuju ? 'Disetujui' : 'Menunggu Kepsek'
+    const nextTahap = keduaPihakSetuju ? 3 : 1
 
     return {
       updateAction: {
         type: 'UPDATE_LEAVE_STATUS',
         id: leave.id,
         refId: leave.refId,
-        status: 'Disetujui',
-        tahapApproval: 3,
+        status: nextStatus,
+        tahapApproval: nextTahap,
         rejectedStage: null,
         approvalKepsek,
         approvalSuperadmin: {
@@ -4065,14 +4114,18 @@ export function buildLeaveApprovalPayload(state, leave, { action = 'approve', no
         },
       },
       logMeta: {
-        actionLabel: 'Persetujuan Final',
+        actionLabel: keduaPihakSetuju ? 'Persetujuan Final' : 'Persetujuan Superadmin',
         target: `Cuti/Izin • ${targetName}`,
-        desc: `Superadmin (${approverName}) menyetujui penuh pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`,
+        desc: keduaPihakSetuju
+          ? `Superadmin (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Status: Disetujui Penuh.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`
+          : `Superadmin (${approverName}) menyetujui pengajuan ${leave.jenis} (${leave.durasi}) untuk ${targetName}. Menunggu persetujuan Kepala Sekolah unit.${cleanNote ? ` Catatan: ${cleanNote}` : ''}`,
         approverName,
         role,
         unitId: targetUnitId,
       },
-      feedbackMessage: `Pengajuan ${leave.jenis} untuk ${targetName} berhasil disetujui penuh (Status: Disetujui).`,
+      feedbackMessage: keduaPihakSetuju
+        ? `Pengajuan ${leave.jenis} untuk ${targetName} berhasil disetujui penuh (Status: Disetujui).`
+        : `Persetujuan Superadmin dicatat. Pengajuan ${leave.jenis} untuk ${targetName} masih menunggu persetujuan Kepala Sekolah.`,
     }
   }
 
@@ -5038,9 +5091,12 @@ export function selectSelfStaffId(state) {
   if (!user) return null
   if (user.staffId != null) return user.staffId
   if (user.pegawaiId != null) return user.pegawaiId
-  const niy = normalizeIdentifier(user.niy || user.username)
-  if (!niy) return null
-  const match = state.staff.find((s) => normalizeIdentifier(s.niy) === niy)
+  const key = normalizeIdentifier(user.niy || user.username || user.email)
+  if (!key) return null
+  const match = (state.staff || []).find((s) =>
+    normalizeIdentifier(s.niy) === key ||
+    normalizeIdentifier(s.email) === key,
+  )
   return match ? match.id : null
 }
 
@@ -5181,17 +5237,38 @@ export function selectRiwayatPresensiSaya(state, limit = 7) {
     .slice(0, limit)
 }
 
-// Pengajuan izin/cuti milik sendiri. Berguna untuk ringkasan di Beranda dan
-// catatan pada halaman Riwayat mobile.
+// Pengajuan izin/cuti milik sendiri, terurut dari yang terbaru dan sudah
+// ternormalisasi status persetujuan 2 pihaknya (Kepala Sekolah & Superadmin).
 export function selectSelfLeaves(state) {
+  const user = state.currentUser
+  if (!user) return []
   const staffId = selectSelfStaffId(state)
-  const selfNiy = normalizeIdentifier(state.currentUser?.niy || state.currentUser?.username)
-  if (staffId == null && !selfNiy) return []
-  return (state.leaves || []).filter((l) => {
-    if (staffId != null && l.staffId != null && String(l.staffId) === String(staffId)) return true
-    const lNiy = normalizeIdentifier(l.niy)
-    return Boolean(selfNiy && lNiy && lNiy === selfNiy)
-  })
+  const fallbackIds = new Set(
+    [staffId, user.staffId, user.pegawaiId, user.id]
+      .filter((v) => v != null)
+      .map((v) => String(v)),
+  )
+  const selfNiy = normalizeIdentifier(user.niy || user.username)
+  const selfEmail = normalizeIdentifier(user.email)
+  if (fallbackIds.size === 0 && !selfNiy && !selfEmail) return []
+
+  return (state.leaves || [])
+    .filter((l) => {
+      if (l.staffId != null && fallbackIds.has(String(l.staffId))) return true
+      const resolved = resolveLeaveStaff(state, l)
+      if (resolved && fallbackIds.has(String(resolved.id))) return true
+      const lNiy = normalizeIdentifier(l.niy)
+      if (selfNiy && lNiy && lNiy === selfNiy) return true
+      if (selfEmail && resolved?.email && normalizeIdentifier(resolved.email) === selfEmail) return true
+      return false
+    })
+    .map((l) => normalizeLeaveApprovals(l))
+    .sort((a, b) => {
+      const ta = Date.parse(a.createdAt || a.updatedAt || '') || 0
+      const tb = Date.parse(b.createdAt || b.updatedAt || '') || 0
+      if (tb !== ta) return tb - ta
+      return (Number(b.id) || 0) - (Number(a.id) || 0)
+    })
 }
 
 // Hanya Superadmin yang punya selector unit.

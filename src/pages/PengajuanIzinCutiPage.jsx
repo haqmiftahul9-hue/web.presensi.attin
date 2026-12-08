@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import * as XLSX from 'xlsx'
 import { downloadBlob } from '../utils/download.js'
-import { useSimPres, selectLeavesEnriched, selectActiveStaff, selectCurrentUserRole, addActivityLog, selectUnitName, selectActiveUnitId, selectCanSwitchUnit, selectIsAllUnits, ALL_UNITS, selectSearchTerm, hasPermission, canRoleActOnLeave, buildLeaveApprovalPayload } from '../store/simPresStore.jsx'
+import { useSimPres, selectLeavesEnriched, selectActiveStaff, selectCurrentUserRole, addActivityLog, selectUnitName, selectActiveUnitId, selectCanSwitchUnit, selectIsAllUnits, ALL_UNITS, selectSearchTerm, hasPermission, canRoleActOnLeave, buildLeaveApprovalPayload, selectSelfStaff, selectSelfLeaves, normalisasiRole, ROLE_KEPALA_SEKOLAH } from '../store/simPresStore.jsx'
 import { initialsOf } from '../store/simPresStore.jsx'
 import { selectLeavesByStatus, selectPendingLeaves, selectApprovedLeaves, selectRejectedLeaves } from '../store/simPresStore.jsx'
 import LeaveRequestModal from '../components/LeaveRequestModal.jsx'
@@ -48,6 +48,7 @@ const namaLampiran = (leave) => getAttachmentName(leave) || 'Dokumen lampiran'
 function PengajuanIzinCutiPage() {
   const { state, dispatch } = useSimPres()
   const [activeStatusTab, setActiveStatusTab] = useState('semua')
+  const [scopeTab, setScopeTab] = useState('unit') // 'unit' | 'saya'
   const searchTerm = selectSearchTerm(state)
   const [filterStatus, setFilterStatus] = useState('Semua Status')
   const [filterJenis, setFilterJenis] = useState('Semua Jenis Izin/Cuti')
@@ -68,6 +69,7 @@ function PengajuanIzinCutiPage() {
   const [feedbackAlert, setFeedbackAlert] = useState(null)
 
   const staffList = selectActiveStaff(state)
+  const selfStaff = selectSelfStaff(state)
   const currentUserRole = selectCurrentUserRole(state)
   const currentUser = state.currentUser
   const isSuperadmin = currentUserRole === 'Superadmin'
@@ -86,7 +88,25 @@ function PengajuanIzinCutiPage() {
   const settings = state.settings
   const penandatangan = settings.penandatangan || {}
   
-  const allLeaves = selectLeavesEnriched(state)
+  const enrichedLeaves = selectLeavesEnriched(state)
+    .slice()
+    .sort((a, b) => {
+      const ta = Date.parse(a.createdAt || a.updatedAt || '') || 0
+      const tb = Date.parse(b.createdAt || b.updatedAt || '') || 0
+      if (tb !== ta) return tb - ta
+      return (Number(b.id) || 0) - (Number(a.id) || 0)
+    })
+
+  const selfLeavesEnriched = selectSelfLeaves(state).map((l) => ({
+    ...l,
+    name: selfStaff?.name || currentUser?.name || l.staffName || 'Saya',
+    niy: selfStaff?.niy || currentUser?.niy || l.niy || '-',
+    role: selfStaff?.role || currentUserRole || l.role || '-',
+    unitId: selfStaff?.unitId || l.unitId || null,
+    unitName: (selfStaff?.unitId || l.unitId) ? selectUnitName(state, selfStaff?.unitId || l.unitId) : (l.unitName || '-'),
+  }))
+
+  const allLeaves = (!isSuperadmin && scopeTab === 'saya') ? selfLeavesEnriched : enrichedLeaves
 
   // 1. Terapkan filter ke allLeaves
   const filtered = allLeaves.filter((l) => {
@@ -207,8 +227,10 @@ function PengajuanIzinCutiPage() {
 
   const handleSaveLeave = (newLeave) => {
     const newId = state.leaves.length > 0 ? Math.max(...state.leaves.map(l => l.id)) + 1 : 1
-    const staff = state.staff.find(s => s.id === newLeave.staffId)
+    const staff = state.staff.find(s => String(s.id) === String(newLeave.staffId)) || (selfStaff && String(selfStaff.id) === String(newLeave.staffId) ? selfStaff : null)
     const unit = state.units.find(u => u.id === (newLeave.unitId || staff?.unitId))
+    const applicantRole = normalisasiRole(staff?.role || newLeave.role || (isKepsek ? ROLE_KEPALA_SEKOLAH : ''))
+    const isKepsekApplicant = applicantRole === ROLE_KEPALA_SEKOLAH
     const leaveData = {
       ...newLeave,
       id: newId,
@@ -217,15 +239,30 @@ function PengajuanIzinCutiPage() {
       niy: newLeave.niy || staff?.niy || '',
       staffName: newLeave.staffName || staff?.name || '',
       role: newLeave.role || staff?.role || '',
+      ...(isKepsekApplicant
+        ? {
+            status: 'Menunggu Superadmin',
+            tahapApproval: 2,
+            approvalKepsek: {
+              status: 'Disetujui',
+              approverName: newLeave.staffName || staff?.name || currentUser?.name || 'Kepala Sekolah',
+              approverRole: 'Kepala Sekolah',
+              tanggal: new Date().toISOString(),
+              catatan: 'Pengajuan pribadi Kepala Sekolah (menunggu persetujuan Superadmin)',
+            },
+          }
+        : {}),
     }
     dispatch({
       type: 'ADD_LEAVE',
       payload: leaveData,
     })
-    addActivityLog(dispatch, state, 'Pengajuan', `Cuti/Izin • ${staff?.name || newLeave.staffName || newLeave.staffId}`, `${staff?.name || newLeave.staffName || 'Pegawai'} mengajukan ${newLeave.jenis} (${newLeave.durasi}): ${newLeave.keterangan}`, currentUser?.name, currentUserRole, leaveData.unitId)
+    addActivityLog(dispatch, state, 'Pengajuan', `Cuti/Izin • ${leaveData.staffName || leaveData.staffId}`, `${leaveData.staffName || 'Pegawai'} mengajukan ${newLeave.jenis} (${newLeave.durasi}): ${newLeave.keterangan}`, currentUser?.name, currentUserRole, leaveData.unitId)
     setFeedbackAlert({
       type: 'success',
-      message: `Pengajuan ${newLeave.jenis} untuk ${staff?.name || newLeave.staffName || 'pegawai'} berhasil disimpan.`,
+      message: isKepsekApplicant
+        ? `Pengajuan ${newLeave.jenis} Anda berhasil dikirim ke Superadmin Yayasan.`
+        : `Pengajuan ${newLeave.jenis} untuk ${leaveData.staffName || 'pegawai'} berhasil disimpan.`,
     })
     setTimeout(() => setFeedbackAlert(null), 4000)
   }
@@ -406,7 +443,7 @@ function PengajuanIzinCutiPage() {
                 type="button"
               >
                 <span className="material-symbols-outlined text-[17px]">add</span>
-                <span>Ajukan Izin Staf (Manual)</span>
+                <span>{isKepsek ? 'Ajukan Izin/Cuti Saya' : 'Ajukan Izin Staf (Manual)'}</span>
               </button>
             </div>
           </div>
@@ -505,6 +542,32 @@ function PengajuanIzinCutiPage() {
 
           {/* Filter Bar */}
           <div className="bg-card rounded-xl border border-border shadow-xs p-3.5 space-y-3 flex flex-col">
+            {!isSuperadmin && (
+              <div className="flex items-center gap-1.5 pb-2 border-b border-border/70">
+                <button
+                  type="button"
+                  onClick={() => { setScopeTab('unit'); setCurrentPage(1) }}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    scopeTab === 'unit'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Pengajuan Unit ({enrichedLeaves.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setScopeTab('saya'); setCurrentPage(1) }}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    scopeTab === 'saya'
+                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Riwayat Pengajuan Saya ({selfLeavesEnriched.length})
+                </button>
+              </div>
+            )}
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-1 bg-muted p-1 rounded-lg overflow-x-auto flex-nowrap">
                 {updatedTabs.map((tab) => (
@@ -610,18 +673,109 @@ function PengajuanIzinCutiPage() {
               </div>
             </div>
 
-            <div className="sp-table-wrap overflow-x-auto w-full">
-              <table className="w-full text-left border-collapse min-w-[1180px]">
+            {/* Tampilan Kartu Responsif untuk Layar Kecil / HP agar tombol Setujui & Tolak selalu tampil jelas */}
+            <div className="md:hidden divide-y divide-border/70">
+              {tableData.map((row) => (
+                <div key={`card-${row.id}`} className="p-4 flex flex-col gap-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 bg-primary/10 text-primary border border-primary/20">
+                        {row.initials}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-foreground truncate block">{row.name}</span>
+                        <span className="text-[10.5px] text-muted-foreground font-mono block truncate">{row.niy} • {row.unitName || '-'}</span>
+                      </div>
+                    </div>
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${row.statusClass} shrink-0`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${row.statusDot}`}></span>
+                      {row.statusLabel}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${row.jenisClass} border border-border/50`}>
+                      <span className="material-symbols-outlined text-[13px]">{ikonJenis(row.jenis)}</span>
+                      <span>{row.jenis}</span>
+                    </span>
+                    <span className="text-[11px] font-mono text-foreground">{row.periode} • <strong className="text-primary">{row.durasi}</strong></span>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-border/60">
+                    {row.keterangan}
+                  </p>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {isFormCutiEligible(row.jenis) && (
+                      <button
+                        onClick={() => handleViewDocument(row, 'form-cuti')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-semibold cursor-pointer"
+                        type="button"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">picture_as_pdf</span>
+                        <span>Form Cuti (Preview)</span>
+                      </button>
+                    )}
+                    {hasLampiran(row) && (
+                      <button
+                        onClick={() => handleViewDocument(row, 'lampiran')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-secondary text-secondary-foreground border border-border/60 text-xs font-medium cursor-pointer"
+                        type="button"
+                      >
+                        <span className="material-symbols-outlined text-[14px] text-primary">visibility</span>
+                        <span>Lihat Bukti</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => handleDetail(row)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-card border border-border text-xs font-medium text-foreground cursor-pointer ml-auto"
+                      type="button"
+                    >
+                      <span>Detail</span>
+                    </button>
+                  </div>
+
+                  {canApproveLeave && canRoleActOnLeave(state, row) && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        onClick={() => handleOpenApprovalModal(row, 'approve')}
+                        className="flex-1 h-9 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer"
+                        type="button"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">check</span>
+                        <span>Setujui</span>
+                      </button>
+                      <button
+                        onClick={() => handleOpenApprovalModal(row, 'reject')}
+                        className="flex-1 h-9 rounded-lg bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/20 font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer"
+                        type="button"
+                      >
+                        <span className="material-symbols-outlined text-[16px]">close</span>
+                        <span>Tolak</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+              {filtered.length === 0 && (
+                <div className="py-10 text-center text-muted-foreground text-xs">
+                  Tidak ada pengajuan izin &amp; cuti yang sesuai dengan filter.
+                </div>
+              )}
+            </div>
+
+            <div className="sp-table-wrap hidden md:block overflow-x-auto w-full">
+              <table className="w-full text-left border-collapse min-w-[1060px]">
                 <thead className="bg-muted/80 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                   <tr>
-                    <th className="py-3 px-3.5 min-w-[240px]">Pegawai</th>
-                    <th className="py-3 px-3 min-w-[95px] whitespace-nowrap">Unit</th>
-                    <th className="py-3 px-3 min-w-[145px] whitespace-nowrap">Jenis</th>
-                    <th className="py-3 px-3 min-w-[185px] whitespace-nowrap">Periode</th>
-                    <th className="py-3 px-2.5 text-center min-w-[85px] whitespace-nowrap">Durasi</th>
-                    <th className="py-3 px-3 text-center min-w-[140px] whitespace-nowrap">Lampiran</th>
-                    <th className="py-3 px-3 min-w-[210px] whitespace-nowrap">Status &amp; Verifikasi (2-Tahap)</th>
-                    <th className="py-3 px-3.5 text-right min-w-[170px] whitespace-nowrap">{canApproveLeave ? 'Aksi Approval' : 'Aksi'}</th>
+                    <th className="py-3 px-3.5 min-w-[220px]">Pegawai</th>
+                    <th className="py-3 px-2.5 min-w-[90px] whitespace-nowrap">Unit</th>
+                    <th className="py-3 px-2.5 min-w-[135px] whitespace-nowrap">Jenis</th>
+                    <th className="py-3 px-2.5 min-w-[165px] whitespace-nowrap">Periode</th>
+                    <th className="py-3 px-2 text-center min-w-[75px] whitespace-nowrap">Durasi</th>
+                    <th className="py-3 px-2.5 text-center min-w-[135px] whitespace-nowrap">Lampiran</th>
+                    <th className="py-3 px-2.5 min-w-[195px] whitespace-nowrap">Status &amp; Verifikasi (2-Pihak)</th>
+                    <th className="py-3 px-3.5 text-right min-w-[180px] whitespace-nowrap sticky right-0 z-10 bg-muted/95 backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">{canApproveLeave ? 'Aksi Approval' : 'Aksi'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60 text-xs">
@@ -751,8 +905,8 @@ function PengajuanIzinCutiPage() {
                         </div>
                       </td>
 
-                      {/* Aksi Approval */}
-                      <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
+                      {/* Aksi Approval (sticky kanan agar tombol Setujui & Tolak selalu terlihat) */}
+                      <td className="py-3.5 px-3.5 text-right whitespace-nowrap sticky right-0 z-10 bg-card/95 backdrop-blur-xs shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.08)]">
                         <div className="flex items-center justify-end gap-1.5">
                           {canApproveLeave && canRoleActOnLeave(state, row) ? (
                             <>
@@ -760,10 +914,10 @@ function PengajuanIzinCutiPage() {
                                 onClick={() => handleOpenApprovalModal(row, 'approve')}
                                 className="h-7.5 px-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center gap-1 shadow-2xs transition-colors cursor-pointer"
                                 type="button"
-                                title={isSuperadmin ? "Setujui Pengajuan Ini (Superadmin Final)" : "Setujui Pengajuan Ini (Kepala Sekolah - Lanjut Superadmin)"}
+                                title={isSuperadmin ? "Setujui Pengajuan Ini (Superadmin)" : "Setujui Pengajuan Ini (Kepala Sekolah)"}
                               >
                                 <span className="material-symbols-outlined text-[15px]">check</span>
-                                <span>{isSuperadmin ? 'Setujui' : 'Setujui (Lanjut Superadmin)'}</span>
+                                <span>Setujui</span>
                               </button>
                               <button
                                 onClick={() => handleOpenApprovalModal(row, 'reject')}
@@ -975,7 +1129,13 @@ function PengajuanIzinCutiPage() {
                   </h3>
                   <p className="text-[11px] text-muted-foreground">
                     {approvalModal.action === 'approve'
-                      ? (isSuperadmin ? 'Persetujuan Tingkat 2 (Final oleh Superadmin)' : 'Persetujuan Tingkat 1 (Kepala Sekolah - Lanjut Superadmin)')
+                      ? (isSuperadmin
+                          ? (approvalModal.leave.approvalKepsekStatus === 'Disetujui'
+                              ? 'Persetujuan Final Superadmin (Kedua Pihak Setuju)'
+                              : 'Persetujuan Superadmin (Tetap Wajib Disetujui Kepala Sekolah)')
+                          : (approvalModal.leave.approvalSuperadminStatus === 'Disetujui'
+                              ? 'Persetujuan Final Kepala Sekolah (Kedua Pihak Setuju)'
+                              : 'Persetujuan Kepala Sekolah (Menunggu Superadmin)'))
                       : 'Keputusan penolakan izin/cuti pegawai'}
                   </p>
                 </div>
@@ -1112,7 +1272,11 @@ function PengajuanIzinCutiPage() {
                       <span className="material-symbols-outlined text-[13px]">
                         {approvalModal.leave.approvalSuperadminStatus === 'Disetujui' ? 'check_circle' : 'hourglass_empty'}
                       </span>
-                      {approvalModal.action === 'approve' ? 'Menunggu Keputusan Anda' : 'Akan Ditolak'}
+                      {approvalModal.leave.approvalSuperadminStatus === 'Disetujui'
+                        ? 'Disetujui'
+                        : isSuperadmin
+                          ? (approvalModal.action === 'approve' ? 'Menunggu Keputusan Anda' : 'Akan Ditolak')
+                          : (approvalModal.leave.approvalSuperadminStatus || 'Menunggu')}
                     </span>
                   </div>
                 </div>
@@ -1167,7 +1331,11 @@ function PengajuanIzinCutiPage() {
                   {approvalModal.action === 'approve' ? 'check' : 'close'}
                 </span>
                 <span>
-                  {approvalModal.action === 'approve' ? (isSuperadmin ? 'Konfirmasi Setujui (Final)' : 'Konfirmasi Setujui (Lanjut Superadmin)') : 'Konfirmasi Tolak'}
+                  {approvalModal.action === 'approve'
+                    ? (isSuperadmin
+                        ? (approvalModal.leave.approvalKepsekStatus === 'Disetujui' ? 'Konfirmasi Setujui (Final)' : 'Konfirmasi Setujui (Superadmin)')
+                        : (approvalModal.leave.approvalSuperadminStatus === 'Disetujui' ? 'Konfirmasi Setujui (Final)' : 'Konfirmasi Setujui (Kepsek)'))
+                    : 'Konfirmasi Tolak'}
                 </span>
               </button>
             </div>
@@ -1191,6 +1359,7 @@ function PengajuanIzinCutiPage() {
         onSave={handleSaveLeave}
         staffList={staffList}
         units={state.units}
+        selfStaff={isKepsek ? selfStaff : null}
       />
 
       {/* Modal Pratinjau Dokumen Formulir Cuti & Surat Izin Resmi */}

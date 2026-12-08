@@ -338,7 +338,19 @@ function MobileIzinCutiPage() {
   const [mengirim, setMengirim] = useState(false)
   const [viewerDocState, setViewerDocState] = useState({ leave: null, mode: 'auto' })
   const [pengajuanCutiBaru, setPengajuanCutiBaru] = useState(null)
+  const [filterRiwayatStatus, setFilterRiwayatStatus] = useState('semua') // 'semua' | 'menunggu' | 'disetujui' | 'ditolak'
+  const [filterRiwayatKelompok, setFilterRiwayatKelompok] = useState('semua') // 'semua' | 'Cuti' | 'Izin'
   const inputLampiran = useRef(null)
+
+  const daftarRiwayatTersaring = useMemo(() => {
+    return daftar.filter((item) => {
+      if (filterRiwayatStatus === 'menunggu' && !isLeavePending(item.status)) return false
+      if (filterRiwayatStatus === 'disetujui' && !isLeaveApproved(item.status)) return false
+      if (filterRiwayatStatus === 'ditolak' && !isLeaveRejected(item.status)) return false
+      if (filterRiwayatKelompok !== 'semua' && kelompokIzinCuti(item.jenis) !== filterRiwayatKelompok) return false
+      return true
+    })
+  }, [daftar, filterRiwayatStatus, filterRiwayatKelompok])
 
   const durasi = hitungDurasiHari(mulai, selesai)
 
@@ -719,13 +731,59 @@ function MobileIzinCutiPage() {
         <section className="flex flex-col gap-2.5">
           <SectionTitle
             ikon="history"
-            judul="Riwayat Pengajuan"
-            aksi={<span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">{daftar.length} pengajuan</span>}
+            judul="Riwayat Pengajuan Saya"
+            aksi={<span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">{daftarRiwayatTersaring.length} pengajuan</span>}
           />
-          {daftar.length ? (
+          {daftar.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sp-x-scroll">
+                {[
+                  { id: 'semua', label: 'Semua' },
+                  { id: 'menunggu', label: 'Menunggu' },
+                  { id: 'disetujui', label: 'Disetujui' },
+                  { id: 'ditolak', label: 'Ditolak' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFilterRiwayatStatus(opt.id)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-all cursor-pointer ${
+                      filterRiwayatStatus === opt.id
+                        ? 'bg-[var(--sp-min-navy)] text-white'
+                        : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+                <span className="text-slate-300 dark:text-slate-600 px-0.5">|</span>
+                {[
+                  { id: 'semua', label: 'Semua Jenis' },
+                  { id: 'Cuti', label: 'Cuti' },
+                  { id: 'Izin', label: 'Izin' },
+                ].map((opt) => (
+                  <button
+                    key={`grp-${opt.id}`}
+                    type="button"
+                    onClick={() => setFilterRiwayatKelompok(opt.id)}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-all cursor-pointer ${
+                      filterRiwayatKelompok === opt.id
+                        ? 'bg-[var(--sp-min-ice)] text-primary border border-[var(--sp-min-ice-border)]'
+                        : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {daftarRiwayatTersaring.length ? (
             <ul className="flex flex-col gap-2.5">
-              {daftar.map((item) => {
+              {daftarRiwayatTersaring.map((item) => {
                 const detail = jenisIzinCuti(item.jenis)
+                const kepsekSt = item.approvalKepsek?.status || 'Menunggu'
+                const superSt = item.approvalSuperadmin?.status || 'Menunggu'
                 return (
                   <li key={item.id} className="sp-list-card flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2.5">
@@ -741,23 +799,59 @@ function MobileIzinCutiPage() {
                         <span>Disetujui Kepala Sekolah • Menunggu persetujuan Superadmin</span>
                       </p>
                     )}
-                    {(item.status === 'Menunggu' || item.status === 'Menunggu Kepsek') && (
-                      <p className="text-[11px] font-medium text-status-warning-bright bg-status-warning-soft px-3 py-1.5 rounded-xl border border-status-warning-border flex items-center gap-1.5">
-                        <Icon name="hourglass_empty" className="text-[14px] text-status-warning-text shrink-0" />
-                        <span>Menunggu peninjauan &amp; persetujuan Kepala Sekolah</span>
+                    {item.status === 'Menunggu Kepsek' && superSt === 'Disetujui' && (
+                      <p className="text-[11px] font-medium text-primary bg-[var(--sp-min-ice)] px-3 py-1.5 rounded-xl border border-[var(--sp-min-ice-border)] flex items-center gap-1.5">
+                        <Icon name="verified" className="text-[14px] shrink-0" />
+                        <span>Disetujui Superadmin • Menunggu persetujuan Kepala Sekolah</span>
                       </p>
                     )}
+                    {(item.status === 'Menunggu' || (item.status === 'Menunggu Kepsek' && superSt !== 'Disetujui')) && (
+                      <p className="text-[11px] font-medium text-status-warning-bright bg-status-warning-soft px-3 py-1.5 rounded-xl border border-status-warning-border flex items-center gap-1.5">
+                        <Icon name="hourglass_empty" className="text-[14px] text-status-warning-text shrink-0" />
+                        <span>Menunggu peninjauan Kepala Sekolah &amp; Superadmin</span>
+                      </p>
+                    )}
+                    {/* Rincian Persetujuan 2 Pihak (Kepala Sekolah & Superadmin) */}
+                    <div className="p-2.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-[11px] space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                          <Icon name="school" className="text-[13px]" />
+                          <span>Kepala Sekolah:</span>
+                        </span>
+                        <span className={`font-semibold ${
+                          kepsekSt === 'Disetujui' ? 'text-status-success-text' : kepsekSt === 'Ditolak' ? 'text-status-danger-text' : 'text-status-warning-text'
+                        }`}>
+                          {kepsekSt}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--sp-min-line)]">
+                        <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                          <Icon name="shield_person" className="text-[13px]" />
+                          <span>Superadmin:</span>
+                        </span>
+                        <span className={`font-semibold ${
+                          superSt === 'Disetujui' ? 'text-status-success-text' : superSt === 'Ditolak' ? 'text-status-danger-text' : 'text-primary'
+                        }`}>
+                          {superSt}
+                        </span>
+                      </div>
+                      {(item.approvalKepsek?.catatan || item.approvalSuperadmin?.catatan) && (
+                        <div className="pt-1 border-t border-[var(--sp-min-line)] space-y-0.5 text-[10.5px] text-slate-600 dark:text-slate-300 italic">
+                          {item.approvalKepsek?.catatan && (
+                            <p>Kepsek: &ldquo;{item.approvalKepsek.catatan}&rdquo;</p>
+                          )}
+                          {item.approvalSuperadmin?.catatan && (
+                            <p>Superadmin: &ldquo;{item.approvalSuperadmin.catatan}&rdquo;</p>
+                          )}
+                        </div>
+                      )}
+                    </div>
                     {isLeaveApproved(item.status) && (
-                      <div className="text-[11px] font-medium text-status-success-text bg-status-success-soft px-3 py-2 rounded-xl border border-status-success-border space-y-0.5">
+                      <div className="text-[11px] font-medium text-status-success-text bg-status-success-soft px-3 py-2 rounded-xl border border-status-success-border">
                         <div className="flex items-center gap-1.5 font-semibold">
                           <Icon name="check_circle" className="text-[14px] shrink-0" />
                           <span>Disetujui Penuh (Kepala Sekolah &amp; Superadmin)</span>
                         </div>
-                        {(item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan) && (
-                          <p className="text-[10.5px] opacity-90 italic">
-                            Catatan: &ldquo;{item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan}&rdquo;
-                          </p>
-                        )}
                       </div>
                     )}
                     {isLeaveRejected(item.status) && (

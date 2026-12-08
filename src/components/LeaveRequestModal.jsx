@@ -11,7 +11,7 @@ import { uploadLeaveAttachment } from '../services/leaveAttachmentService.js'
 // the admin page.
 const JENIS_OPTIONS = JENIS_FORM
 
-function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
+function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units, selfStaff = null }) {
   const [selectedStaffId, setSelectedStaffId] = useState('')
   const [jenis, setJenis] = useState('')
   const [tanggalMulai, setTanggalMulai] = useState('')
@@ -27,7 +27,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
 
-  const selectedStaff = staffList.find(s => s.id === Number(selectedStaffId))
+  const selectedStaff = selfStaff || staffList.find(s => String(s.id) === String(selectedStaffId))
   const selectedUnit = units.find(u => u.id === selectedStaff?.unitId)
 
   useEffect(() => {
@@ -49,7 +49,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedStaffId('')
+      setSelectedStaffId(selfStaff?.id != null ? String(selfStaff.id) : '')
       setJenis('')
       setTanggalMulai('')
       setTanggalSelesai('')
@@ -57,18 +57,19 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
       setKeterangan('')
       setLampiran(null)
       setTanggalMasukKembali('')
-      setAlamatCuti('')
-      setTelpCuti('')
+      setAlamatCuti(selfStaff?.alamat || '')
+      setTelpCuti(selfStaff?.kontak || '')
       setSubJenisDispensasi('Pernikahan Karyawan')
       setAnakKe('')
       setErrors({})
       setTouched({})
     }
-  }, [isOpen])
+  }, [isOpen, selfStaff])
 
   const validateField = (field, value) => {
     switch (field) {
       case 'selectedStaffId':
+        if (selfStaff) return ''
         if (!value) return 'Pegawai wajib dipilih'
         return ''
       case 'jenis':
@@ -136,8 +137,9 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
   }
 
   const validateAll = () => {
+    const effStaffId = selfStaff?.id ?? selectedStaffId
     const newErrors = {
-      selectedStaffId: validateField('selectedStaffId', selectedStaffId),
+      selectedStaffId: validateField('selectedStaffId', effStaffId),
       jenis: validateField('jenis', jenis),
       tanggalMulai: validateField('tanggalMulai', tanggalMulai),
       tanggalSelesai: validateField('tanggalSelesai', tanggalSelesai),
@@ -158,6 +160,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
 
   const handleSubmit = async () => {
     if (validateAll()) {
+      const effStaffId = selfStaff?.id ?? (Number.isFinite(Number(selectedStaffId)) ? Number(selectedStaffId) : selectedStaffId)
       let fileMeta = {
         lampiran: lampiran?.name || '',
         lampiranUrl: '',
@@ -168,7 +171,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
 
       if (lampiran) {
         const uploadRes = await uploadLeaveAttachment(lampiran, {
-          staffId: Number(selectedStaffId),
+          staffId: effStaffId,
           unitId: selectedStaff?.unitId,
         })
         if (uploadRes.success) {
@@ -183,7 +186,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
       }
 
       const basePengajuan = buildPengajuan({
-        staffId: Number(selectedStaffId),
+        staffId: effStaffId,
         jenis,
         mulai: tanggalMulai,
         selesai: tanggalSelesai,
@@ -244,10 +247,12 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
         <div className="px-6 py-4 border-b border-border flex items-start justify-between bg-muted/30">
           <div>
             <h2 className="text-base font-bold text-foreground tracking-tight">
-              Ajukan Izin Staf (Manual TU)
+              {selfStaff ? 'Ajukan Izin / Cuti Saya' : 'Ajukan Izin Staf (Manual TU)'}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Isi formulir pengajuan izin/cuti untuk pegawai.
+              {selfStaff
+                ? 'Isi formulir pengajuan izin/cuti pribadi Anda. Pengajuan Kepala Sekolah diteruskan ke Superadmin.'
+                : 'Isi formulir pengajuan izin/cuti untuk pegawai.'}
             </p>
           </div>
           <button
@@ -265,23 +270,33 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units }) {
             <label className="text-xs font-semibold text-foreground/90" htmlFor="selectPegawai">
               Nama Pegawai <span className="text-destructive">*</span>
             </label>
-            <div className="relative">
-              <select
-                className={getInputClass('selectedStaffId') + ' pr-10 appearance-none cursor-pointer'}
+            {selfStaff ? (
+              <input
+                className="w-full h-9 px-3 rounded-lg bg-muted/50 border border-input text-xs font-semibold text-foreground focus:outline-none"
                 id="selectPegawai"
-                value={selectedStaffId}
-                onChange={e => handleChange('selectedStaffId', e.target.value)}
-                onBlur={e => handleBlur('selectedStaffId', e.target.value)}
-              >
-                <option value="">Pilih Pegawai</option>
-                {staffList.filter(s => s.status === 'Aktif').map(staff => (
-                  <option key={staff.id} value={staff.id}>
-                    {staff.name} (NIY: {staff.niy})
-                  </option>
-                ))}
-              </select>
-              <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px] pointer-events-none">expand_more</span>
-            </div>
+                type="text"
+                value={`${selfStaff.name} (${selfStaff.role || 'Kepala Sekolah'})`}
+                readOnly
+              />
+            ) : (
+              <div className="relative">
+                <select
+                  className={getInputClass('selectedStaffId') + ' pr-10 appearance-none cursor-pointer'}
+                  id="selectPegawai"
+                  value={selectedStaffId}
+                  onChange={e => handleChange('selectedStaffId', e.target.value)}
+                  onBlur={e => handleBlur('selectedStaffId', e.target.value)}
+                >
+                  <option value="">Pilih Pegawai</option>
+                  {staffList.filter(s => s.status === 'Aktif').map(staff => (
+                    <option key={staff.id} value={staff.id}>
+                      {staff.name} (NIY: {staff.niy})
+                    </option>
+                  ))}
+                </select>
+                <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px] pointer-events-none">expand_more</span>
+              </div>
+            )}
             {errors.selectedStaffId && touched.selectedStaffId && (
               <span className="text-xs text-destructive mt-0.5">{errors.selectedStaffId}</span>
             )}
