@@ -24,7 +24,18 @@ dist-ssr
 *.sln
 *.sw?
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 
+# Artefak debug / sementara
+vite-out.txt
+vite-err.txt
+tmp/
+tmp_tw/
+test-results/
+.kilo/
 # Agent / skill files
 .agent/
 .agents/

@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
 import { extractZonedParts, getTrustedNowOrFallback } from './antiFakeTimeService.js'
+import { createStorageSignedUrl } from '../utils/safeUrl.js'
 
 /**
  * Pemetaan ID unit sekolah ke nama bucket Supabase Storage.
@@ -76,7 +77,7 @@ export async function ensureAttendanceBucket(bucketName) {
     const exists = buckets?.some((b) => b.name === bucketName || b.id === bucketName)
     if (!exists) {
       const { error: createErr } = await supabase.storage.createBucket(bucketName, {
-        public: true,
+        public: false,
         fileSizeLimit: 1048576, // 1MB batas keras, target kompresi < 30KB
         allowedMimeTypes: ['image/webp', 'image/jpeg', 'image/png'],
       })
@@ -320,12 +321,9 @@ export async function uploadAttendanceFacePhoto({
       }
     }
 
-    // 6. Ambil URL publik foto
-    const { data: urlData } = supabase.storage
-      .from(uploadBucket)
-      .getPublicUrl(uploadPath)
-
-    const finalUrl = urlData?.publicUrl || compressed.dataUrl
+    // 6. Ambil signed URL privat foto (fallback ke public URL jika perlu)
+    const resolvedUrl = await createStorageSignedUrl(supabase, uploadBucket, uploadPath)
+    const finalUrl = resolvedUrl || compressed.dataUrl
 
     console.info(
       `[AttendancePhoto] Foto scan wajah ${type} (${staff.name} - ${staff.niy}) berhasil terupload ke '${uploadBucket}/${uploadPath}' [${compressed.sizeKb} KB]`,

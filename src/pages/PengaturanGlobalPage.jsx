@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useSimPres, addActivityLog } from '../store/simPresStore.jsx'
 import { daftarJamKerja } from '../data/jamKerja.js'
 import { loadAllAnnouncements, addAnnouncement, deleteAnnouncement, subscribeAnnouncements } from '../services/announcementService.js'
+import { validateBackupText } from '../utils/validateBackup.js'
 
 const tabs = [
   { id: 'informasi', label: 'Informasi Aplikasi', icon: 'info' },
@@ -269,8 +270,9 @@ function PengaturanGlobalPage() {
     const reader = new FileReader()
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(reader.result)
-        if (!parsed || typeof parsed !== 'object') throw new Error('Format backup tidak valid')
+        const check = validateBackupText(String(reader.result || ''))
+        if (!check.ok) throw new Error(check.error)
+        const parsed = check.data
         if (parsed.staff) localStorage.setItem('simpres.staff', JSON.stringify(parsed.staff))
         if (parsed.units) localStorage.setItem('simpres.units', JSON.stringify(parsed.units))
         if (parsed.leaves) localStorage.setItem('simpres.leaves', JSON.stringify(parsed.leaves))

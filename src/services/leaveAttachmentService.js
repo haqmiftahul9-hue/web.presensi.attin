@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
 import { downloadBlob } from '../utils/download.js'
+import { safeAttachmentUrl, createStorageSignedUrl, resolveReadableStorageUrl } from '../utils/safeUrl.js'
 
 export const LEAVE_BUCKET = 'leave-attachments'
 export const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024 // 5MB
@@ -186,14 +187,11 @@ export async function uploadLeaveAttachment(file, { staffId = 'pegawai', unitId 
         })
 
       if (!error && data?.path) {
-        const { data: urlData } = supabase.storage
-          .from(LEAVE_BUCKET)
-          .getPublicUrl(data.path)
-
-        if (urlData?.publicUrl) {
+        const signedOrPublic = await createStorageSignedUrl(supabase, LEAVE_BUCKET, data.path)
+        if (signedOrPublic) {
           return {
             success: true,
-            url: urlData.publicUrl,
+            url: signedOrPublic,
             fileName: file.name,
             fileSize: file.size,
             fileType: file.type || 'application/octet-stream',
@@ -405,6 +403,10 @@ export function resolveDocumentUrl(leave = {}) {
  */
 export async function downloadAttachmentFile(documentUrl, fileName = 'dokumen_lampiran') {
   if (!documentUrl) return false
+  // Keamanan (OWASP A10): hanya URL tepercaya yang boleh di-fetch / dibuka.
+  const safeUrl = await resolveReadableStorageUrl(supabase, documentUrl)
+  if (!safeUrl) return false
+  documentUrl = safeUrl
   const isSvgData = String(documentUrl).startsWith('data:image/svg+xml')
   const finalName = isSvgData && !String(fileName).toLowerCase().endsWith('.svg')
     ? `${String(fileName).replace(/\.[a-z0-9]+$/i, '')}_surat_bukti.svg`

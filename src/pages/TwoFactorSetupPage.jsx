@@ -1,6 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useSimPres } from '../store/simPresStore.jsx'
 import { toast } from 'react-hot-toast'
+import { secureRandomString } from '../utils/secureRandom.js'
+import { verifyTotpCode, hashBackupCode } from '../utils/totp.js'
+import { supabase } from '../lib/supabaseClient.js'
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+const BACKUP_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 function TwoFactorSetupPage() {
   const { state, dispatch } = useSimPres()
@@ -9,7 +15,7 @@ function TwoFactorSetupPage() {
   const [qrCode, setQrCode] = useState('')
   const [backupCodes, setBackupCodes] = useState([])
   const [verificationCode, setVerificationCode] = useState('')
-  [isLoading, setIsLoading] = useState(false)
+  const [isLoading, setIsLoading] = useState(false)
 
   useEffect(() => {
     generate2FA()
@@ -22,7 +28,7 @@ function TwoFactorSetupPage() {
       const userId = state.currentUser?.id || 0
 
       // Generate secret (simplified - in production use speakeasy)
-      const secret = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15)
+      const secret = secureRandomString(32, BASE32)
       const username = state.currentUser?.username || state.currentUser?.niy || 'user'
       const issuer = 'SIMPEG Attin'
 
@@ -31,7 +37,7 @@ function TwoFactorSetupPage() {
 
       // Generate 8 backup codes
       const codes = Array.from({ length: 8 }, () =>
-        Math.random().toString(36).substring(2, 10).toUpperCase()
+        secureRandomString(8, BACKUP_CHARS)
       )
 
       setSecret(secret)
@@ -47,8 +53,10 @@ function TwoFactorSetupPage() {
   const save2FA = async () => {
     setIsLoading(true)
     try {
-      const token = state.session?.access_token || localStorage.getItem('simpres.token') || ''
-      const userId = state.currentUser?.id || 0
+      const sessionToken = supabase ? (await supabase.auth.getSession())?.data?.session?.access_token : ''
+      const token = sessionToken || state.session?.access_token || ''
+      const userId = state.currentUser?.staffId || state.currentUser?.id || 0
+      const hashedBackupCodes = await Promise.all((backupCodes || []).map((c) => hashBackupCode(c)))
 
       const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets`, {
         method: 'POST',
@@ -59,10 +67,11 @@ function TwoFactorSetupPage() {
           'Prefer': 'return=representation'
         },
         body: JSON.stringify({
-          user_id: userId,
+          user_id: typeof userId === 'number' ? userId : 0,
+          auth_user_id: state.currentUser?.authUid || null,
           secret,
           is_enabled: true,
-          backup_codes: backupCodes
+          backup_codes: hashedBackupCodes
         })
       })
 
@@ -85,7 +94,11 @@ function TwoFactorSetupPage() {
 
     setIsLoading(true)
     try {
-      // Simplified verification - in production compare with TOTP
+      const valid = await verifyTotpCode(secret, verificationCode)
+      if (!valid) {
+        toast.error('Kode verifikasi 6 digit tidak valid atau sudah kedaluwarsa.')
+        return
+      }
       toast.success('Kode verifikasi valid')
       await save2FA()
     } catch (err) {

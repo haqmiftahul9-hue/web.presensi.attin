@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react'
 import { useSimPres } from '../store/simPresStore.jsx'
 import { toast } from 'react-hot-toast'
 import { useNavigate } from 'react-router-dom'
+import { verifyTotpCode, hashBackupCode } from '../utils/totp.js'
+import { supabase } from '../lib/supabaseClient.js'
 
 function TwoFactorVerifyPage() {
   const { state, dispatch } = useSimPres()
@@ -26,11 +28,16 @@ function TwoFactorVerifyPage() {
 
     setIsLoading(true)
     try {
-      const token = state.session?.access_token || localStorage.getItem('simpres.token') || ''
-      const userId = state.currentUser?.id || 0
+      const sessionToken = supabase ? (await supabase.auth.getSession())?.data?.session?.access_token : ''
+      const token = sessionToken || state.session?.access_token || ''
+      const authUid = state.currentUser?.authUid || ''
+      const userId = state.currentUser?.staffId || state.currentUser?.id || 0
+      const filter = authUid
+        ? `auth_user_id=eq.${encodeURIComponent(authUid)}`
+        : `user_id=eq.${encodeURIComponent(userId)}`
 
       // Cek 2FA secret tersimpan
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets?user_id=eq.${userId}&is_enabled=eq.true`, {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets?${filter}&is_enabled=eq.true`, {
         headers: {
           'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
           'Authorization': `Bearer ${token}`,
@@ -44,7 +51,12 @@ function TwoFactorVerifyPage() {
         return
       }
 
-      // Simplified verification - in production validate TOTP
+      const valid = await verifyTotpCode(data[0].secret, code)
+      if (!valid) {
+        toast.error('Kode 2FA tidak valid atau sudah kedaluwarsa.')
+        return
+      }
+
       toast.success('Verifikasi 2FA berhasil')
       navigate(from, { replace: true })
     } catch (err) {
@@ -62,10 +74,15 @@ function TwoFactorVerifyPage() {
 
     setIsLoading(true)
     try {
-      const token = state.session?.access_token || localStorage.getItem('simpres.token') || ''
-      const userId = state.currentUser?.id || 0
+      const sessionToken = supabase ? (await supabase.auth.getSession())?.data?.session?.access_token : ''
+      const token = sessionToken || state.session?.access_token || ''
+      const authUid = state.currentUser?.authUid || ''
+      const userId = state.currentUser?.staffId || state.currentUser?.id || 0
+      const filter = authUid
+        ? `auth_user_id=eq.${encodeURIComponent(authUid)}`
+        : `user_id=eq.${encodeURIComponent(userId)}`
 
-      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets?user_id=eq.${userId}`, {
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets?${filter}`, {
         headers: {
           'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
           'Authorization': `Bearer ${token}`,
@@ -74,12 +91,14 @@ function TwoFactorVerifyPage() {
       const data = await res.json()
 
       if (data && data[0]) {
-        const codes = data[0].backup_codes || []
-        const index = codes.indexOf(backupCode.toUpperCase())
+        const codes = Array.isArray(data[0].backup_codes) ? [...data[0].backup_codes] : []
+        const hashedInput = await hashBackupCode(backupCode)
+        let index = codes.indexOf(hashedInput)
+        if (index < 0) index = codes.indexOf(backupCode.trim().toUpperCase())
         if (index >= 0) {
           // Hapus kode cadangan yang sudah digunakan
           codes.splice(index, 1)
-          await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets?user_id=eq.${userId}`, {
+          await fetch(`${import.meta.env.VITE_SUPABASE_URL}/rest/v1/two_factor_secrets?${filter}`, {
             method: 'PATCH',
             headers: {
               'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,

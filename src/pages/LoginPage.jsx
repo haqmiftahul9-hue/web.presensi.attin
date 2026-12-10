@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ThemeToggle } from '../components/ui/ThemeToggle.jsx'
 import { AppearanceSettings } from '../components/ui/AppearanceSettings.jsx'
+import { checkServerLoginLockout } from '../services/authService.js'
 import {
   useSimPres,
   performLogin,
@@ -92,6 +93,16 @@ function useLoginController() {
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
 
+    const srvLock = await checkServerLoginLockout(identifier)
+    if (srvLock.locked) {
+      const lockedUntil = Date.now() + Math.max(1, srvLock.remainingSeconds) * 1000
+      const next = { count: Math.max(5, srvLock.failedCount || 5), lockedUntil }
+      setLoginAttempts(next)
+      try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
+      toast.error(`Akun terkunci oleh server. Coba lagi dalam ${srvLock.remainingSeconds} detik.`)
+      return
+    }
+
     const result = await performLogin({
       state,
       dispatch,
@@ -108,6 +119,12 @@ function useLoginController() {
       setIsNavigating(true)
       toast.success('Login berhasil')
       navigate(result.path, { replace: true })
+    } else if (result.locked) {
+      const waitMs = Math.max(60, Number(result.remainingSeconds || 300)) * 1000
+      const next = { count: 5, lockedUntil: Date.now() + waitMs }
+      setLoginAttempts(next)
+      try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
+      toast.error(result.error || 'Terlalu banyak percobaan. Akun terkunci 5 menit.')
     } else {
       const count = (loginAttempts.count || 0) + 1
       const lockedUntil = count >= 5 ? Date.now() + 5 * 60 * 1000 : 0

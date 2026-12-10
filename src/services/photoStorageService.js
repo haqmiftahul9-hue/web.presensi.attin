@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
+import { createStorageSignedUrl } from '../utils/safeUrl.js'
 
 export const AVATAR_BUCKET = 'avatars'
 
@@ -27,7 +28,7 @@ export async function ensureAvatarBucket() {
     const exists = buckets?.some((b) => b.name === AVATAR_BUCKET || b.id === AVATAR_BUCKET)
     if (!exists) {
       await supabase.storage.createBucket(AVATAR_BUCKET, {
-        public: true,
+        public: false,
         fileSizeLimit: 2 * 1024 * 1024,
         allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
       })
@@ -87,12 +88,9 @@ export async function uploadStaffPhoto(staff, fileOrDataUrl) {
         })
 
       if (!error && data?.path) {
-        const { data: urlData } = supabase.storage
-          .from(AVATAR_BUCKET)
-          .getPublicUrl(data.path)
-
-        if (urlData?.publicUrl) {
-          return urlData.publicUrl
+        const resolvedUrl = await createStorageSignedUrl(supabase, AVATAR_BUCKET, data.path)
+        if (resolvedUrl) {
+          return resolvedUrl
         }
       } else if (error) {
         console.warn('Penyimpanan foto ke Supabase Storage gagal, memakai fallback lokal:', error.message)

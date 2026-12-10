@@ -14,6 +14,7 @@ import {
   downloadAttachmentFile,
 } from '../services/leaveAttachmentService.js'
 import DocumentViewerModal from './DocumentViewerModal.jsx'
+import { safeAttachmentUrl } from '../utils/safeUrl.js'
 import { useSimPresOptional, selectCurrentUserRole, ROLE_SUPERADMIN, canRoleActOnLeave } from '../store/simPresStore.jsx'
 
 /** Nama berkas lampiran yang ditampilkan ke approver. */
@@ -434,7 +435,7 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
                             <span>Lihat Bukti</span>
                           </button>
                           <button
-                            onClick={() => window.open(docUrl, '_blank', 'noopener,noreferrer')}
+                            onClick={() => { const safe = safeAttachmentUrl(docUrl); if (safe) window.open(safe, '_blank', 'noopener,noreferrer') }}
                             className="h-8 px-3 rounded-lg bg-card hover:bg-muted border border-border text-foreground font-semibold text-xs shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                             type="button"
                             title="Buka berkas di tab baru"

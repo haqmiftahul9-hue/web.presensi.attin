@@ -11,6 +11,8 @@ import autoTable from 'jspdf-autotable'
 import { downloadBlob } from '../utils/download.js'
 import { getPeriodeInfo } from '../utils/periodFormatter.js'
 import { getBarisTandaTangan } from '../utils/laporanSignature.js'
+import { escapeHtml } from '../utils/escapeHtml.js'
+import { safeAttachmentUrl } from '../utils/safeUrl.js'
 
 const statusStyles = {
   good: 'bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
@@ -187,11 +189,11 @@ function buildBlokTandaTanganHtml(baris, tanggalCetak) {
     <div class="signature-block">
       <div class="signature-row">
         <div class="signature-cell"></div>
-        <div class="signature-cell">Pariaman, ${tanggalCetak}</div>
+        <div class="signature-cell">Pariaman, ${escapeHtml(tanggalCetak)}</div>
       </div>
       <div class="signature-row">
-        <div class="signature-cell signature-jabatan">${baris.baris2.kiri}</div>
-        <div class="signature-cell signature-jabatan">${baris.baris2.kanan}</div>
+        <div class="signature-cell signature-jabatan">${escapeHtml(baris.baris2.kiri)}</div>
+        <div class="signature-cell signature-jabatan">${escapeHtml(baris.baris2.kanan)}</div>
       </div>
       <div class="signature-row">
         <div class="signature-cell signature-space"></div>
@@ -199,12 +201,12 @@ function buildBlokTandaTanganHtml(baris, tanggalCetak) {
       </div>
       <div class="signature-row">
         <div class="signature-cell">
-          <div class="signature-jabatan">${baris.jabatan.kiri}</div>
-          <div class="signature-nama">${baris.nama.kiri}</div>
+          <div class="signature-jabatan">${escapeHtml(baris.jabatan.kiri)}</div>
+          <div class="signature-nama">${escapeHtml(baris.nama.kiri)}</div>
         </div>
         <div class="signature-cell">
-          <div class="signature-jabatan">${baris.jabatan.kanan}</div>
-          <div class="signature-nama">${baris.nama.kanan}</div>
+          <div class="signature-jabatan">${escapeHtml(baris.jabatan.kanan)}</div>
+          <div class="signature-nama">${escapeHtml(baris.nama.kanan)}</div>
         </div>
       </div>
     </div>
@@ -2200,11 +2202,11 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
                 ${data.map((row, i) => `
                   <tr>
                     <td>${i + 1}</td>
-                    <td>${row.name}</td>
-                    <td>${row.niy}</td>
-                    <td>${row.unit}</td>
-                    <td>${row.periode}</td>
-                    <td>${row.jamKerja || '-'}</td>
+                    <td>${escapeHtml(row.name)}</td>
+                    <td>${escapeHtml(row.niy)}</td>
+                    <td>${escapeHtml(row.unit)}</td>
+                    <td>${escapeHtml(row.periode)}</td>
+                    <td>${escapeHtml(row.jamKerja || '-')}</td>
                     <td>${row.totalHariKerja}</td>
                     <td>${row.hadir}</td>
                     <td>${row.tepatWaktu}</td>
@@ -2239,14 +2241,14 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
                 ${data.map((row, i) => `
                   <tr>
                     <td>${i + 1}</td>
-                    <td>${row.name}</td>
-                    <td>${row.niy}</td>
-                    <td>${row.unit}</td>
-                    <td>${row.jenis}</td>
-                    <td>${row.tanggalMulai}</td>
-                    <td>${row.tanggalSelesai}</td>
-                    <td>${row.durasi}</td>
-                    <td>${row.status}</td>
+                    <td>${escapeHtml(row.name)}</td>
+                    <td>${escapeHtml(row.niy)}</td>
+                    <td>${escapeHtml(row.unit)}</td>
+                    <td>${escapeHtml(row.jenis)}</td>
+                    <td>${escapeHtml(row.tanggalMulai)}</td>
+                    <td>${escapeHtml(row.tanggalSelesai)}</td>
+                    <td>${escapeHtml(row.durasi)}</td>
+                    <td>${escapeHtml(row.status)}</td>
                   </tr>
                 `).join('')}
               </tbody>
@@ -2259,7 +2261,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
           <!DOCTYPE html>
           <html>
           <head>
-            <title>${reportTitle}</title>
+            <title>${escapeHtml(reportTitle)}</title>
             <style>
               * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
               body { padding: 20px; font-size: 11px; color: #1e293b; }
@@ -2294,17 +2296,17 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
           </head>
           <body>
             <div class="header">
-              ${logoUrl ? `<img src="${logoUrl}" alt="Logo Unit" class="logo-img" />` : `<div class="logo-box">ATTIN</div>`}
+              ${/^(https?:\/\/|data:image\/|blob:|\/(?!\/))/i.test(String(logoUrl || '').trim()) ? `<img src="${escapeHtml(String(logoUrl).trim())}" alt="Logo Unit" class="logo-img" />` : `<div class="logo-box">ATTIN</div>`}
               <div class="header-text">
-                <div class="org-name">${yayasanInfo.nama.toUpperCase()}</div>
-                <div class="unit-name">${unitDisplay.toUpperCase()}</div>
-                <div class="address">${yayasanInfo.alamat} • Telp/WA: ${yayasanInfo.kontak} • Email: ${yayasanInfo.email}</div>
+                <div class="org-name">${escapeHtml(yayasanInfo.nama.toUpperCase())}</div>
+                <div class="unit-name">${escapeHtml(unitDisplay.toUpperCase())}</div>
+                <div class="address">${escapeHtml(yayasanInfo.alamat)} • Telp/WA: ${escapeHtml(yayasanInfo.kontak)} • Email: ${escapeHtml(yayasanInfo.email)}</div>
               </div>
             </div>
-            <div class="title">${judulLaporan}</div>
-            <div class="subtitle">${periodDisplay}</div>
-            <div class="info-row"><span class="info-label">Unit Laporan:</span> <span>${unitDisplay}</span></div>
-            <div class="info-row"><span class="info-label">Periode Laporan:</span> <span>${periodDisplay}</span></div>
+            <div class="title">${escapeHtml(judulLaporan)}</div>
+            <div class="subtitle">${escapeHtml(periodDisplay)}</div>
+            <div class="info-row"><span class="info-label">Unit Laporan:</span> <span>${escapeHtml(unitDisplay)}</span></div>
+            <div class="info-row"><span class="info-label">Periode Laporan:</span> <span>${escapeHtml(periodDisplay)}</span></div>
             <div class="info-row"><span class="info-label">Tanggal Cetak:</span> <span>${dateStr}</span></div>
             ${tableHtml}
             ${footerHtml}
@@ -3303,8 +3305,8 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
                             <button
                               type="button"
                               onClick={() => {
-                                if (/^(https?:|data:|blob:)/i.test(String(row.lampiran))) {
-                                  window.open(String(row.lampiran), '_blank', 'noopener,noreferrer')
+                                if (safeAttachmentUrl(String(row.lampiran))) {
+                                  window.open(safeAttachmentUrl(String(row.lampiran)), '_blank', 'noopener,noreferrer')
                                 } else {
                                   setSelectedLeave(row); setShowLeaveDetail(true)
                                 }

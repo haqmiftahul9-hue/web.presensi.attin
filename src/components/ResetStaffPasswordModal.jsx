@@ -1,10 +1,12 @@
 import { useState } from 'react'
 
+import { secureRandomInt } from '../utils/secureRandom.js'
+
 function generateRandomPassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'
   let pass = ''
   for (let i = 0; i < 8; i++) {
-    pass += chars.charAt(Math.floor(Math.random() * chars.length))
+    pass += chars.charAt(secureRandomInt(chars.length))
   }
   return `Attin@${pass}`
 }

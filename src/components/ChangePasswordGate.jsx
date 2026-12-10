@@ -12,6 +12,7 @@ import {
 } from '../store/simPresStore.jsx'
 import { useNavigate } from 'react-router-dom'
 import Icon from './Icon.jsx'
+import { signInWithSupabase, updateSupabasePassword } from '../services/authService.js'
 
 const LABEL_CLASS = 'text-[10px] font-semibold text-foreground uppercase tracking-wider'
 const ERROR_CLASS = 'animate-sp-rise text-[10px] font-medium text-destructive'
@@ -97,7 +98,7 @@ function ChangePasswordGate() {
     navigate('/login', { replace: true })
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
 
     const localErrors = {}
@@ -116,6 +117,21 @@ function ChangePasswordGate() {
     }
 
     setError(null)
+    if (currentUser?.supabaseAuthenticated) {
+      const reauth = await signInWithSupabase({
+        identifier: currentUser.email || currentUser.username || currentUser.niy,
+        password: currentPassword,
+      })
+      if (!reauth.ok) {
+        setError('Kata sandi lama tidak sesuai atau sesi server berakhir.')
+        return
+      }
+      const srv = await updateSupabasePassword(newPassword)
+      if (!srv.ok && !srv.skipped) {
+        setError(srv.error || 'Gagal memperbarui kata sandi pada server.')
+        return
+      }
+    }
     dispatch({ type: 'CHANGE_PASSWORD', payload: { account: currentUser, password: newPassword } })
     setNotice('Kata sandi berhasil diperbarui. Gunakan kata sandi baru untuk login berikutnya.')
     setCurrentPassword('')

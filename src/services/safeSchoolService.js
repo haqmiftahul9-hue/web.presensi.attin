@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
+import { secureRandomInt } from '../utils/secureRandom.js'
 import {
   DEFAULT_SAFE_SCHOOL_LOCATIONS,
   INITIAL_SAFE_SCHOOL_REPORTS,
@@ -50,7 +51,7 @@ export function generateTicketCode(existingTickets = []) {
   for (let attempt = 0; attempt < 50; attempt++) {
     let suffix = ''
     for (let i = 0; i < 4; i++) {
-      suffix += chars[Math.floor(Math.random() * chars.length)]
+      suffix += chars[secureRandomInt(chars.length)]
     }
     const code = `SA-${year}-${suffix}`
     if (!used.has(code)) return code

@@ -17,6 +17,8 @@ import {
   getFormCutiFileName,
 } from '../utils/generateFormCutiPDF.js'
 import { useSimPresOptional } from '../store/simPresStore.jsx'
+import { safeAttachmentUrl, resolveReadableStorageUrl } from '../utils/safeUrl.js'
+import { supabase } from '../lib/supabaseClient.js'
 
 const A4_WIDTH = 595
 const A4_MIN_HEIGHT = 842
@@ -41,6 +43,7 @@ function DocumentViewerModal({ isOpen, onClose, leave, mode = 'auto' }) {
   const [containerWidth, setContainerWidth] = useState(540)
   const [formHeight, setFormHeight] = useState(A4_MIN_HEIGHT)
   const [downloading, setDownloading] = useState(false)
+  const [signedDocUrl, setSignedDocUrl] = useState('')
   const [activeDocType, setActiveDocType] = useState(() => resolvedDefaultTab)
 
   const containerRef = useRef(null)
@@ -82,6 +85,20 @@ function DocumentViewerModal({ isOpen, onClose, leave, mode = 'auto' }) {
     ro.observe(el)
     return () => ro.disconnect()
   }, [isOpen, activeDocType])
+
+  // Segarkan signed URL dari bucket privat saat pratinjau lampiran dibuka
+  useEffect(() => {
+    let active = true
+    setSignedDocUrl('')
+    if (!isOpen || activeDocType !== 'lampiran' || !leave) return undefined
+    const raw = resolveDocumentUrl(leave)
+    if (raw && /^https:/i.test(raw)) {
+      resolveReadableStorageUrl(supabase, raw).then((resolved) => {
+        if (active && resolved) setSignedDocUrl(resolved)
+      })
+    }
+    return () => { active = false }
+  }, [isOpen, activeDocType, leave])
 
   // Pastikan spinner pada iframe PDF eksternal tidak menggantung bila browser mobile tidak memicu onLoad
   useEffect(() => {
@@ -139,7 +156,8 @@ function DocumentViewerModal({ isOpen, onClose, leave, mode = 'auto' }) {
   const fileName = getAttachmentName(leave) || 'surat_pengajuan_izin.pdf'
   const fileSize = leave.lampiranUkuran || leave.lampiran_ukuran || null
   const urlAsli = getAttachmentUrl(leave)
-  const documentUrl = resolveDocumentUrl(leave)
+  const rawDocumentUrl = resolveDocumentUrl(leave)
+  const documentUrl = signedDocUrl || rawDocumentUrl
   const isSvg = documentUrl.startsWith('data:image/svg+xml') || documentUrl.endsWith('.svg')
   const isPdf = !isSvg && (isPdfDocument(documentUrl) || (isPdfDocument(fileName) && !documentUrl.startsWith('data:image/')))
   const isImage = isSvg || isImageDocument(documentUrl) || (isImageDocument(fileName) && !isPdf)
@@ -177,14 +195,15 @@ function DocumentViewerModal({ isOpen, onClose, leave, mode = 'auto' }) {
     } catch (err) {
       console.error('Gagal mengunduh dokumen:', err)
       if (!isFormCutiMode) {
-        window.open(documentUrl, '_blank', 'noopener,noreferrer')
+        const safe = safeAttachmentUrl(documentUrl)
+        if (safe) window.open(safe, '_blank', 'noopener,noreferrer')
       }
     } finally {
       setDownloading(false)
     }
   }
 
-  const handleOpenExternal = () => {
+  const handleOpenExternal = async () => {
     if (isFormCutiMode) {
       const blob = new Blob([formPreviewHtml], { type: 'text/html;charset=utf-8' })
       const url = URL.createObjectURL(blob)
@@ -192,7 +211,8 @@ function DocumentViewerModal({ isOpen, onClose, leave, mode = 'auto' }) {
       setTimeout(() => URL.revokeObjectURL(url), 10000)
       return
     }
-    window.open(documentUrl, '_blank', 'noopener,noreferrer')
+    const safeDoc = (await resolveReadableStorageUrl(supabase, documentUrl)) || safeAttachmentUrl(documentUrl)
+    if (safeDoc) window.open(safeDoc, '_blank', 'noopener,noreferrer')
   }
 
   return (

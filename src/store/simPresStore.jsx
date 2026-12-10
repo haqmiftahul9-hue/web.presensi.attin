@@ -21,6 +21,15 @@ import {
   barisKeLeave, subscribeLeavesRealtime,
 } from '../services/leaveService.js'
 import { getPeriodeInfo } from '../utils/periodFormatter.js'
+import { stripCredentialSecrets } from '../utils/passwordHash.js'
+import {
+  isStrictSupabaseAuthEnabled,
+  signInWithSupabase,
+  restoreSupabaseSession,
+  updateSupabasePassword,
+  signOutSupabase,
+  subscribeSupabaseAuthState,
+} from '../services/authService.js'
 import {
   INITIAL_CLASSES,
   INITIAL_SUBJECTS,
@@ -748,7 +757,12 @@ export function readPersistedItem(key, fallback) {
 export function writePersistedItem(key, value) {
   if (typeof window === 'undefined') return
   try {
-    window.localStorage.setItem(key, JSON.stringify(value))
+    // OWASP A02: kata sandi tidak pernah ditulis sebagai teks biasa ke localStorage.
+    const safeValue =
+      key === PERSISTED_USER_ACCOUNTS_KEY || key === PERSISTED_ADMIN_USERS_KEY
+        ? stripCredentialSecrets(value)
+        : value
+    window.localStorage.setItem(key, JSON.stringify(safeValue))
   } catch {
     /* storage full / disabled */
   }
@@ -2947,8 +2961,11 @@ function writeStoredSession(session, remember) {
   if (typeof window === 'undefined') return
   clearStoredSession()
   try {
+    const safeSession = session?.user
+      ? { ...session, user: stripCredentialSecrets(sanitizeSessionUser(session.user)) }
+      : session
     const store = remember ? window.localStorage : window.sessionStorage
-    store.setItem(AUTH_SESSION_KEY, JSON.stringify(session))
+    store.setItem(AUTH_SESSION_KEY, JSON.stringify(safeSession))
   } catch { /* storage penuh / diblokir: sesi tetap jalan di memori */ }
 }
 
@@ -3223,7 +3240,7 @@ export function validatePasswordChange(state, { currentPassword, newPassword, co
     return { ok: false, error: `Kata sandi baru minimal ${selectMinPasswordLength(state)} karakter.` }
   }
   if (newPassword === currentPassword) return { ok: false, error: AUTH_ERRORS.PASSWORD_SAME }
-  if (currentPassword !== (account.password || account.niy || INITIAL_ACCOUNT_PASSWORD)) {
+  if (!account.supabaseAuthenticated && currentPassword !== (account.password || account.niy || INITIAL_ACCOUNT_PASSWORD)) {
     return { ok: false, error: AUTH_ERRORS.WRONG_PASSWORD }
   }
   return { ok: true }
@@ -3264,20 +3281,49 @@ export async function performLogin({ state, dispatch, identifier, password, reme
   dispatch({ type: 'LOGIN_START' })
   await new Promise((resolve) => setTimeout(resolve, LOGIN_LATENCY_MS))
 
-  const result = authenticateCredentials(state, identifier, password)
+  const remote = await signInWithSupabase({ identifier, password })
+  let result
+  if (remote.ok) {
+    result = { ok: true, user: remote.user }
+  } else if (remote.locked || (isStrictSupabaseAuthEnabled() && !remote.ok)) {
+    result = {
+      ok: false,
+      error: remote.error || 'Autentikasi server wajib melalui Supabase Auth.',
+      code: remote.code || 'AUTH_SERVER_REQUIRED',
+      locked: Boolean(remote.locked),
+      remainingSeconds: Number(remote.remainingSeconds || 0),
+    }
+  } else if (!remote.notProvisioned && remote.code && remote.code !== 'AKUN_TIDAK_DITEMUKAN') {
+    result = {
+      ok: false,
+      error: remote.error || AUTH_ERRORS.WRONG_PASSWORD,
+      code: remote.code,
+    }
+  } else {
+    result = authenticateCredentials(state, identifier, password)
+  }
+
   if (!result.ok) {
     dispatch({ type: 'LOGIN_FAILURE', payload: result.error, code: result.code })
-    return { ok: false, error: result.error, code: result.code }
+    return {
+      ok: false,
+      error: result.error,
+      code: result.code,
+      locked: Boolean(result.locked),
+      remainingSeconds: Number(result.remainingSeconds || 0),
+    }
   }
 
   const user = result.user
-  // User mobile (Guru/Pegawai, Kepala Sekolah) selalu persisten sampai logout
-  // eksplisit agar tidak perlu login ulang. Akun portal (Superadmin/Admin
-  // Unit/Petugas) tidak pernah disimpan ke localStorage.
-  const mobileSession = isMobileSessionRole(user.role)
+  const role = normalisasiRole(user.role)
+  if (!roleDikenal(role) || !state.permissionMatrix?.[role]) {
+    dispatch({ type: 'LOGIN_FAILURE', payload: AUTH_ERRORS.ROLE_UNAVAILABLE, code: 'ROLE_TIDAK_TERSEDIA' })
+    return { ok: false, error: AUTH_ERRORS.ROLE_UNAVAILABLE, code: 'ROLE_TIDAK_TERSEDIA' }
+  }
+
+  const mobileSession = isMobileSessionRole(role)
   const effectiveRemember = mobileSession ? true : false
 
-  // Path dihitung dari state pasca-login, bukan state lama yang currentUser-nya null.
   const loggedInState = { ...state, currentUser: user, isAuthenticated: true, selectedUnitId: initialUnitScope(user) }
   const path = resolvePostLoginPath(loggedInState, user, requestedPath)
 
@@ -3298,11 +3344,16 @@ export async function performLogin({ state, dispatch, identifier, password, reme
 }
 
 export function performLogout(dispatch) {
+  void signOutSupabase()
   clearStoredSession()
   dispatch({ type: 'LOGOUT' })
 }
 
 function initWithStoredSession(state) {
+  // Dalam mode Supabase Auth ketat, sesi lokal tanpa JWT Supabase tidak dipercaya.
+  if (isStrictSupabaseAuthEnabled()) {
+    return { ...state, currentUser: null, isAuthenticated: false }
+  }
   const stored = readStoredSession()
   if (!stored?.user) return state
 
@@ -3354,6 +3405,29 @@ function attendanceSource(state) {
 
 export function SimPresProvider({ children }) {
   const [state, dispatch] = useReducer(simPresReducer, initialState, initWithStoredSession)
+
+  // Pulihkan sesi JWT Supabase Auth yang valid dari server (profil & role otoritatif).
+  useEffect(() => {
+    let active = true
+    restoreSupabaseSession().then((restored) => {
+      if (!active || !restored?.user) return
+      const mobile = isMobileSessionRole(restored.user.role)
+      dispatch({ type: 'LOGIN_SUCCESS', payload: { user: restored.user, remember: mobile } })
+    })
+    const unsubscribe = subscribeSupabaseAuthState((event, user) => {
+      if (!active) return
+      if (event === 'SIGNED_OUT') {
+        clearStoredSession()
+        dispatch({ type: 'LOGOUT' })
+      } else if (event === 'SIGNED_IN' && user) {
+        dispatch({ type: 'LOGIN_SUCCESS', payload: { user, remember: isMobileSessionRole(user.role) } })
+      }
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
 
   // Sinkronisasi otomatis antar-tab saat admin mengubah koordinat/unit/pengaturan
   useEffect(() => {
