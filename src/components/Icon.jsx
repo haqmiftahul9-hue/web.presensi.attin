@@ -177,6 +177,9 @@ const PATHS = {
   groups: <><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0" /><circle cx="16.5" cy="9.5" r="2.2" /><path d="M16 14.5a4.5 4.5 0 0 1 4.5 5" /></>,
   picture_as_pdf: <><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" /><path d="M8.5 13h2a1.5 1.5 0 0 1 0 3h-2v-3zm0 3v2.5" /><path d="M13 13v5.5" /></>,
   table_rows: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9.5h18M3 14.5h18M9.5 9.5V20" /></>,
+  table_view: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M3 14.5h18M9 9.5V20M15 9.5V20" /></>,
+  where_to_vote: <><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" /><path d="m9.2 10.2 2 2 3.8-4" /></>,
+  schedule_send: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 1.5" /><path d="M16 16l5 5M21 16l-5 5" /></>,
   view_agenda: <><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /></>,
 }
 
