@@ -1,60 +1,82 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import * as XLSX from 'xlsx'
-import { jsPDF } from 'jspdf'
-import autoTable from 'jspdf-autotable'
 import {
   useSimPres,
   selectScopedGateDutySchedules,
+  selectScopedGateDutyAttendances,
   selectScopedGateDutyLogs,
-  selectScopedStudents,
-  selectScopedClasses,
   selectVisibleUnits,
   selectActiveUnitId,
   selectCurrentUser,
   selectCurrentUserRole,
   selectSelfStaff,
+  selectUnitGateDutySettings,
+  selectCanManageGateDuty,
   hasPermission,
   addActivityLog,
   ALL_UNITS,
 } from '../store/simPresStore.jsx'
-import { DAYS_OF_WEEK, GATE_LOG_TYPES, GATE_SHIFT_OPTIONS } from '../data/academicStudentSeed.js'
+import {
+  DAYS_OF_WEEK,
+  GATE_LOG_TYPES,
+  GATE_SHIFT_OPTIONS,
+  GATE_DUTY_DEFAULT_START_TIME,
+  GATE_DUTY_CUTOFF_TIME,
+  GATE_QUICK_LOG_PRESETS,
+} from '../data/academicStudentSeed.js'
 import { newRecordId } from '../services/schoolModulesService.js'
+import { extractZonedParts } from '../services/antiFakeTimeService.js'
+import {
+  GATE_RECAP_PERIODS,
+  buildUnitGateDutyRecap,
+  exportUnitGateDutyPdf,
+  exportUnitGateDutyExcel,
+  formatTanggalShort,
+} from '../services/gateDutyRecapService.js'
 
 function PiketGerbangPage() {
   const { state, dispatch } = useSimPres()
   const schedules = selectScopedGateDutySchedules(state)
+  const attendances = selectScopedGateDutyAttendances(state)
   const logs = selectScopedGateDutyLogs(state)
-  const students = selectScopedStudents(state)
-  const classes = selectScopedClasses(state)
   const visibleUnits = selectVisibleUnits(state)
   const activeUnitId = selectActiveUnitId(state)
   const currentUser = selectCurrentUser(state)
   const currentRole = selectCurrentUserRole(state)
   const selfStaff = selectSelfStaff(state)
 
-  const canManageSchedule = hasPermission(state, currentRole, 'piketGerbang', 'edit') || hasPermission(state, currentRole, 'piketGerbang', 'delete')
+  const canManageSchedule =
+    selectCanManageGateDuty(state) ||
+    hasPermission(state, currentRole, 'piketGerbang', 'edit') ||
+    hasPermission(state, currentRole, 'piketGerbang', 'delete')
+
   const defaultUnitId = activeUnitId !== ALL_UNITS ? activeUnitId : (visibleUnits[0]?.id || 'sd')
+  const unitObj = useMemo(
+    () => (state.units || []).find((u) => u.id === defaultUnitId) || null,
+    [state.units, defaultUnitId],
+  )
+  const unitSettings = selectUnitGateDutySettings(state, defaultUnitId)
 
-  const [tab, setTab] = useState('pencatatan') // 'pencatatan' | 'jadwal' | 'rekap'
+  const zonedToday = useMemo(() => extractZonedParts(Date.now(), 'WIB'), [])
+  const [tab, setTab] = useState('rekap') // 'rekap' | 'jadwal' | 'pencatatan'
 
-  // Form Jadwal Piket (mendukung multi-hari, misal >3x dalam seminggu)
+  // Form Jadwal Piket (Multi-hari, batas maksimal 07:15 WIB tanpa toleransi)
   const [showScheduleModal, setShowScheduleModal] = useState(false)
   const [editingSchedule, setEditingSchedule] = useState(null)
   const [schForm, setSchForm] = useState({
     unitId: defaultUnitId,
     staffId: '',
-    selectedDays: [1],
+    selectedDays: [1, 3, 5],
     shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:45',
+    startTime: GATE_DUTY_DEFAULT_START_TIME,
+    endTime: GATE_DUTY_CUTOFF_TIME,
     notes: '',
   })
 
-  // Form Log Piket Harian
+  // Form Log Kejadian Gerbang (Opsional)
   const [logForm, setLogForm] = useState({
     unitId: defaultUnitId,
-    logDate: new Date().toISOString().slice(0, 10),
+    logDate: zonedToday.tanggalISO,
     logType: 'Siswa Terlambat',
     studentId: '',
     lateMinutes: 10,
@@ -62,33 +84,77 @@ function PiketGerbangPage() {
     followUp: '',
   })
 
-  // Filter Rekap
-  const [filterStartDate, setFilterStartDate] = useState('')
-  const [filterEndDate, setFilterEndDate] = useState('')
-  const [filterClassId, setFilterClassId] = useState('all')
-  const [filterType, setFilterType] = useState('all')
+  // Filter Rekap (Harian / Bulanan / Rentang Tanggal)
+  const [periodType, setPeriodType] = useState('daily')
+  const [filterDate, setFilterDate] = useState(zonedToday.tanggalISO)
+  const [filterMonth, setFilterMonth] = useState(zonedToday.tanggalISO.slice(0, 7))
+  const [filterStartDate, setFilterStartDate] = useState(`${zonedToday.tanggalISO.slice(0, 7)}-01`)
+  const [filterEndDate, setFilterEndDate] = useState(zonedToday.tanggalISO)
+  const [filterStaffId, setFilterStaffId] = useState('all')
+  const [filterShift, setFilterShift] = useState('all')
+  const [includeLogsPdf, setIncludeLogsPdf] = useState(true)
+
+  // Modal Pengaturan Pos Gerbang & Wakasek
+  const [showSettingsModal, setShowSettingsModal] = useState(false)
+  const [cfgForm, setCfgForm] = useState({
+    unitId: defaultUnitId,
+    useCustomLocation: Boolean(unitSettings.useCustomLocation),
+    gateLocationName: unitSettings.gateLocationName || 'Pos Gerbang Sekolah',
+    customLatitude: unitSettings.customLatitude ?? unitObj?.latitude ?? '',
+    customLongitude: unitSettings.customLongitude ?? unitObj?.longitude ?? '',
+    customRadiusMeters: unitSettings.customRadiusMeters || unitObj?.radius || 75,
+    vicePrincipalStaffIds: unitSettings.vicePrincipalStaffIds || [],
+    vicePrincipalTitle: unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah',
+  })
+
+  useEffect(() => {
+    setCfgForm({
+      unitId: defaultUnitId,
+      useCustomLocation: Boolean(unitSettings.useCustomLocation),
+      gateLocationName: unitSettings.gateLocationName || 'Pos Gerbang Sekolah',
+      customLatitude: unitSettings.customLatitude ?? unitObj?.latitude ?? '',
+      customLongitude: unitSettings.customLongitude ?? unitObj?.longitude ?? '',
+      customRadiusMeters: unitSettings.customRadiusMeters || unitObj?.radius || 75,
+      vicePrincipalStaffIds: unitSettings.vicePrincipalStaffIds || [],
+      vicePrincipalTitle: unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah',
+    })
+  }, [defaultUnitId, unitSettings, unitObj])
 
   const classMap = useMemo(() => new Map((state.classes || []).map((c) => [c.id, c])), [state.classes])
   const unitStaffForSchedule = useMemo(
     () => (state.staff || []).filter((s) => s.status === 'Aktif' && (!schForm.unitId || s.unitId === schForm.unitId)),
-    [state.staff, schForm.unitId]
+    [state.staff, schForm.unitId],
+  )
+  const unitStaffForRecap = useMemo(
+    () => (state.staff || []).filter((s) => s.status === 'Aktif' && (!defaultUnitId || activeUnitId === ALL_UNITS || s.unitId === defaultUnitId)),
+    [state.staff, defaultUnitId, activeUnitId],
   )
   const unitStudentsForLog = useMemo(
     () => (state.students || []).filter((s) => s.status === 'Aktif' && (!logForm.unitId || s.unitId === logForm.unitId)),
-    [state.students, logForm.unitId]
+    [state.students, logForm.unitId],
   )
 
-  const filteredLogs = useMemo(() => {
-    return logs.filter((l) => {
-      if (filterStartDate && l.logDate < filterStartDate) return false
-      if (filterEndDate && l.logDate > filterEndDate) return false
-      if (filterClassId !== 'all' && l.classId !== filterClassId) return false
-      if (filterType !== 'all' && l.logType !== filterType) return false
-      return true
-    })
-  }, [logs, filterStartDate, filterEndDate, filterClassId, filterType])
+  const recap = useMemo(
+    () =>
+      buildUnitGateDutyRecap({
+        schedules: state.gateDutySchedules || [],
+        attendances: state.gateDutyAttendances || [],
+        logs: state.gateDutyLogs || [],
+        leaves: state.leaves || [],
+        holidays: state.holidays || [],
+        staffList: state.staff || [],
+        unitId: activeUnitId === ALL_UNITS ? 'all' : defaultUnitId,
+        periodType,
+        date: filterDate,
+        month: filterMonth,
+        startDate: filterStartDate,
+        endDate: filterEndDate,
+        shiftFilter: filterShift,
+        staffFilter: filterStaffId,
+      }),
+    [state.gateDutySchedules, state.gateDutyAttendances, state.gateDutyLogs, state.leaves, state.holidays, state.staff, activeUnitId, defaultUnitId, periodType, filterDate, filterMonth, filterStartDate, filterEndDate, filterShift, filterStaffId],
+  )
 
-  // Ringkasan jadwal piket mingguan per guru/pegawai (mendukung >3x/minggu)
   const weeklyStaffSummary = useMemo(() => {
     const map = new Map()
     schedules.forEach((g) => {
@@ -118,10 +184,10 @@ function PiketGerbangPage() {
     setSchForm({
       unitId: defaultUnitId,
       staffId: prefillStaffId ? String(prefillStaffId) : '',
-      selectedDays: [1],
+      selectedDays: [1, 3, 5],
       shiftName: 'Pagi',
-      startTime: '06:30',
-      endTime: '07:45',
+      startTime: GATE_DUTY_DEFAULT_START_TIME,
+      endTime: GATE_DUTY_CUTOFF_TIME,
       notes: '',
     })
     setShowScheduleModal(true)
@@ -134,8 +200,8 @@ function PiketGerbangPage() {
       staffId: String(item.staffId || ''),
       selectedDays: [Number(item.dayOfWeek) || 1],
       shiftName: item.shiftName || 'Pagi',
-      startTime: String(item.startTime || '06:30').slice(0, 5),
-      endTime: String(item.endTime || '07:45').slice(0, 5),
+      startTime: String(item.startTime || GATE_DUTY_DEFAULT_START_TIME).slice(0, 5),
+      endTime: String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
       notes: item.notes || '',
     })
     setShowScheduleModal(true)
@@ -157,7 +223,7 @@ function PiketGerbangPage() {
   const handleSaveSchedule = (e) => {
     e.preventDefault()
     if (!canManageSchedule) {
-      toast.error('Hanya Kepala Sekolah atau Admin yang dapat mengisi jadwal piket.')
+      toast.error('Hanya Kepala Sekolah, Wakil Kepala Sekolah, atau Admin yang dapat mengisi jadwal piket.')
       return
     }
     if (!schForm.staffId) {
@@ -166,6 +232,10 @@ function PiketGerbangPage() {
     }
     if (!schForm.selectedDays.length) {
       toast.error('Pilih minimal 1 hari piket.')
+      return
+    }
+    if (schForm.endTime > GATE_DUTY_CUTOFF_TIME) {
+      toast.error(`Batas jam piket maksimal pukul ${GATE_DUTY_CUTOFF_TIME} WIB (tanpa toleransi).`)
       return
     }
     if (schForm.endTime <= schForm.startTime) {
@@ -192,7 +262,7 @@ function PiketGerbangPage() {
         notes: schForm.notes.trim(),
       }
       dispatch({ type: 'UPDATE_GATE_DUTY_SCHEDULE', payload })
-      addActivityLog(dispatch, state, 'Ubah', `Piket Gerbang • ${payload.staffName}`, `Mengubah jadwal piket gerbang hari ${payload.dayName} (${payload.shiftName})`, currentUser?.name, currentRole, payload.unitId)
+      addActivityLog(dispatch, state, 'Ubah', `Piket Gerbang • ${payload.staffName}`, `Mengubah jadwal piket gerbang hari ${payload.dayName} (${payload.shiftName}) s/d ${payload.endTime} WIB`, currentUser?.name, currentRole, payload.unitId)
       toast.success(`Jadwal piket ${payload.staffName} (${payload.dayName}) diperbarui.`)
       setShowScheduleModal(false)
       return
@@ -218,11 +288,11 @@ function PiketGerbangPage() {
 
     const existingSet = new Set(
       (state.gateDutySchedules || []).map(
-        (g) => `${g.unitId}|${g.staffId}|${g.dayOfWeek}|${g.shiftName}`
-      )
+        (g) => `${g.unitId}|${g.staffId}|${g.dayOfWeek}|${g.shiftName}`,
+      ),
     )
     const freshItems = itemsToCreate.filter(
-      (it) => !existingSet.has(`${it.unitId}|${it.staffId}|${it.dayOfWeek}|${it.shiftName}`)
+      (it) => !existingSet.has(`${it.unitId}|${it.staffId}|${it.dayOfWeek}|${it.shiftName}`),
     )
 
     if (freshItems.length === 0) {
@@ -232,17 +302,13 @@ function PiketGerbangPage() {
 
     dispatch({ type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: freshItems })
     const dayLabels = freshItems.map((i) => i.dayName).join(', ')
-    addActivityLog(dispatch, state, 'Tambah', `Piket Gerbang • ${freshItems[0].staffName}`, `Menjadwalkan piket ${freshItems.length} hari (${dayLabels}) — ${schForm.shiftName}`, currentUser?.name, currentRole, schForm.unitId)
+    addActivityLog(dispatch, state, 'Tambah', `Piket Gerbang • ${freshItems[0].staffName}`, `Menjadwalkan piket ${freshItems.length} hari (${dayLabels}) s/d ${schForm.endTime} WIB`, currentUser?.name, currentRole, schForm.unitId)
     toast.success(`${freshItems.length} jadwal piket (${dayLabels}) untuk ${freshItems[0].staffName} berhasil disimpan.`)
     setShowScheduleModal(false)
   }
 
   const handleSaveLog = (e) => {
     e.preventDefault()
-    if (!logForm.reason.trim()) {
-      toast.error('Keterangan / alasan wajib diisi.')
-      return
-    }
     const isStudentRelated = logForm.logType !== 'Kejadian Harian'
     const std = isStudentRelated
       ? unitStudentsForLog.find((s) => s.id === logForm.studentId)
@@ -264,58 +330,72 @@ function PiketGerbangPage() {
       classId: std?.classId || null,
       className: cls?.name || '',
       lateMinutes: logForm.logType === 'Siswa Terlambat' ? Math.max(0, Number(logForm.lateMinutes) || 0) : 0,
-      reason: logForm.reason.trim(),
+      reason: logForm.reason.trim() || `${logForm.logType} tercatat pada piket gerbang`,
       followUp: logForm.followUp.trim(),
       recordedByStaffId: selfStaff?.id || null,
       recordedByName: currentUser?.name || selfStaff?.name || 'Petugas Piket',
     }
     dispatch({ type: 'ADD_GATE_DUTY_LOG', payload })
     addActivityLog(dispatch, state, 'Tambah', `Piket Gerbang • ${payload.logType}`, `${payload.studentName ? payload.studentName + ' — ' : ''}${payload.reason}`, currentUser?.name, currentRole, payload.unitId)
-    toast.success('Catatan piket gerbang berhasil direkam.')
+    toast.success('Catatan kejadian gerbang (opsional) berhasil direkam.')
     setLogForm((prev) => ({ ...prev, studentId: '', reason: '', followUp: '' }))
   }
 
-  const exportRekapExcel = () => {
-    const rows = filteredLogs.map((l, i) => ({
-      No: i + 1,
-      Tanggal: l.logDate,
-      Waktu: l.eventTime ? new Date(l.eventTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-',
-      Kategori: l.logType,
-      Siswa: l.studentName || '-',
-      Kelas: l.className || '-',
-      'Terlambat (mnt)': l.lateMinutes || 0,
-      Keterangan: l.reason,
-      'Tindak Lanjut': l.followUp || '-',
-      Petugas: l.recordedByName,
-    }))
-    const ws = XLSX.utils.json_to_sheet(rows)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, 'Rekap Piket Gerbang')
-    XLSX.writeFile(wb, `Rekap_Piket_Gerbang_${new Date().toISOString().slice(0, 10)}.xlsx`)
-    toast.success('Rekap piket gerbang diekspor ke Excel.')
+  const handleSaveSettings = (e) => {
+    e.preventDefault()
+    if (!canManageSchedule) return
+    const vpNames = unitStaffForRecap
+      .filter((s) => cfgForm.vicePrincipalStaffIds.includes(Number(s.id)))
+      .map((s) => s.name)
+      .join(', ')
+
+    dispatch({
+      type: 'UPDATE_GATE_DUTY_SETTINGS',
+      payload: {
+        unitId: cfgForm.unitId,
+        useCustomLocation: cfgForm.useCustomLocation,
+        gateLocationName: cfgForm.gateLocationName.trim() || 'Pos Gerbang Sekolah',
+        customLatitude: cfgForm.useCustomLocation && cfgForm.customLatitude !== '' ? Number(cfgForm.customLatitude) : null,
+        customLongitude: cfgForm.useCustomLocation && cfgForm.customLongitude !== '' ? Number(cfgForm.customLongitude) : null,
+        customRadiusMeters: Math.max(10, Math.min(1000, Number(cfgForm.customRadiusMeters) || 75)),
+        vicePrincipalStaffIds: cfgForm.vicePrincipalStaffIds,
+        vicePrincipalName: vpNames,
+        vicePrincipalTitle: cfgForm.vicePrincipalTitle.trim() || 'Wakil Kepala Sekolah',
+        updatedByName: currentUser?.name || selfStaff?.name || '',
+      },
+    })
+    toast.success('Pengaturan lokasi pos gerbang & Wakil Kepala Sekolah disimpan.')
+    setShowSettingsModal(false)
   }
 
-  const exportRekapPdf = () => {
-    const doc = new jsPDF({ orientation: 'landscape' })
-    doc.setFontSize(14)
-    doc.text('REKAP PIKET GERBANG SEKOLAH', 14, 15)
-    autoTable(doc, {
-      startY: 22,
-      head: [['No', 'Tanggal', 'Kategori', 'Siswa / Kelas', 'Terlambat', 'Keterangan', 'Petugas']],
-      body: filteredLogs.map((l, i) => [
-        i + 1,
-        l.logDate,
-        l.logType,
-        l.studentName ? `${l.studentName} (${l.className || '-'})` : '-',
-        l.lateMinutes ? `${l.lateMinutes} mnt` : '-',
-        l.reason,
-        l.recordedByName,
-      ]),
-      styles: { fontSize: 8 },
-      headStyles: { fillColor: [50, 61, 143] },
+  const handleExportPdf = () => {
+    const vpStaff = unitStaffForRecap.find((s) => (unitSettings.vicePrincipalStaffIds || []).includes(Number(s.id)))
+    exportUnitGateDutyPdf({
+      recap,
+      includeIncidentLogs: includeLogsPdf,
+      meta: {
+        unitId: defaultUnitId,
+        unitObj,
+        unitName: activeUnitId === ALL_UNITS ? 'Seluruh Unit Sekolah' : unitObj?.nama,
+        settings: state.settings,
+        gateSettings: unitSettings,
+        vicePrincipalName: vpStaff?.name || unitSettings.vicePrincipalName,
+        vicePrincipalTitle: unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah',
+        actorName: currentUser?.name || selfStaff?.name,
+      },
     })
-    doc.save(`Rekap_Piket_Gerbang_${new Date().toISOString().slice(0, 10)}.pdf`)
-    toast.success('Rekap piket gerbang diekspor ke PDF.')
+    toast.success('PDF Rekap Piket Gerbang resmi berhasil diunduh.')
+  }
+
+  const handleExportExcel = () => {
+    exportUnitGateDutyExcel({
+      recap,
+      meta: {
+        unitId: defaultUnitId,
+        unitName: activeUnitId === ALL_UNITS ? 'Seluruh Unit' : unitObj?.nama,
+      },
+    })
+    toast.success('Rekap piket gerbang diekspor ke Excel.')
   }
 
   return (
@@ -336,16 +416,15 @@ function PiketGerbangPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Pengaturan jadwal petugas piket, pencatatan siswa terlambat & izin keluar/masuk, serta rekap kejadian harian
+            Pembagian jadwal multi-hari oleh Kepala/Wakil Kepala Sekolah, presensi wajib berbasis lokasi (batas {GATE_DUTY_CUTOFF_TIME} WIB tanpa toleransi), dan rekap PDF resmi
           </p>
         </div>
 
-        {/* Sub-navigasi Tab */}
         <div className="flex items-center gap-1.5 p-1 rounded-xl bg-card border border-border self-start md:self-auto">
           {[
-            { id: 'pencatatan', label: 'Pencatatan Harian', icon: 'edit_note' },
-            { id: 'jadwal', label: 'Jadwal Piket', icon: 'calendar_month' },
-            { id: 'rekap', label: 'Rekap Piket', icon: 'summarize' },
+            { id: 'rekap', label: 'Rekap Kehadiran & PDF', icon: 'summarize' },
+            { id: 'jadwal', label: 'Jadwal & Pengaturan', icon: 'calendar_month' },
+            { id: 'pencatatan', label: 'Kejadian (Opsional)', icon: 'edit_note' },
           ].map((t) => (
             <button
               key={t.id}
@@ -362,205 +441,287 @@ function PiketGerbangPage() {
         </div>
       </div>
 
-      {/* TAB 1: PENCATATAN HARIAN */}
-      {tab === 'pencatatan' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-col gap-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-border">
-              <span className="material-symbols-outlined text-[#323d8f] text-[20px]">add_circle</span>
-              <h2 className="text-sm font-bold text-foreground">Catat Aktivitas Gerbang</h2>
-            </div>
-
-            <form onSubmit={handleSaveLog} className="flex flex-col gap-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Tanggal</label>
-                  <input
-                    type="date"
-                    value={logForm.logDate}
-                    onChange={(e) => setLogForm({ ...logForm, logDate: e.target.value })}
-                    className="w-full h-9 px-3 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Jenis Aktivitas</label>
-                  <select
-                    value={logForm.logType}
-                    onChange={(e) => setLogForm({ ...logForm, logType: e.target.value })}
-                    className="w-full h-9 px-3 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
+      {/* TAB 1: REKAP KEHADIRAN PIKET & PDF RESMI */}
+      {tab === 'rekap' && (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-4 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <div className="inline-flex rounded-xl border border-border p-0.5 bg-background">
+                {GATE_RECAP_PERIODS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    onClick={() => setPeriodType(p.value)}
+                    className={`h-8 px-3 rounded-lg font-semibold cursor-pointer ${
+                      periodType === p.value ? 'bg-[#323d8f] text-white' : 'text-muted-foreground hover:text-foreground'
+                    }`}
                   >
-                    {GATE_LOG_TYPES.map((type) => (
-                      <option key={type} value={type}>{type}</option>
-                    ))}
-                  </select>
-                </div>
+                    {p.label}
+                  </button>
+                ))}
               </div>
 
-              {visibleUnits.length > 1 && (
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Unit Sekolah</label>
-                  <select
-                    value={logForm.unitId}
-                    onChange={(e) => setLogForm({ ...logForm, unitId: e.target.value, studentId: '' })}
-                    className="w-full h-9 px-3 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
-                  >
-                    {visibleUnits.map((u) => (
-                      <option key={u.id} value={u.id}>{u.nama}</option>
-                    ))}
-                  </select>
-                </div>
+              {periodType === 'daily' && (
+                <input
+                  type="date"
+                  value={filterDate}
+                  onChange={(e) => setFilterDate(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background"
+                />
               )}
 
-              {logForm.logType !== 'Kejadian Harian' && (
-                <>
-                  <div>
-                    <label className="block font-semibold text-foreground mb-1">Pilih Siswa *</label>
-                    <select
-                      value={logForm.studentId}
-                      onChange={(e) => setLogForm({ ...logForm, studentId: e.target.value })}
-                      className="w-full h-9 px-3 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
-                    >
-                      <option value="">-- Cari / Pilih Siswa --</option>
-                      {unitStudentsForLog.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.fullName} — {classMap.get(s.classId)?.name || 'Tanpa Kelas'} (NIS {s.nis})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+              {periodType === 'monthly' && (
+                <input
+                  type="month"
+                  value={filterMonth}
+                  onChange={(e) => setFilterMonth(e.target.value)}
+                  className="h-9 px-3 rounded-xl border border-input bg-background"
+                />
+              )}
 
-                  {logForm.logType === 'Siswa Terlambat' && (
-                    <div>
-                      <label className="block font-semibold text-foreground mb-1">Durasi Keterlambatan (menit)</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={240}
-                        value={logForm.lateMinutes}
-                        onChange={(e) => setLogForm({ ...logForm, lateMinutes: e.target.value })}
-                        className="w-full h-9 px-3 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
-                      />
-                    </div>
-                  )}
+              {periodType === 'range' && (
+                <>
+                  <input
+                    type="date"
+                    value={filterStartDate}
+                    onChange={(e) => setFilterStartDate(e.target.value)}
+                    className="h-9 px-3 rounded-xl border border-input bg-background"
+                  />
+                  <span className="text-muted-foreground">s/d</span>
+                  <input
+                    type="date"
+                    value={filterEndDate}
+                    onChange={(e) => setFilterEndDate(e.target.value)}
+                    className="h-9 px-3 rounded-xl border border-input bg-background"
+                  />
                 </>
               )}
 
-              <div>
-                <label className="block font-semibold text-foreground mb-1">Alasan / Kronologi Kejadian *</label>
-                <textarea
-                  rows={3}
-                  required
-                  value={logForm.reason}
-                  onChange={(e) => setLogForm({ ...logForm, reason: e.target.value })}
-                  placeholder="Tuliskan alasan keterlambatan, keperluan izin keluar/masuk, atau catatan gerbang..."
-                  className="w-full p-2.5 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-foreground mb-1">Tindak Lanjut (Opsional)</label>
-                <input
-                  type="text"
-                  value={logForm.followUp}
-                  onChange={(e) => setLogForm({ ...logForm, followUp: e.target.value })}
-                  placeholder="Contoh: Diizinkan masuk kelas / dijemput orang tua"
-                  className="w-full h-9 px-3 rounded-xl border border-input bg-background outline-none focus:border-[#323d8f]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="h-10 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white font-bold cursor-pointer transition-colors"
+              <select
+                value={filterShift}
+                onChange={(e) => setFilterShift(e.target.value)}
+                className="h-9 px-3 rounded-xl border border-input bg-background"
               >
-                Simpan Catatan Piket
-              </button>
-            </form>
-          </div>
+                <option value="all">Semua Shift</option>
+                {GATE_SHIFT_OPTIONS.map((sh) => (
+                  <option key={sh} value={sh}>{sh}</option>
+                ))}
+              </select>
 
-          <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-col gap-3">
-            <div className="flex items-center justify-between pb-2 border-b border-border">
-              <h2 className="text-sm font-bold text-foreground">Log Aktivitas Gerbang Terbaru</h2>
-              <span className="text-xs text-muted-foreground">{logs.length} entri</span>
+              <select
+                value={filterStaffId}
+                onChange={(e) => setFilterStaffId(e.target.value)}
+                className="h-9 px-3 rounded-xl border border-input bg-background"
+              >
+                <option value="all">Semua Guru / Pegawai</option>
+                {unitStaffForRecap.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
             </div>
 
-            <div className="flex flex-col gap-2.5 max-h-[540px] overflow-y-auto pr-1">
-              {logs.length === 0 ? (
-                <p className="py-10 text-center text-xs text-muted-foreground">Belum ada catatan piket gerbang.</p>
-              ) : (
-                logs.map((l) => (
-                  <div key={l.id} className="p-3.5 rounded-2xl border border-border bg-background/60 flex items-start justify-between gap-3">
-                    <div className="flex flex-col gap-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${
-                            l.logType === 'Siswa Terlambat'
-                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                              : l.logType === 'Izin Keluar'
-                                ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
-                                : l.logType === 'Izin Masuk'
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-slate-500/15 text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          {l.logType}
-                        </span>
-                        {l.lateMinutes > 0 && (
-                          <span className="text-[11px] font-bold text-rose-600">+{l.lateMinutes} menit</span>
-                        )}
-                        <span className="text-[11px] font-mono text-muted-foreground">
-                          {l.logDate} • {l.eventTime ? new Date(l.eventTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''}
-                        </span>
-                      </div>
-                      {l.studentName && (
-                        <p className="text-xs font-bold text-foreground">
-                          {l.studentName} <span className="font-normal text-muted-foreground">({l.className || '-'})</span>
-                        </p>
-                      )}
-                      <p className="text-xs text-foreground/90">{l.reason}</p>
-                      {l.followUp && <p className="text-[11px] text-muted-foreground">Tindak lanjut: {l.followUp}</p>}
-                      <p className="text-[10.5px] text-muted-foreground">Dicatat oleh: {l.recordedByName}</p>
-                    </div>
-                    {canManageSchedule && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          dispatch({ type: 'DELETE_GATE_DUTY_LOG', payload: l.id })
-                          toast.success('Catatan piket gerbang dihapus.')
-                        }}
-                        className="shrink-0 h-7 px-2 rounded-lg border border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/15 text-[10.5px] font-semibold cursor-pointer"
-                        title="Hapus catatan"
-                      >
-                        Hapus
-                      </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground mr-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeLogsPdf}
+                  onChange={(e) => setIncludeLogsPdf(e.target.checked)}
+                  className="accent-[#323d8f]"
+                />
+                <span>Sertakan Kejadian Opsional di PDF</span>
+              </label>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="h-9 px-3 rounded-xl border border-border bg-background hover:bg-accent text-xs font-semibold cursor-pointer"
+              >
+                Ekspor Excel
+              </button>
+              <button
+                type="button"
+                onClick={handleExportPdf}
+                className="h-9 px-3.5 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[16px]">picture_as_pdf</span>
+                <span>Unduh PDF Resmi</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Kartu KPI Kepatuhan Piket */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <span className="text-[11px] font-semibold text-muted-foreground">Total Jadwal Wajib</span>
+              <div className="text-2xl font-bold text-foreground mt-1">{recap.totals.totalRequired}</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <span className="text-[11px] font-semibold text-emerald-600">Hadir (&le; {GATE_DUTY_CUTOFF_TIME} WIB)</span>
+              <div className="text-2xl font-bold text-emerald-600 mt-1">{recap.totals.totalHadir}</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <span className="text-[11px] font-semibold text-blue-600">Izin / Cuti Resmi</span>
+              <div className="text-2xl font-bold text-blue-600 mt-1">{recap.totals.totalIzin}</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <span className="text-[11px] font-semibold text-rose-600">Tidak Hadir</span>
+              <div className="text-2xl font-bold text-rose-600 mt-1">{recap.totals.totalAbsent}</div>
+            </div>
+            <div className="p-4 rounded-2xl bg-card border border-border">
+              <span className="text-[11px] font-semibold text-[#323d8f]">Kepatuhan Unit</span>
+              <div className="text-2xl font-bold text-[#323d8f] dark:text-primary mt-1">{recap.totals.compliancePct}%</div>
+            </div>
+          </div>
+
+          {/* Tabel Ringkasan per Pegawai (Bulanan / Rentang Tanggal) */}
+          {periodType !== 'daily' && (
+            <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+                <h2 className="text-sm font-bold text-foreground">Rekapitulasi Kehadiran Piket per Guru / Pegawai</h2>
+                <span className="text-xs text-muted-foreground">{recap.period.label}</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                      <th className="py-3 px-4">No</th>
+                      <th className="py-3 px-4">Guru / Pegawai</th>
+                      <th className="py-3 px-4">Jadwal / Minggu</th>
+                      <th className="py-3 px-4 text-center">Wajib</th>
+                      <th className="py-3 px-4 text-center">Hadir</th>
+                      <th className="py-3 px-4 text-center">Izin</th>
+                      <th className="py-3 px-4 text-center">Tidak Hadir</th>
+                      <th className="py-3 px-4 text-center">Kepatuhan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border text-xs">
+                    {recap.staffSummaryRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="py-10 text-center text-muted-foreground">Belum ada data jadwal piket pada filter ini.</td>
+                      </tr>
+                    ) : (
+                      recap.staffSummaryRows.map((r) => (
+                        <tr key={r.staffId} className="hover:bg-muted/25">
+                          <td className="py-3 px-4">{r.no}</td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-foreground">{r.staffName}</div>
+                            <div className="text-[11px] text-muted-foreground">NIY {r.staffNiy}</div>
+                          </td>
+                          <td className="py-3 px-4 text-muted-foreground">
+                            <span className="font-semibold text-foreground">{r.weeklyFrequency}x</span> ({r.scheduledDaysLabel})
+                          </td>
+                          <td className="py-3 px-4 text-center font-semibold">{r.requiredCount}</td>
+                          <td className="py-3 px-4 text-center font-bold text-emerald-600">{r.hadirCount}</td>
+                          <td className="py-3 px-4 text-center font-semibold text-blue-600">{r.izinCount}</td>
+                          <td className="py-3 px-4 text-center font-bold text-rose-600">{r.absentCount}</td>
+                          <td className="py-3 px-4 text-center font-bold text-[#323d8f] dark:text-primary">{r.compliancePct}%</td>
+                        </tr>
+                      ))
                     )}
-                  </div>
-                ))
-              )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Tabel Rincian Pelaksanaan Piket Harian */}
+          <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+              <h2 className="text-sm font-bold text-foreground">
+                {periodType === 'daily' ? `Daftar Kehadiran Piket — ${recap.period.label}` : 'Rincian Pelaksanaan Piket Harian'}
+              </h2>
+              <span className="text-xs text-muted-foreground">{recap.dailyRows.length} jadwal</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                    <th className="py-3 px-4">Hari & Tanggal</th>
+                    <th className="py-3 px-4">Petugas Piket</th>
+                    <th className="py-3 px-4">Jadwal (WIB)</th>
+                    <th className="py-3 px-4">Jam Hadir</th>
+                    <th className="py-3 px-4">Validasi Lokasi</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {recap.dailyRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-muted-foreground">Tidak ada jadwal piket pada rentang tanggal ini.</td>
+                    </tr>
+                  ) : (
+                    recap.dailyRows.map((r, idx) => (
+                      <tr key={`${r.dutyDate}-${r.staffId}-${idx}`} className="hover:bg-muted/25">
+                        <td className="py-3 px-4 font-mono">
+                          <div className="font-semibold text-foreground">{r.dayName}</div>
+                          <div className="text-[11px] text-muted-foreground">{formatTanggalShort(r.dutyDate)}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-foreground">{r.staffName}</div>
+                          <div className="text-[11px] text-muted-foreground">NIY {r.staffNiy}</div>
+                        </td>
+                        <td className="py-3 px-4 font-mono">{r.scheduledWindow}</td>
+                        <td className="py-3 px-4 font-mono font-semibold">
+                          {r.checkInTimeLabel !== '-' ? `${r.checkInTimeLabel} WIB` : '-'}
+                        </td>
+                        <td className="py-3 px-4 text-muted-foreground">
+                          {r.distanceMeters != null ? `${r.distanceMeters} m (${r.locationName})` : '-'}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                              r.status === 'Hadir'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : r.status === 'Izin/Cuti'
+                                  ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                  : r.status === 'Menunggu Piket'
+                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                    : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            }`}
+                          >
+                            {r.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-muted-foreground max-w-xs truncate">{r.notes || '-'}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: JADWAL PIKET */}
+      {/* TAB 2: JADWAL PIKET & PENGATURAN POS GERBANG */}
       {tab === 'jadwal' && (
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Diisi oleh <strong>Kepala Sekolah / Admin</strong>. Guru atau pegawai dapat ditugaskan piket <strong>lebih dari 3 kali dalam seminggu</strong> (1–6 hari/minggu).
+              Ditetapkan oleh <strong>Kepala Sekolah / Wakil Kepala Sekolah / Admin</strong>. Batas akhir piket pukul <strong>{GATE_DUTY_CUTOFF_TIME} WIB</strong> tanpa toleransi.
             </p>
             {canManageSchedule && (
-              <button
-                type="button"
-                onClick={() => openCreateSchedule()}
-                className="h-9 px-4 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[17px]">add</span>
-                <span>Tambah / Atur Jadwal Piket</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(true)}
+                  className="h-9 px-3.5 rounded-xl border border-border bg-card hover:bg-accent text-foreground font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[17px]">settings</span>
+                  <span>Pengaturan Lokasi & Wakasek</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openCreateSchedule()}
+                  className="h-9 px-4 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[17px]">add</span>
+                  <span>Tambah / Atur Jadwal Piket</span>
+                </button>
+              </div>
             )}
           </div>
 
-          {/* Ringkasan Frekuensi Piket Mingguan per Petugas */}
           {weeklyStaffSummary.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {weeklyStaffSummary.map((entry) => (
@@ -570,18 +731,14 @@ function PiketGerbangPage() {
                       <p className="text-xs font-bold text-foreground truncate">{entry.staffName}</p>
                       <p className="text-[11px] text-muted-foreground">NIY {entry.staffNiy || '-'}</p>
                     </div>
-                    <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
-                      entry.items.length > 3
-                        ? 'bg-[#323d8f] text-white'
-                        : 'bg-[#323d8f]/10 text-[#323d8f] dark:text-primary'
-                    }`}>
+                    <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary text-[10.5px] font-bold">
                       {entry.items.length}x / minggu
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {entry.items.map((it) => (
                       <span key={it.id} className="px-2 py-0.5 rounded-md bg-muted text-[10.5px] font-semibold text-foreground">
-                        {it.dayName} ({it.shiftName})
+                        {it.dayName} (s/d {String(it.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)})
                       </span>
                     ))}
                   </div>
@@ -605,7 +762,7 @@ function PiketGerbangPage() {
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     <th className="py-3 px-4">Hari</th>
-                    <th className="py-3 px-4">Shift & Jam</th>
+                    <th className="py-3 px-4">Shift & Jam (WIB)</th>
                     <th className="py-3 px-4">Petugas Piket</th>
                     <th className="py-3 px-4">Catatan</th>
                     {canManageSchedule && <th className="py-3 px-4 text-right">Aksi</th>}
@@ -621,7 +778,7 @@ function PiketGerbangPage() {
                         <td className="py-3 px-4">
                           <span className="font-semibold text-foreground">{g.shiftName}</span>
                           <span className="ml-2 font-mono text-muted-foreground">
-                            {String(g.startTime).slice(0, 5)} - {String(g.endTime).slice(0, 5)}
+                            {String(g.startTime).slice(0, 5)} – {String(g.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -661,164 +818,195 @@ function PiketGerbangPage() {
         </div>
       )}
 
-      {/* TAB 3: REKAP PIKET */}
-      {tab === 'rekap' && (
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-border rounded-2xl p-3.5 shadow-2xs">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <input
-                type="date"
-                value={filterStartDate}
-                onChange={(e) => setFilterStartDate(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background"
-              />
-              <span className="text-muted-foreground">s/d</span>
-              <input
-                type="date"
-                value={filterEndDate}
-                onChange={(e) => setFilterEndDate(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background"
-              />
-              <select
-                value={filterClassId}
-                onChange={(e) => setFilterClassId(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background"
-              >
-                <option value="all">Semua Kelas</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-              <select
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background"
-              >
-                <option value="all">Semua Kategori</option>
-                {GATE_LOG_TYPES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
+      {/* TAB 3: CATATAN KEJADIAN GERBANG (OPSIONAL) */}
+      {tab === 'pencatatan' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-col gap-4">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[#323d8f] text-[20px]">add_circle</span>
+                <h2 className="text-sm font-bold text-foreground">Catat Kejadian Gerbang (Opsional)</h2>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 text-[10.5px] font-bold">
+                Tidak Wajib
+              </span>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={exportRekapExcel}
-                className="h-9 px-3 rounded-xl border border-border bg-background hover:bg-accent text-xs font-semibold cursor-pointer"
-              >
-                Ekspor Excel
-              </button>
-              <button
-                type="button"
-                onClick={exportRekapPdf}
-                className="h-9 px-3 rounded-xl bg-[#323d8f] text-white text-xs font-semibold cursor-pointer"
-              >
-                Ekspor PDF
-              </button>
-            </div>
-          </div>
+            <form onSubmit={handleSubmitLog} className="flex flex-col gap-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-foreground mb-1">Tanggal</label>
+                  <input
+                    type="date"
+                    value={logForm.logDate}
+                    onChange={(e) => setLogForm({ ...logForm, logDate: e.target.value })}
+                    className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-foreground mb-1">Jenis Aktivitas</label>
+                  <select
+                    value={logForm.logType}
+                    onChange={(e) => setLogForm({ ...logForm, logType: e.target.value })}
+                    className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                  >
+                    {GATE_LOG_TYPES.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="p-4 rounded-2xl bg-card border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Total Catatan</span>
-              <div className="text-2xl font-bold text-foreground mt-1">{filteredLogs.length}</div>
-            </div>
-            <div className="p-4 rounded-2xl bg-card border border-border">
-              <span className="text-[11px] font-semibold text-amber-600">Siswa Terlambat</span>
-              <div className="text-2xl font-bold text-amber-600 mt-1">
-                {filteredLogs.filter((l) => l.logType === 'Siswa Terlambat').length}
-              </div>
-            </div>
-            <div className="p-4 rounded-2xl bg-card border border-border">
-              <span className="text-[11px] font-semibold text-blue-600">Izin Keluar / Masuk</span>
-              <div className="text-2xl font-bold text-blue-600 mt-1">
-                {filteredLogs.filter((l) => l.logType === 'Izin Keluar' || l.logType === 'Izin Masuk').length}
-              </div>
-            </div>
-            <div className="p-4 rounded-2xl bg-card border border-border">
-              <span className="text-[11px] font-semibold text-muted-foreground">Kejadian Harian</span>
-              <div className="text-2xl font-bold text-foreground mt-1">
-                {filteredLogs.filter((l) => l.logType === 'Kejadian Harian').length}
-              </div>
-            </div>
-          </div>
+              {visibleUnits.length > 1 && (
+                <div>
+                  <label className="block font-semibold text-foreground mb-1">Unit Sekolah</label>
+                  <select
+                    value={logForm.unitId}
+                    onChange={(e) => setLogForm({ ...logForm, unitId: e.target.value, studentId: '' })}
+                    className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                  >
+                    {visibleUnits.map((u) => (
+                      <option key={u.id} value={u.id}>{u.nama}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
-          <div className="bg-card border border-border rounded-2xl shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
-                    <th className="py-3 px-4">Tanggal & Jam</th>
-                    <th className="py-3 px-4">Kategori</th>
-                    <th className="py-3 px-4">Siswa / Kelas</th>
-                    <th className="py-3 px-4">Keterangan</th>
-                    <th className="py-3 px-4">Petugas Piket</th>
-                    {canManageSchedule && <th className="py-3 px-4 text-right">Aksi</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border text-xs">
-                  {filteredLogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={canManageSchedule ? 6 : 5} className="py-10 text-center text-muted-foreground">Tidak ada data rekap piket pada filter ini.</td>
-                    </tr>
-                  ) : (
-                    filteredLogs.map((l) => (
-                      <tr key={l.id} className="hover:bg-muted/25">
-                        <td className="py-3 px-4 font-mono">
-                          <div className="font-semibold text-foreground">{l.logDate}</div>
-                          <div className="text-[11px] text-muted-foreground">
-                            {l.eventTime ? new Date(l.eventTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
-                          </div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <span className="font-semibold text-foreground">{l.logType}</span>
-                          {l.lateMinutes > 0 && <div className="text-[11px] text-rose-600 font-bold">+{l.lateMinutes} menit</div>}
-                        </td>
-                        <td className="py-3 px-4">
-                          {l.studentName ? (
-                            <>
-                              <div className="font-semibold text-foreground">{l.studentName}</div>
-                              <div className="text-[11px] text-muted-foreground">{l.className || '-'}</div>
-                            </>
-                          ) : '-'}
-                        </td>
-                        <td className="py-3 px-4 max-w-sm">
-                          <div className="text-foreground">{l.reason}</div>
-                          {l.followUp && <div className="text-[11px] text-muted-foreground">Tindak lanjut: {l.followUp}</div>}
-                        </td>
-                        <td className="py-3 px-4 text-muted-foreground">{l.recordedByName}</td>
-                        {canManageSchedule && (
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                dispatch({ type: 'DELETE_GATE_DUTY_LOG', payload: l.id })
-                                toast.success('Log piket gerbang dihapus.')
-                              }}
-                              className="h-8 px-2.5 rounded-lg border border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/15 text-[11px] cursor-pointer"
-                            >
-                              Hapus
-                            </button>
-                          </td>
-                        )}
-                      </tr>
-                    ))
+              {logForm.logType !== 'Kejadian Harian' && (
+                <>
+                  <div>
+                    <label className="block font-semibold text-foreground mb-1">Pilih Siswa *</label>
+                    <select
+                      value={logForm.studentId}
+                      onChange={(e) => setLogForm({ ...logForm, studentId: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                    >
+                      <option value="">-- Cari / Pilih Siswa --</option>
+                      {unitStudentsForLog.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.fullName} — {classMap.get(s.classId)?.name || 'Tanpa Kelas'} (NIS {s.nis})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {logForm.logType === 'Siswa Terlambat' && (
+                    <div>
+                      <label className="block font-semibold text-foreground mb-1">Durasi Keterlambatan (menit)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={240}
+                        value={logForm.lateMinutes}
+                        onChange={(e) => setLogForm({ ...logForm, lateMinutes: e.target.value })}
+                        className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                      />
+                    </div>
                   )}
-                </tbody>
-              </table>
+                </>
+              )}
+
+              <div>
+                <label className="block font-semibold text-foreground mb-1">Keterangan (Opsional)</label>
+                <div className="flex flex-wrap gap-1 mb-2">
+                  {GATE_QUICK_LOG_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setLogForm((p) => ({ ...p, reason: preset }))}
+                      className="px-2 py-0.5 rounded-full bg-muted hover:bg-accent text-[10.5px] cursor-pointer"
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  rows={3}
+                  value={logForm.reason}
+                  onChange={(e) => setLogForm({ ...logForm, reason: e.target.value })}
+                  placeholder="Opsional: tuliskan alasan atau catatan gerbang..."
+                  className="w-full p-2.5 rounded-xl border border-input bg-background"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-foreground mb-1">Tindak Lanjut (Opsional)</label>
+                <input
+                  type="text"
+                  value={logForm.followUp}
+                  onChange={(e) => setLogForm({ ...logForm, followUp: e.target.value })}
+                  placeholder="Contoh: Diizinkan masuk kelas / dijemput orang tua"
+                  className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="h-10 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white font-bold cursor-pointer transition-colors"
+              >
+                Simpan Catatan Kejadian (Opsional)
+              </button>
+            </form>
+          </div>
+
+          <div className="lg:col-span-7 bg-card border border-border rounded-2xl p-5 shadow-xs flex flex-col gap-3">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
+              <h2 className="text-sm font-bold text-foreground">Log Kejadian Gerbang Terbaru</h2>
+              <span className="text-xs text-muted-foreground">{logs.length} entri</span>
+            </div>
+
+            <div className="flex flex-col gap-2.5 max-h-[540px] overflow-y-auto pr-1">
+              {logs.length === 0 ? (
+                <p className="py-10 text-center text-xs text-muted-foreground">Belum ada catatan kejadian piket gerbang.</p>
+              ) : (
+                logs.map((l) => (
+                  <div key={l.id} className="p-3.5 rounded-2xl border border-border bg-background/60 flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold">
+                          {l.logType}
+                        </span>
+                        {l.lateMinutes > 0 && (
+                          <span className="text-[11px] font-bold text-rose-600">+{l.lateMinutes} menit</span>
+                        )}
+                        <span className="text-[11px] font-mono text-muted-foreground">{l.logDate}</span>
+                      </div>
+                      {l.studentName && (
+                        <p className="text-xs font-bold text-foreground">
+                          {l.studentName} <span className="font-normal text-muted-foreground">({l.className || '-'})</span>
+                        </p>
+                      )}
+                      <p className="text-xs text-foreground/90">{l.reason}</p>
+                      {l.followUp && <p className="text-[11px] text-muted-foreground">Tindak lanjut: {l.followUp}</p>}
+                      <p className="text-[10.5px] text-muted-foreground">Dicatat oleh: {l.recordedByName}</p>
+                    </div>
+                    {canManageSchedule && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          dispatch({ type: 'DELETE_GATE_DUTY_LOG', payload: l.id })
+                          toast.success('Catatan piket gerbang dihapus.')
+                        }}
+                        className="shrink-0 h-7 px-2 rounded-lg border border-destructive/30 bg-destructive/5 text-destructive hover:bg-destructive/15 text-[10.5px] font-semibold cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal Jadwal Piket (Multi-Hari > 3x/minggu untuk Kepala Sekolah / Admin) */}
+      {/* Modal Pembagian Jadwal Piket Multi-Hari */}
       {showScheduleModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs" onClick={() => setShowScheduleModal(false)}>
           <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-sp-rise" onClick={(e) => e.stopPropagation()}>
             <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-[#323d8f] text-white">
               <h2 className="text-sm font-bold">
-                {editingSchedule ? 'Ubah Jadwal Piket Gerbang' : 'Atur Jadwal Piket Gerbang (Multi-Hari)'}
+                {editingSchedule ? 'Ubah Jadwal Piket Gerbang' : 'Bagi Jadwal Piket Gerbang (Multi-Hari)'}
               </h2>
               <button type="button" onClick={() => setShowScheduleModal(false)} className="p-1 rounded-lg hover:bg-white/15 cursor-pointer">
                 <span className="material-symbols-outlined text-[18px]">close</span>
@@ -854,11 +1042,10 @@ function PiketGerbangPage() {
                 </select>
               </div>
 
-              {/* Pilihan Multi-Hari (1 - 6 hari dalam seminggu) */}
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
                   <label className="font-semibold text-foreground">
-                    Pilih Hari Piket ({schForm.selectedDays.length} hari dipilih) *
+                    Pilih Hari Piket ({schForm.selectedDays.length} hari/minggu) *
                   </label>
                   {!editingSchedule && (
                     <div className="flex items-center gap-1.5">
@@ -899,11 +1086,6 @@ function PiketGerbangPage() {
                     )
                   })}
                 </div>
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  {editingSchedule
-                    ? 'Pilih hari pengganti untuk entri jadwal ini.'
-                    : 'Anda dapat memilih lebih dari 3 hari sekaligus (hingga 6 hari dalam seminggu).'}
-                </p>
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -924,8 +1106,8 @@ function PiketGerbangPage() {
                   <input type="time" value={schForm.startTime} onChange={(e) => setSchForm({ ...schForm, startTime: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
                 </div>
                 <div>
-                  <label className="block font-semibold text-foreground mb-1">Jam Selesai</label>
-                  <input type="time" value={schForm.endTime} onChange={(e) => setSchForm({ ...schForm, endTime: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
+                  <label className="block font-semibold text-foreground mb-1">Batas (maks {GATE_DUTY_CUTOFF_TIME})</label>
+                  <input type="time" max={GATE_DUTY_CUTOFF_TIME} value={schForm.endTime} onChange={(e) => setSchForm({ ...schForm, endTime: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
                 </div>
               </div>
               <div>
@@ -937,6 +1119,105 @@ function PiketGerbangPage() {
                 <button type="submit" className="h-9 px-4 rounded-xl bg-[#323d8f] text-white font-semibold cursor-pointer">
                   {editingSchedule ? 'Simpan Perubahan' : `Simpan (${schForm.selectedDays.length} Hari)`}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Pengaturan Pos Gerbang & Wakil Kepala Sekolah */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs" onClick={() => setShowSettingsModal(false)}>
+          <div className="w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-sp-rise" onClick={(e) => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-[#323d8f] text-white">
+              <h2 className="text-sm font-bold">Pengaturan Lokasi Pos Gerbang & Wakasek</h2>
+              <button type="button" onClick={() => setShowSettingsModal(false)} className="p-1 rounded-lg hover:bg-white/15 cursor-pointer">
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <form onSubmit={handleSaveSettings} className="p-5 flex flex-col gap-3.5 text-xs">
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11.5px] text-foreground">
+                Batas waktu presensi piket terkunci pada <strong>{GATE_DUTY_CUTOFF_TIME} WIB (tanpa toleransi)</strong>.
+              </div>
+
+              <label className="flex items-center gap-2 font-semibold text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cfgForm.useCustomLocation}
+                  onChange={(e) => setCfgForm({ ...cfgForm, useCustomLocation: e.target.checked })}
+                  className="accent-[#323d8f]"
+                />
+                <span>Gunakan titik koordinat khusus Pos Gerbang (jika berbeda dari titik unit)</span>
+              </label>
+
+              {cfgForm.useCustomLocation && (
+                <div className="p-3 rounded-xl bg-muted/40 border border-border flex flex-col gap-2.5">
+                  <div>
+                    <label className="block font-semibold mb-1">Nama Titik Gerbang</label>
+                    <input
+                      type="text"
+                      value={cfgForm.gateLocationName}
+                      onChange={(e) => setCfgForm({ ...cfgForm, gateLocationName: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block font-semibold mb-1">Latitude</label>
+                      <input type="number" step="any" value={cfgForm.customLatitude} onChange={(e) => setCfgForm({ ...cfgForm, customLatitude: e.target.value })} className="w-full h-9 px-2.5 rounded-xl border border-input bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Longitude</label>
+                      <input type="number" step="any" value={cfgForm.customLongitude} onChange={(e) => setCfgForm({ ...cfgForm, customLongitude: e.target.value })} className="w-full h-9 px-2.5 rounded-xl border border-input bg-background" />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Radius (m)</label>
+                      <input type="number" min={10} max={1000} value={cfgForm.customRadiusMeters} onChange={(e) => setCfgForm({ ...cfgForm, customRadiusMeters: e.target.value })} className="w-full h-9 px-2.5 rounded-xl border border-input bg-background" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-semibold text-foreground mb-1">Jabatan Penandatangan Wakasek di PDF</label>
+                <input
+                  type="text"
+                  value={cfgForm.vicePrincipalTitle}
+                  onChange={(e) => setCfgForm({ ...cfgForm, vicePrincipalTitle: e.target.value })}
+                  className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                />
+              </div>
+
+              <div>
+                <span className="block font-semibold text-foreground mb-1">Tunjuk Wakil Kepala Sekolah (Pengelola Jadwal & Rekap Unit)</span>
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-input p-2.5 flex flex-col gap-1.5 bg-background">
+                  {unitStaffForRecap.map((s) => {
+                    const checked = cfgForm.vicePrincipalStaffIds.includes(Number(s.id))
+                    return (
+                      <label key={s.id} className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setCfgForm((prev) => ({
+                              ...prev,
+                              vicePrincipalStaffIds: checked
+                                ? prev.vicePrincipalStaffIds.filter((id) => id !== Number(s.id))
+                                : [...prev.vicePrincipalStaffIds, Number(s.id)],
+                            }))
+                          }
+                          className="accent-[#323d8f]"
+                        />
+                        <span>{s.name} — <span className="text-muted-foreground">{s.role}</span></span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-border flex justify-end gap-2">
+                <button type="button" onClick={() => setShowSettingsModal(false)} className="h-9 px-4 rounded-xl border border-border font-semibold cursor-pointer">Batal</button>
+                <button type="submit" className="h-9 px-4 rounded-xl bg-[#323d8f] text-white font-semibold cursor-pointer">Simpan Pengaturan</button>
               </div>
             </form>
           </div>

@@ -1,75 +1,356 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
+import GeofenceCard from '../../components/mobile/GeofenceCard.jsx'
+import { useGeofence } from '../../hooks/useGeofence.js'
+import { useTrustedClock } from '../../hooks/useTrustedClock.js'
+import { extractZonedParts } from '../../services/antiFakeTimeService.js'
 import {
   useSimPres,
   selectSelfStaff,
   selectCurrentUser,
   selectCurrentUserRole,
+  selectUnitById,
   selectTeacherGateDutySchedules,
-  selectIsStaffOnGateDutyToday,
   selectScopedGateDutyLogs,
   selectScopedGateDutySchedules,
+  selectScopedGateDutyAttendances,
+  selectUnitGateDutySettings,
+  selectEffectiveGateGeofenceTarget,
+  selectCanManageGateDuty,
+  selectTodaySelfGateDutyStatus,
+  isVicePrincipalStaff,
+  addActivityLog,
   ROLE_SUPERADMIN,
-  ROLE_ADMIN_UNIT,
-  ROLE_KEPALA_SEKOLAH,
 } from '../../store/simPresStore.jsx'
-import { DAYS_OF_WEEK, GATE_LOG_TYPES, GATE_SHIFT_OPTIONS } from '../../data/academicStudentSeed.js'
+import {
+  DAYS_OF_WEEK,
+  GATE_LOG_TYPES,
+  GATE_SHIFT_OPTIONS,
+  GATE_DUTY_DEFAULT_START_TIME,
+  GATE_DUTY_CUTOFF_TIME,
+  GATE_QUICK_LOG_PRESETS,
+} from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
+import {
+  GATE_RECAP_PERIODS,
+  validateGateDutyCheckInWindow,
+  buildPersonalGateDutyRecap,
+  buildUnitGateDutyRecap,
+  exportPersonalGateDutyPdf,
+  exportUnitGateDutyPdf,
+  exportUnitGateDutyExcel,
+  formatTanggalShort,
+  formatTanggalIndo,
+} from '../../services/gateDutyRecapService.js'
 
 function MobilePiketGerbangPage() {
   const { state, dispatch } = useSimPres()
   const staff = selectSelfStaff(state)
   const currentUser = selectCurrentUser(state)
   const currentRole = selectCurrentUserRole(state)
-  const canManageSchedule = [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(currentRole)
+  const activeUnitId = currentUser?.unitId || staff?.unitId || 'sd'
+  const unit = selectUnitById(state, activeUnitId)
+
+  const unitSettings = selectUnitGateDutySettings(state, activeUnitId)
+  const canManage = selectCanManageGateDuty(state)
+  const isVicePrincipal = isVicePrincipalStaff(staff, unitSettings)
+
+  const trustedClock = useTrustedClock({ zonaWaktu: state?.settings?.zonaWaktu || 'WIB' })
+  const nowDate = trustedClock.now
+  const zonedNow = useMemo(() => extractZonedParts(nowDate instanceof Date ? nowDate.getTime() : Number(nowDate), 'WIB'), [nowDate])
+
+  const geofenceTarget = useMemo(
+    () => selectEffectiveGateGeofenceTarget(state, activeUnitId),
+    [state, activeUnitId],
+  )
+  const geofence = useGeofence({
+    unit: geofenceTarget,
+    radius: geofenceTarget?.radius,
+    staffId: staff?.id,
+  })
 
   const mySchedules = selectTeacherGateDutySchedules(state)
   const unitSchedules = selectScopedGateDutySchedules(state)
-  const canInputLog = selectIsStaffOnGateDutyToday(state)
+  const unitAttendances = selectScopedGateDutyAttendances(state)
   const logs = selectScopedGateDutyLogs(state)
+  const todayStatus = useMemo(
+    () => selectTodaySelfGateDutyStatus(state, nowDate),
+    [state, nowDate],
+  )
 
-  const [tab, setTab] = useState('catat') // 'catat' | 'jadwal' | 'riwayat'
+  const [tab, setTab] = useState(() => (canManage && !todayStatus.isScheduledToday ? 'rekap' : 'presensi'))
+  const [dutyConditionNote, setDutyConditionNote] = useState('')
+  const [submittingPresence, setSubmittingPresence] = useState(false)
+
+  // State Catatan Kejadian (Opsional)
   const [logType, setLogType] = useState('Siswa Terlambat')
+  const [studentQuery, setStudentQuery] = useState('')
   const [studentId, setStudentId] = useState('')
   const [lateMinutes, setLateMinutes] = useState(10)
   const [reason, setReason] = useState('')
   const [followUp, setFollowUp] = useState('')
 
-  // Form Pengisian Jadwal Piket (khusus Kepala Sekolah / Admin Unit / Superadmin)
+  // State Rekap & PDF
+  const [recapScope, setRecapScope] = useState(() => (canManage ? 'unit' : 'saya'))
+  const [periodType, setPeriodType] = useState('daily')
+  const [filterDate, setFilterDate] = useState(() => zonedNow.tanggalISO)
+  const [filterMonth, setFilterMonth] = useState(() => zonedNow.tanggalISO.slice(0, 7))
+  const [filterStartDate, setFilterStartDate] = useState(() => `${zonedNow.tanggalISO.slice(0, 7)}-01`)
+  const [filterEndDate, setFilterEndDate] = useState(() => zonedNow.tanggalISO)
+  const [filterStaffId, setFilterStaffId] = useState('all')
+  const [includeIncidentLogsPdf, setIncludeIncidentLogsPdf] = useState(true)
+
+  // State Pembagian Jadwal Multi-Hari (Kepsek / Wakasek / Admin)
   const [showScheduleForm, setShowScheduleForm] = useState(false)
   const [schStaffId, setSchStaffId] = useState('')
-  const [schDays, setSchDays] = useState([1, 2, 3, 4])
+  const [schDays, setSchDays] = useState([1, 3, 5])
   const [schShift, setSchShift] = useState('Pagi')
-  const [schStart, setSchStart] = useState('06:30')
-  const [schEnd, setSchEnd] = useState('07:45')
+  const [schStart, setSchStart] = useState(GATE_DUTY_DEFAULT_START_TIME)
+  const [schEnd, setSchEnd] = useState(GATE_DUTY_CUTOFF_TIME)
   const [schNotes, setSchNotes] = useState('')
 
-  const classMap = useMemo(() => new Map((state.classes || []).map((c) => [c.id, c])), [state.classes])
-  const activeUnitId = currentUser?.unitId || staff?.unitId || 'sd'
+  // State Pengaturan Pos Gerbang & Wakasek
+  const [showSettingsForm, setShowSettingsForm] = useState(false)
+  const [cfgUseCustomLoc, setCfgUseCustomLoc] = useState(Boolean(unitSettings.useCustomLocation))
+  const [cfgLocName, setCfgLocName] = useState(unitSettings.gateLocationName || 'Pos Gerbang Sekolah')
+  const [cfgLat, setCfgLat] = useState(unitSettings.customLatitude ?? unit?.latitude ?? '')
+  const [cfgLng, setCfgLng] = useState(unitSettings.customLongitude ?? unit?.longitude ?? '')
+  const [cfgRadius, setCfgRadius] = useState(unitSettings.customRadiusMeters || unit?.radius || 75)
+  const [cfgVpIds, setCfgVpIds] = useState(unitSettings.vicePrincipalStaffIds || [])
+  const [cfgVpTitle, setCfgVpTitle] = useState(unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah')
 
-  const unitStudents = useMemo(
-    () => (state.students || []).filter((s) => s.status === 'Aktif' && (!activeUnitId || s.unitId === activeUnitId)),
-    [state.students, activeUnitId]
-  )
+  useEffect(() => {
+    setCfgUseCustomLoc(Boolean(unitSettings.useCustomLocation))
+    setCfgLocName(unitSettings.gateLocationName || 'Pos Gerbang Sekolah')
+    setCfgLat(unitSettings.customLatitude ?? unit?.latitude ?? '')
+    setCfgLng(unitSettings.customLongitude ?? unit?.longitude ?? '')
+    setCfgRadius(unitSettings.customRadiusMeters || unit?.radius || 75)
+    setCfgVpIds(unitSettings.vicePrincipalStaffIds || [])
+    setCfgVpTitle(unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah')
+  }, [unitSettings, unit])
+
+  const classMap = useMemo(() => new Map((state.classes || []).map((c) => [c.id, c])), [state.classes])
+
+  const unitStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase()
+    return (state.students || []).filter((s) => {
+      if (s.status !== 'Aktif') return false
+      if (activeUnitId && s.unitId !== activeUnitId) return false
+      if (!q) return true
+      const clsName = classMap.get(s.classId)?.name || ''
+      return (
+        String(s.fullName || '').toLowerCase().includes(q) ||
+        String(s.nis || '').toLowerCase().includes(q) ||
+        clsName.toLowerCase().includes(q)
+      )
+    })
+  }, [state.students, activeUnitId, studentQuery, classMap])
+
   const unitStaff = useMemo(
     () => (state.staff || []).filter((s) => s.status === 'Aktif' && (currentRole === ROLE_SUPERADMIN || s.unitId === activeUnitId)),
-    [state.staff, currentRole, activeUnitId]
+    [state.staff, currentRole, activeUnitId],
   )
 
-  const displayedSchedules = canManageSchedule ? unitSchedules : mySchedules
+  const checkInWindow = useMemo(
+    () =>
+      validateGateDutyCheckInWindow({
+        schedules: mySchedules,
+        nowDate,
+        cutoffTime: GATE_DUTY_CUTOFF_TIME,
+        zonaWaktu: state?.settings?.zonaWaktu || 'WIB',
+      }),
+    [mySchedules, nowDate, state?.settings?.zonaWaktu],
+  )
+
+  const todayPeers = useMemo(() => {
+    const dow = checkInWindow.dayOfWeek
+    return unitSchedules
+      .filter((g) => g.isActive !== false && Number(g.dayOfWeek) === dow)
+      .map((g) => {
+        const att = unitAttendances.find(
+          (a) =>
+            String(a.staffId) === String(g.staffId) &&
+            String(a.dutyDate).slice(0, 10) === zonedNow.tanggalISO &&
+            a.shiftName === g.shiftName,
+        )
+        return { ...g, attendance: att || null }
+      })
+  }, [unitSchedules, unitAttendances, checkInWindow.dayOfWeek, zonedNow.tanggalISO])
+
+  const weeklyStaffSummary = useMemo(() => {
+    const map = new Map()
+    unitSchedules.forEach((g) => {
+      if (g.isActive === false) return
+      const key = String(g.staffId || g.staffNiy || g.staffName)
+      if (!map.has(key)) {
+        map.set(key, {
+          staffId: g.staffId,
+          staffName: g.staffName,
+          staffNiy: g.staffNiy,
+          items: [],
+        })
+      }
+      map.get(key).items.push(g)
+    })
+    return Array.from(map.values())
+      .map((e) => ({ ...e, items: e.items.sort((a, b) => a.dayOfWeek - b.dayOfWeek) }))
+      .sort((a, b) => b.items.length - a.items.length || String(a.staffName).localeCompare(String(b.staffName), 'id'))
+  }, [unitSchedules])
+
+  const personalRecap = useMemo(
+    () =>
+      buildPersonalGateDutyRecap({
+        schedules: state.gateDutySchedules || [],
+        attendances: state.gateDutyAttendances || [],
+        logs: state.gateDutyLogs || [],
+        leaves: state.leaves || [],
+        holidays: state.holidays || [],
+        staff,
+        periodType,
+        date: filterDate,
+        month: filterMonth,
+        startDate: filterStartDate,
+        endDate: filterEndDate,
+        nowDate,
+      }),
+    [state.gateDutySchedules, state.gateDutyAttendances, state.gateDutyLogs, state.leaves, state.holidays, staff, periodType, filterDate, filterMonth, filterStartDate, filterEndDate, nowDate],
+  )
+
+  const unitRecap = useMemo(() => {
+    if (!canManage) return null
+    return buildUnitGateDutyRecap({
+      schedules: state.gateDutySchedules || [],
+      attendances: state.gateDutyAttendances || [],
+      logs: state.gateDutyLogs || [],
+      leaves: state.leaves || [],
+      holidays: state.holidays || [],
+      staffList: state.staff || [],
+      unitId: activeUnitId,
+      periodType,
+      date: filterDate,
+      month: filterMonth,
+      startDate: filterStartDate,
+      endDate: filterEndDate,
+      staffFilter: filterStaffId,
+      nowDate,
+    })
+  }, [canManage, state.gateDutySchedules, state.gateDutyAttendances, state.gateDutyLogs, state.leaves, state.holidays, state.staff, activeUnitId, periodType, filterDate, filterMonth, filterStartDate, filterEndDate, filterStaffId, nowDate])
+
+  const handleGateCheckIn = () => {
+    if (!staff || submittingPresence) return
+    if (trustedClock.isTampered) {
+      toast.error('Jam/zona waktu perangkat tidak sinkron dengan server. Aktifkan waktu otomatis.')
+      return
+    }
+    if (!checkInWindow.allowed || !checkInWindow.schedule) {
+      toast.error(checkInWindow.message)
+      return
+    }
+    if (geofence.isFakeGps) {
+      toast.error(geofence.fakeReason || 'Fake GPS terdeteksi. Matikan aplikasi lokasi palsu.')
+      return
+    }
+    if (!geofence.bebasRadius && (!geofence.lokasiAktif || geofence.sumber !== 'gps')) {
+      toast.error('Lokasi GPS belum terbaca. Aktifkan izin lokasi di perangkat Anda.')
+      return
+    }
+    if (!geofence.dalamRadius) {
+      toast.error(`Anda berada di luar radius pos gerbang (${geofence.formatJarak} / maks ${geofence.radius} m).`)
+      return
+    }
+
+    setSubmittingPresence(true)
+    const sch = checkInWindow.schedule
+    const payload = {
+      id: newRecordId('gda'),
+      unitId: sch.unitId || activeUnitId,
+      dutyScheduleId: sch.id,
+      dutyDate: checkInWindow.todayIso,
+      dayOfWeek: checkInWindow.dayOfWeek,
+      shiftName: sch.shiftName || 'Pagi',
+      scheduledStart: String(sch.startTime || GATE_DUTY_DEFAULT_START_TIME).slice(0, 5),
+      scheduledEnd: String(sch.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
+        ? GATE_DUTY_CUTOFF_TIME
+        : String(sch.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+      staffId: staff.id,
+      staffNiy: staff.niy || '',
+      staffName: staff.name || currentUser?.name || 'Petugas Piket',
+      checkInTime: nowDate.toISOString(),
+      attendanceStatus: 'Hadir',
+      latitude: geofence.latitude ?? geofenceTarget?.latitude ?? 0,
+      longitude: geofence.longitude ?? geofenceTarget?.longitude ?? 0,
+      distanceMeters: geofence.jarak != null ? Math.round(geofence.jarak) : 0,
+      radiusMeters: geofence.radius || 75,
+      accuracyMeters: geofence.akurasi ?? null,
+      locationName: geofenceTarget?.nama || unit?.nama || 'Pos Gerbang',
+      notes: dutyConditionNote.trim(),
+    }
+
+    dispatch({ type: 'RECORD_GATE_DUTY_ATTENDANCE', payload })
+    addActivityLog(
+      dispatch,
+      state,
+      'Presensi Piket',
+      `Piket Gerbang • ${payload.staffName}`,
+      `Hadir piket gerbang pukul ${checkInWindow.nowTime} WIB (jarak ${payload.distanceMeters} m dari ${payload.locationName})`,
+      staff.name,
+      currentRole,
+      payload.unitId,
+    )
+    toast.success(`Kehadiran piket tercatat (${checkInWindow.nowTime} WIB).`)
+    setDutyConditionNote('')
+    setSubmittingPresence(false)
+  }
+
+  const handleSubmitLog = (e) => {
+    e.preventDefault()
+    if (!canManage && mySchedules.length === 0) {
+      toast.error('Anda tidak memiliki penugasan piket gerbang.')
+      return
+    }
+    const isStudent = logType !== 'Kejadian Harian'
+    const std = isStudent ? (state.students || []).find((s) => s.id === studentId) : null
+    if (isStudent && !std) {
+      toast.error('Pilih siswa terlebih dahulu.')
+      return
+    }
+    const effectiveReason = reason.trim() || `${logType} tercatat saat piket gerbang`
+    const cls = std ? classMap.get(std.classId) : null
+    const nowIso = nowDate.toISOString()
+    const payload = {
+      id: newRecordId('gdl'),
+      unitId: std?.unitId || activeUnitId,
+      dutyScheduleId: checkInWindow.schedule?.id || mySchedules[0]?.id || null,
+      logDate: zonedNow.tanggalISO,
+      eventTime: nowIso,
+      logType,
+      studentId: std?.id || null,
+      studentName: std?.fullName || '',
+      classId: std?.classId || null,
+      className: cls?.name || '',
+      lateMinutes: logType === 'Siswa Terlambat' ? Math.max(0, Number(lateMinutes) || 0) : 0,
+      reason: effectiveReason,
+      followUp: followUp.trim(),
+      recordedByStaffId: staff?.id || null,
+      recordedByName: currentUser?.name || staff?.name || 'Petugas Piket',
+    }
+    dispatch({ type: 'ADD_GATE_DUTY_LOG', payload })
+    toast.success('Catatan kejadian gerbang (opsional) tersimpan.')
+    setStudentId('')
+    setReason('')
+    setFollowUp('')
+  }
 
   const toggleDay = (dayVal) => {
     setSchDays((prev) =>
-      prev.includes(dayVal)
-        ? prev.filter((d) => d !== dayVal)
-        : [...prev, dayVal].sort((a, b) => a - b)
+      prev.includes(dayVal) ? prev.filter((d) => d !== dayVal) : [...prev, dayVal].sort((a, b) => a - b),
     )
   }
 
   const handleSaveSchedules = (e) => {
     e.preventDefault()
-    if (!canManageSchedule) return
+    if (!canManage) return
     if (!schStaffId) {
       toast.error('Pilih guru/pegawai yang bertugas piket.')
       return
@@ -78,17 +359,21 @@ function MobilePiketGerbangPage() {
       toast.error('Pilih minimal 1 hari piket.')
       return
     }
-    if (schEnd <= schStart) {
-      toast.error('Jam selesai harus lebih besar dari jam mulai.')
+    if (schEnd > GATE_DUTY_CUTOFF_TIME) {
+      toast.error(`Batas jam piket maksimal pukul ${GATE_DUTY_CUTOFF_TIME} WIB.`)
       return
     }
+    if (schEnd <= schStart) {
+      toast.error('Jam batas selesai harus lebih besar dari jam mulai.')
+      return
+    }
+
     const targetStaff = unitStaff.find((s) => String(s.id) === String(schStaffId))
     const unitIdForSch = targetStaff?.unitId || activeUnitId
-
     const existingSet = new Set(
       (state.gateDutySchedules || []).map(
-        (g) => `${g.unitId}|${g.staffId}|${g.dayOfWeek}|${g.shiftName}`
-      )
+        (g) => `${g.unitId}|${g.staffId}|${g.dayOfWeek}|${g.shiftName}`,
+      ),
     )
 
     const items = schDays
@@ -117,264 +402,1088 @@ function MobilePiketGerbangPage() {
     }
 
     dispatch({ type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: items })
+    addActivityLog(
+      dispatch,
+      state,
+      'Tambah',
+      `Jadwal Piket • ${items[0].staffName}`,
+      `Membagi jadwal piket ${items.length} hari (${items.map((i) => i.dayName).join(', ')}) s/d ${schEnd} WIB`,
+      currentUser?.name || staff?.name,
+      isVicePrincipal ? 'Wakil Kepala Sekolah' : currentRole,
+      unitIdForSch,
+    )
     toast.success(`${items.length} jadwal piket (${items.map((i) => i.dayName).join(', ')}) disimpan.`)
     setShowScheduleForm(false)
     setSchNotes('')
   }
 
-  const handleSubmitLog = (e) => {
+  const handleSaveSettings = (e) => {
     e.preventDefault()
-    if (!canInputLog) {
-      toast.error('Anda tidak memiliki penugasan piket gerbang.')
-      return
-    }
-    if (!reason.trim()) {
-      toast.error('Keterangan wajib diisi.')
-      return
-    }
-    const isStudent = logType !== 'Kejadian Harian'
-    const std = isStudent ? unitStudents.find((s) => s.id === studentId) : null
-    if (isStudent && !std) {
-      toast.error('Pilih siswa terlebih dahulu.')
-      return
-    }
-    const cls = std ? classMap.get(std.classId) : null
-    const nowIso = new Date().toISOString()
-    const payload = {
-      id: newRecordId('gdl'),
-      unitId: std?.unitId || activeUnitId,
-      dutyScheduleId: mySchedules[0]?.id || null,
-      logDate: nowIso.slice(0, 10),
-      eventTime: nowIso,
-      logType,
-      studentId: std?.id || null,
-      studentName: std?.fullName || '',
-      classId: std?.classId || null,
-      className: cls?.name || '',
-      lateMinutes: logType === 'Siswa Terlambat' ? Math.max(0, Number(lateMinutes) || 0) : 0,
-      reason: reason.trim(),
-      followUp: followUp.trim(),
-      recordedByStaffId: staff?.id || null,
-      recordedByName: currentUser?.name || staff?.name || 'Petugas Piket',
-    }
-    dispatch({ type: 'ADD_GATE_DUTY_LOG', payload })
-    toast.success('Log piket gerbang tersimpan.')
-    setStudentId('')
-    setReason('')
-    setFollowUp('')
+    if (!canManage) return
+    const appointedNames = unitStaff
+      .filter((s) => cfgVpIds.includes(Number(s.id)))
+      .map((s) => s.name)
+      .join(', ')
+
+    dispatch({
+      type: 'UPDATE_GATE_DUTY_SETTINGS',
+      payload: {
+        unitId: activeUnitId,
+        useCustomLocation: cfgUseCustomLoc,
+        gateLocationName: cfgLocName.trim() || 'Pos Gerbang Sekolah',
+        customLatitude: cfgUseCustomLoc && cfgLat !== '' ? Number(cfgLat) : null,
+        customLongitude: cfgUseCustomLoc && cfgLng !== '' ? Number(cfgLng) : null,
+        customRadiusMeters: Math.max(10, Math.min(1000, Number(cfgRadius) || 75)),
+        vicePrincipalStaffIds: cfgVpIds,
+        vicePrincipalName: appointedNames || unitSettings.vicePrincipalName || '',
+        vicePrincipalTitle: cfgVpTitle.trim() || 'Wakil Kepala Sekolah',
+        updatedByName: currentUser?.name || staff?.name || '',
+      },
+    })
+    toast.success('Pengaturan lokasi & pengelola piket gerbang disimpan.')
+    setShowSettingsForm(false)
   }
+
+  const handleUseCurrentGpsForGate = () => {
+    if (!geofence.latitude || !geofence.longitude) {
+      geofence.refresh()
+      toast.error('Koordinat GPS belum terbaca. Coba ulangi beberapa detik lagi.')
+      return
+    }
+    setCfgUseCustomLoc(true)
+    setCfgLat(Number(geofence.latitude.toFixed(6)))
+    setCfgLng(Number(geofence.longitude.toFixed(6)))
+    toast.success('Koordinat GPS saat ini disalin sebagai titik Pos Gerbang.')
+  }
+
+  const handleDownloadPersonalPdf = () => {
+    exportPersonalGateDutyPdf({
+      recap: personalRecap,
+      staff: staff || { name: currentUser?.name, niy: currentUser?.niy, unitId: activeUnitId },
+      unitObj: unit,
+      settings: state.settings,
+      gateSettings: unitSettings,
+    })
+    toast.success('PDF Rekap Piket Pribadi berhasil diunduh.')
+  }
+
+  const handleDownloadUnitPdf = () => {
+    if (!unitRecap) return
+    const vpStaff = unitStaff.find((s) => (unitSettings.vicePrincipalStaffIds || []).includes(Number(s.id)))
+    exportUnitGateDutyPdf({
+      recap: unitRecap,
+      includeIncidentLogs: includeIncidentLogsPdf,
+      meta: {
+        unitId: activeUnitId,
+        unitObj: unit,
+        unitName: unit?.nama,
+        settings: state.settings,
+        gateSettings: unitSettings,
+        vicePrincipalName: isVicePrincipal ? staff?.name : (vpStaff?.name || unitSettings.vicePrincipalName),
+        vicePrincipalTitle: unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah',
+        actorName: currentUser?.name || staff?.name,
+      },
+    })
+    toast.success('PDF Rekap Piket Unit berhasil diunduh.')
+  }
+
+  const tabs = [
+    { id: 'presensi', label: 'Presensi', icon: 'where_to_vote' },
+    { id: 'kejadian', label: 'Kejadian', icon: 'edit_note' },
+    { id: 'rekap', label: 'Rekap PDF', icon: 'picture_as_pdf' },
+    { id: 'jadwal', label: 'Jadwal', icon: 'calendar_month' },
+  ]
+
+  const isGeoReady =
+    !geofence.isFakeGps &&
+    !trustedClock.isTampered &&
+    (geofence.bebasRadius || (geofence.lokasiAktif && geofence.sumber === 'gps' && geofence.dalamRadius))
 
   return (
     <div className="sp-page pb-6">
       <div className="px-4 pt-3 flex flex-col gap-3.5">
+        {/* Header Ringkas */}
         <section className="rounded-3xl bg-[#323d8f] text-white p-4 shadow-md flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] text-white/75 font-medium">Operasional Sekolah</span>
-            <h1 className="text-lg font-bold leading-snug">Piket Gerbang</h1>
-            <p className="text-[11.5px] text-white/80 mt-0.5">
-              {canManageSchedule
-                ? `Mode ${currentRole}: Kelola jadwal & pantau log gerbang`
-                : mySchedules.length > 0
-                  ? `Jadwal Anda (${mySchedules.length}x/minggu): ${mySchedules.map((s) => s.dayName).join(', ')}`
-                  : 'Pantau jadwal & catat aktivitas gerbang'}
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] text-white/80 font-medium">Piket Gerbang Sekolah</span>
+              {isVicePrincipal && (
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">
+                  Wakil Kepala Sekolah
+                </span>
+              )}
+            </div>
+            <h1 className="text-lg font-bold leading-snug mt-0.5">
+              {canManage ? 'Presensi & Rekap Piket' : 'Presensi Piket Gerbang'}
+            </h1>
+            <p className="text-[11.5px] text-white/85 mt-0.5 leading-snug">
+              {mySchedules.length > 0
+                ? `Jadwal Anda (${mySchedules.length}x/minggu): ${mySchedules.map((s) => s.dayName).join(', ')} • Batas ${GATE_DUTY_CUTOFF_TIME} WIB`
+                : canManage
+                  ? `Kelola pembagian jadwal & rekap piket unit ${unit?.nama || ''}`
+                  : 'Belum ada jadwal piket yang ditetapkan untuk Anda'}
             </p>
           </div>
-          <span className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+          <span className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
             <Icon name="door_front" className="text-[22px]" />
           </span>
         </section>
 
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-card border border-border">
-          {[
-            { id: 'catat', label: 'Catat Log', icon: 'edit_note' },
-            { id: 'jadwal', label: canManageSchedule ? 'Atur Jadwal' : 'Jadwal Saya', icon: 'calendar_month' },
-            { id: 'riwayat', label: `Riwayat (${logs.length})`, icon: 'history' },
-          ].map((t) => (
+        {/* Sub-navigasi 4 Tab */}
+        <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-card border border-border">
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`py-2 px-2 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1 cursor-pointer ${
-                tab === t.id ? 'bg-[#323d8f] text-white shadow-xs' : 'text-muted-foreground'
+              className={`min-h-[42px] py-1.5 px-1.5 rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                tab === t.id ? 'bg-[#323d8f] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              <Icon name={t.icon} className="text-[15px]" />
-              <span className="truncate">{t.label}</span>
+              <Icon name={t.icon} className="text-[16px]" />
+              <span className="truncate max-w-full">{t.label}</span>
             </button>
           ))}
         </div>
 
-        {tab === 'catat' && (
-          !canInputLog ? (
-            <div className="sp-card p-6 text-center text-xs text-muted-foreground">
-              Anda belum terjadwal sebagai petugas piket gerbang. Hubungi Kepala Sekolah atau Admin jika perlu penugasan piket.
-            </div>
-          ) : (
-            <form onSubmit={handleSubmitLog} className="sp-card p-4 flex flex-col gap-3 text-xs">
-              <div>
-                <label className="block font-semibold text-foreground mb-1">Kategori Log</label>
-                <select value={logType} onChange={(e) => setLogType(e.target.value)} className="w-full h-9 px-3 rounded-xl border border-input bg-background">
-                  {GATE_LOG_TYPES.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                </select>
+        {/* TAB 1: PRESENSI PIKET WAJIB (TANPA SCAN WAJAH/QR, WAJIB LOKASI, BATAS 07:15 WIB) */}
+        {tab === 'presensi' && (
+          <div className="flex flex-col gap-3.5">
+            {/* Kartu Status Jadwal & Jam Server WIB */}
+            <section className="sp-card p-4 flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-muted-foreground">
+                    {formatTanggalIndo(zonedNow.tanggalISO)}
+                  </span>
+                  <h2 className="text-sm font-bold text-foreground mt-0.5">
+                    {todayStatus.isScheduledToday
+                      ? 'Anda Terjadwal Piket Hari Ini'
+                      : 'Tidak Ada Jadwal Piket Hari Ini'}
+                  </h2>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-mono text-[11.5px] font-bold shrink-0 tabular-nums">
+                  {zonedNow.jamPendek} WIB
+                </span>
               </div>
 
-              {logType !== 'Kejadian Harian' && (
-                <>
-                  <div>
-                    <label className="block font-semibold text-foreground mb-1">Siswa *</label>
-                    <select value={studentId} onChange={(e) => setStudentId(e.target.value)} className="w-full h-9 px-3 rounded-xl border border-input bg-background">
-                      <option value="">-- Pilih Siswa --</option>
-                      {unitStudents.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.fullName} — {classMap.get(s.classId)?.name || '-'}
-                        </option>
-                      ))}
-                    </select>
+              {todayStatus.isScheduledToday ? (
+                <div className="p-3 rounded-2xl bg-muted/50 border border-border flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground">
+                      Shift {todayStatus.primarySchedule.shiftName} • {String(todayStatus.primarySchedule.startTime).slice(0, 5)} – {GATE_DUTY_CUTOFF_TIME} WIB
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      Batas akhir presensi pukul <strong>{GATE_DUTY_CUTOFF_TIME} WIB</strong> (tanpa toleransi) • Tanpa scan wajah/QR
+                    </p>
                   </div>
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold shrink-0">
+                    Wajib
+                  </span>
+                </div>
+              ) : (
+                <div className="p-3 rounded-2xl bg-muted/40 border border-border text-xs text-muted-foreground leading-relaxed">
+                  {mySchedules.length > 0 ? (
+                    <>
+                      Hari ini bukan jadwal piket Anda. Jadwal Anda yang ditetapkan Kepsek/Wakasek:{' '}
+                      <strong className="text-foreground">
+                        {mySchedules.map((s) => `${s.dayName} (s/d ${String(s.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)})`).join(', ')}
+                      </strong>.
+                    </>
+                  ) : (
+                    'Anda belum memiliki jadwal piket gerbang. Pengisian jadwal diatur oleh Kepala Sekolah / Wakil Kepala Sekolah.'
+                  )}
+                </div>
+              )}
 
-                  {logType === 'Siswa Terlambat' && (
+              {/* Jika sudah hadir piket hari ini */}
+              {todayStatus.isAttended && (
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                      <Icon name="task_alt" className="text-[18px]" />
+                      Kehadiran Piket Gerbang Tercatat
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10.5px] font-bold">
+                      Hadir
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[11.5px] text-foreground/90">
                     <div>
-                      <label className="block font-semibold text-foreground mb-1">Keterlambatan (menit)</label>
-                      <input type="number" min={1} max={240} value={lateMinutes} onChange={(e) => setLateMinutes(e.target.value)} className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
+                      <span className="text-muted-foreground block text-[10.5px]">Jam Presensi</span>
+                      <strong className="tabular-nums">
+                        {extractZonedParts(new Date(todayStatus.attendance.checkInTime).getTime(), 'WIB').jamPendek} WIB
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground block text-[10.5px]">Validasi Lokasi</span>
+                      <strong className="tabular-nums">
+                        {todayStatus.attendance.distanceMeters ?? 0} m ({todayStatus.attendance.locationName || geofenceTarget?.nama})
+                      </strong>
+                    </div>
+                  </div>
+                  {todayStatus.attendance.notes && (
+                    <p className="text-[11px] text-muted-foreground border-t border-emerald-500/20 pt-1.5">
+                      Catatan: {todayStatus.attendance.notes}
+                    </p>
+                  )}
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setTab('kejadian')}
+                      className="flex-1 min-h-[40px] px-3 rounded-xl border border-emerald-600/30 bg-white/80 dark:bg-card text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                    >
+                      + Catat Kejadian (Opsional)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTab('rekap')}
+                      className="min-h-[40px] px-3 rounded-xl bg-emerald-600 text-white text-[11px] font-semibold cursor-pointer"
+                    >
+                      Unduh PDF
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Jika belum hadir namun jadwal hari ini ada */}
+              {todayStatus.isScheduledToday && !todayStatus.isAttended && (
+                <>
+                  {checkInWindow.code === 'PAST_CUTOFF' ? (
+                    <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 flex items-start gap-2.5 text-xs">
+                      <Icon name="schedule_send" className="text-[18px] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold">Batas Piket Pukul {checkInWindow.cutoff} WIB Telah Berakhir</p>
+                        <p className="text-[11px] mt-0.5 opacity-90">
+                          Sistem tidak menerapkan toleransi waktu piket. Pengisian kehadiran otomatis ditutup setelah pukul {checkInWindow.cutoff} WIB.
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {trustedClock.isTampered && (
+                        <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
+                          <strong>Jam perangkat tidak valid:</strong> Aktifkan sinkronisasi waktu otomatis di pengaturan HP Anda.
+                        </div>
+                      )}
+
+                      <div>
+                        <label htmlFor="piket-note" className="block text-xs font-semibold text-foreground mb-1">
+                          Catatan Situasi Gerbang <span className="font-normal text-muted-foreground">(Opsional — boleh dikosongkan)</span>
+                        </label>
+                        <input
+                          id="piket-note"
+                          type="text"
+                          value={dutyConditionNote}
+                          onChange={(e) => setDutyConditionNote(e.target.value)}
+                          placeholder="Contoh: Situasi gerbang pagi kondusif & tertib"
+                          className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-base sm:text-xs"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={!isGeoReady || submittingPresence}
+                        onClick={handleGateCheckIn}
+                        className={`min-h-[48px] w-full rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
+                          isGeoReady && !submittingPresence
+                            ? 'bg-[#323d8f] hover:bg-[#273075] text-white shadow-md cursor-pointer active:scale-[0.99]'
+                            : 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
+                        }`}
+                      >
+                        <Icon name="where_to_vote" className="text-[19px]" />
+                        <span>
+                          {submittingPresence
+                            ? 'Menyimpan Kehadiran…'
+                            : isGeoReady
+                              ? 'Isi Kehadiran Piket Sekarang'
+                              : 'Wajib Berada di Lokasi Gerbang'}
+                        </span>
+                      </button>
+                      <p className="text-[11px] text-center text-muted-foreground">
+                        Tanpa scan wajah / kamera — hanya verifikasi lokasi & jam (batas {checkInWindow.cutoff} WIB).
+                      </p>
                     </div>
                   )}
                 </>
               )}
+            </section>
 
-              <div>
-                <label className="block font-semibold text-foreground mb-1">Keterangan / Alasan *</label>
-                <textarea rows={3} required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Tuliskan keterangan kejadian..." className="w-full p-2.5 rounded-xl border border-input bg-background" />
-              </div>
+            {/* Kartu Validasi Lokasi Pos Gerbang (Geofence GPS) */}
+            <GeofenceCard
+              geofence={geofence}
+              namaTitik={geofenceTarget?.nama || 'Pos Gerbang Sekolah'}
+              koordinatTeks={
+                geofenceTarget?.latitude && geofenceTarget?.longitude
+                  ? `${Number(geofenceTarget.latitude).toFixed(5)}, ${Number(geofenceTarget.longitude).toFixed(5)}`
+                  : 'Koordinat belum diatur'
+              }
+            />
 
-              <div>
-                <label className="block font-semibold text-foreground mb-1">Tindak Lanjut (Opsional)</label>
-                <input type="text" value={followUp} onChange={(e) => setFollowUp(e.target.value)} placeholder="Contoh: Diarahkan ke kelas" className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
-              </div>
-
-              <button type="submit" className="h-10 rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
-                Simpan Catatan Gerbang
-              </button>
-            </form>
-          )
+            {/* Pantauan Cepat Hari Ini untuk Kepala Sekolah / Wakil Kepala Sekolah / Petugas */}
+            {canManage && (
+              <section className="sp-card p-4 flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-bold text-foreground">
+                    Pantauan Kehadiran Piket Hari Ini ({todayPeers.length})
+                  </h3>
+                  <span className="text-[11px] font-semibold text-[#323d8f] dark:text-primary">
+                    Batas {GATE_DUTY_CUTOFF_TIME} WIB
+                  </span>
+                </div>
+                {todayPeers.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-2">Tidak ada petugas terjadwal pada hari ini.</p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {todayPeers.map((p) => (
+                      <div key={p.id} className="p-2.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold text-foreground truncate">{p.staffName}</p>
+                          <p className="text-[10.5px] text-muted-foreground">
+                            {p.shiftName} • {String(p.startTime).slice(0, 5)}–{String(p.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)} WIB
+                          </p>
+                        </div>
+                        {p.attendance ? (
+                          <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-bold shrink-0 tabular-nums">
+                            Hadir {extractZonedParts(new Date(p.attendance.checkInTime).getTime(), 'WIB').jamPendek}
+                          </span>
+                        ) : checkInWindow.nowTime > GATE_DUTY_CUTOFF_TIME ? (
+                          <span className="px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10.5px] font-bold shrink-0">
+                            Tidak Hadir
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold shrink-0">
+                            Menunggu
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
         )}
 
-        {tab === 'jadwal' && (
-          <div className="flex flex-col gap-3">
-            {canManageSchedule && (
-              <div className="sp-card p-3.5 flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-xs font-bold text-foreground">Pengaturan Jadwal Piket Unit</h2>
-                    <p className="text-[11px] text-muted-foreground">Bisa pilih lebih dari 3 hari/minggu per petugas</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowScheduleForm((v) => !v)}
-                    className="h-8 px-3 rounded-xl bg-[#323d8f] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+        {/* TAB 2: KEJADIAN / AKTIVITAS GERBANG (100% OPSIONAL) */}
+        {tab === 'kejadian' && (
+          <div className="flex flex-col gap-3.5">
+            <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/25 text-xs text-blue-900 dark:text-blue-200 flex items-start gap-2">
+              <Icon name="info" className="text-[17px] shrink-0 mt-0.5 text-blue-600 dark:text-blue-300" />
+              <div>
+                <p className="font-bold">Pengisian Kejadian Bersifat Opsional (Tidak Wajib)</p>
+                <p className="text-[11px] opacity-90 mt-0.5">
+                  Jika situasi gerbang lancar tanpa siswa terlambat atau kejadian khusus, Anda cukup mengisi kehadiran di tab <strong>Presensi</strong>.
+                </p>
+              </div>
+            </div>
+
+            {!canManage && mySchedules.length === 0 ? (
+              <div className="sp-card p-6 text-center text-xs text-muted-foreground">
+                Anda belum terjadwal sebagai petugas piket gerbang.
+              </div>
+            ) : (
+              <form onSubmit={handleSubmitLog} className="sp-card p-4 flex flex-col gap-3 text-xs">
+                <div>
+                  <label htmlFor="log-type" className="block font-semibold text-foreground mb-1">Kategori Kejadian (Opsional)</label>
+                  <select
+                    id="log-type"
+                    value={logType}
+                    onChange={(e) => setLogType(e.target.value)}
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-base sm:text-xs"
                   >
-                    {showScheduleForm ? 'Tutup' : '+ Atur Jadwal'}
-                  </button>
+                    {GATE_LOG_TYPES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
                 </div>
 
-                {showScheduleForm && (
-                  <form onSubmit={handleSaveSchedules} className="pt-3 border-t border-border flex flex-col gap-3 text-xs">
+                {logType !== 'Kejadian Harian' && (
+                  <>
                     <div>
-                      <label className="block font-semibold text-foreground mb-1">Guru / Pegawai Bertugas *</label>
+                      <label htmlFor="student-search" className="block font-semibold text-foreground mb-1">Cari & Pilih Siswa *</label>
+                      <input
+                        id="student-search"
+                        type="search"
+                        value={studentQuery}
+                        onChange={(e) => setStudentQuery(e.target.value)}
+                        placeholder="Ketik nama, NIS, atau kelas..."
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-input bg-background mb-2 text-base sm:text-xs"
+                      />
                       <select
-                        required
-                        value={schStaffId}
-                        onChange={(e) => setSchStaffId(e.target.value)}
-                        className="w-full h-9 px-3 rounded-xl border border-input bg-background"
+                        value={studentId}
+                        onChange={(e) => setStudentId(e.target.value)}
+                        className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-base sm:text-xs"
                       >
-                        <option value="">-- Pilih Guru / Pegawai --</option>
-                        {unitStaff.map((s) => (
-                          <option key={s.id} value={s.id}>{s.name} ({s.niy})</option>
+                        <option value="">-- Pilih Siswa ({unitStudents.length}) --</option>
+                        {unitStudents.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.fullName} — {classMap.get(s.classId)?.name || '-'}
+                          </option>
                         ))}
                       </select>
                     </div>
 
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <label className="font-semibold text-foreground">Pilih Hari ({schDays.length} hari/minggu)</label>
-                        <div className="flex gap-1">
-                          <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5])} className="px-2 py-0.5 rounded bg-muted text-[10px] font-semibold cursor-pointer">Sen–Jum</button>
-                          <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5, 6])} className="px-2 py-0.5 rounded bg-[#323d8f]/10 text-[#323d8f] text-[10px] font-semibold cursor-pointer">Sen–Sab</button>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {DAYS_OF_WEEK.map((d) => {
-                          const active = schDays.includes(d.value)
-                          return (
-                            <button
-                              key={d.value}
-                              type="button"
-                              onClick={() => toggleDay(d.value)}
-                              className={`h-8 rounded-xl border text-[11px] font-semibold cursor-pointer ${
-                                active ? 'bg-[#323d8f] border-[#323d8f] text-white' : 'bg-background border-input text-foreground'
-                              }`}
-                            >
-                              {d.label}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
+                    {logType === 'Siswa Terlambat' && (
                       <div>
-                        <label className="block font-semibold text-foreground mb-1">Shift</label>
-                        <select value={schShift} onChange={(e) => setSchShift(e.target.value)} className="w-full h-9 px-2 rounded-xl border border-input bg-background">
-                          {GATE_SHIFT_OPTIONS.map((sh) => <option key={sh} value={sh}>{sh}</option>)}
-                        </select>
+                        <label htmlFor="late-minutes" className="block font-semibold text-foreground mb-1">Keterlambatan Siswa (menit)</label>
+                        <input
+                          id="late-minutes"
+                          type="number"
+                          min={1}
+                          max={240}
+                          value={lateMinutes}
+                          onChange={(e) => setLateMinutes(e.target.value)}
+                          className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-base sm:text-xs"
+                        />
                       </div>
-                      <div>
-                        <label className="block font-semibold text-foreground mb-1">Mulai</label>
-                        <input type="time" value={schStart} onChange={(e) => setSchStart(e.target.value)} className="w-full h-9 px-2 rounded-xl border border-input bg-background" />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-foreground mb-1">Selesai</label>
-                        <input type="time" value={schEnd} onChange={(e) => setSchEnd(e.target.value)} className="w-full h-9 px-2 rounded-xl border border-input bg-background" />
-                      </div>
-                    </div>
-
-                    <input
-                      type="text"
-                      value={schNotes}
-                      onChange={(e) => setSchNotes(e.target.value)}
-                      placeholder="Catatan pos gerbang (opsional)"
-                      className="w-full h-9 px-3 rounded-xl border border-input bg-background"
-                    />
-
-                    <button type="submit" className="h-9 rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
-                      Simpan Jadwal ({schDays.length} Hari)
-                    </button>
-                  </form>
+                    )}
+                  </>
                 )}
+
+                <div>
+                  <label htmlFor="log-reason" className="block font-semibold text-foreground mb-1">
+                    Keterangan Kejadian <span className="font-normal text-muted-foreground">(Opsional)</span>
+                  </label>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {GATE_QUICK_LOG_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setReason(preset)}
+                        className="px-2.5 py-1 rounded-full bg-muted hover:bg-accent text-[10.5px] font-medium text-foreground cursor-pointer"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                  <textarea
+                    id="log-reason"
+                    rows={2}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Opsional: tuliskan rincian singkat kejadian..."
+                    className="w-full p-2.5 rounded-xl border border-input bg-background text-base sm:text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="log-followup" className="block font-semibold text-foreground mb-1">Tindak Lanjut (Opsional)</label>
+                  <input
+                    id="log-followup"
+                    type="text"
+                    value={followUp}
+                    onChange={(e) => setFollowUp(e.target.value)}
+                    placeholder="Contoh: Diarahkan masuk kelas / konfirmasi wali kelas"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-base sm:text-xs"
+                  />
+                </div>
+
+                <button type="submit" className="min-h-[46px] rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
+                  Simpan Catatan Kejadian (Opsional)
+                </button>
+              </form>
+            )}
+
+            {/* Daftar log kejadian terbaru */}
+            <section className="flex flex-col gap-2">
+              <h3 className="text-xs font-bold text-foreground px-1">Riwayat Kejadian Gerbang ({logs.length})</h3>
+              {logs.length === 0 ? (
+                <div className="sp-card p-5 text-center text-xs text-muted-foreground">Belum ada catatan kejadian gerbang.</div>
+              ) : (
+                logs.slice(0, 20).map((l) => (
+                  <div key={l.id} className="sp-card p-3.5 flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold">
+                        {l.logType} {l.lateMinutes > 0 ? `(+${l.lateMinutes} mnt)` : ''}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10.5px] font-mono text-muted-foreground">{formatTanggalShort(l.logDate)}</span>
+                        {canManage && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              dispatch({ type: 'DELETE_GATE_DUTY_LOG', payload: l.id })
+                              toast.success('Catatan kejadian dihapus.')
+                            }}
+                            className="w-7 h-7 rounded-lg border border-destructive/30 text-destructive flex items-center justify-center cursor-pointer"
+                            title="Hapus log"
+                          >
+                            <Icon name="delete" className="text-[14px]" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    {l.studentName && <p className="text-xs font-bold text-foreground">{l.studentName} ({l.className || '-'})</p>}
+                    <p className="text-xs text-muted-foreground">{l.reason}</p>
+                    <p className="text-[10.5px] text-muted-foreground">Petugas: {l.recordedByName}</p>
+                  </div>
+                ))
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* TAB 3: REKAP & DOWNLOAD PDF RESMI (PRIBADI GURU & UNIT KEPSEK/WAKASEK) */}
+        {tab === 'rekap' && (
+          <div className="flex flex-col gap-3.5">
+            {canManage && (
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-card border border-border">
+                <button
+                  type="button"
+                  onClick={() => setRecapScope('unit')}
+                  className={`min-h-[40px] rounded-xl text-xs font-bold cursor-pointer ${
+                    recapScope === 'unit' ? 'bg-[#323d8f] text-white' : 'text-muted-foreground'
+                  }`}
+                >
+                  Rekap Unit (Kepsek/Wakasek)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecapScope('saya')}
+                  className={`min-h-[40px] rounded-xl text-xs font-bold cursor-pointer ${
+                    recapScope === 'saya' ? 'bg-[#323d8f] text-white' : 'text-muted-foreground'
+                  }`}
+                >
+                  Rekap Piket Saya
+                </button>
               </div>
             )}
 
-            {displayedSchedules.length === 0 ? (
+            {/* Filter Periode: Harian / Bulanan / Rentang Tanggal */}
+            <section className="sp-card p-3.5 flex flex-col gap-3 text-xs">
+              <div className="grid grid-cols-3 gap-1.5">
+                {GATE_RECAP_PERIODS.map((p) => (
+                  <button
+                    key={p.value}
+                    type="button"
+                    onClick={() => setPeriodType(p.value)}
+                    className={`min-h-[38px] rounded-xl border text-[11px] font-bold cursor-pointer ${
+                      periodType === p.value
+                        ? 'bg-[#323d8f] border-[#323d8f] text-white'
+                        : 'bg-background border-input text-foreground'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              {periodType === 'daily' && (
+                <div>
+                  <label htmlFor="recap-date" className="block font-semibold text-foreground mb-1">Tanggal Rekap</label>
+                  <input
+                    id="recap-date"
+                    type="date"
+                    value={filterDate}
+                    onChange={(e) => setFilterDate(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-input bg-background"
+                  />
+                </div>
+              )}
+
+              {periodType === 'monthly' && (
+                <div>
+                  <label htmlFor="recap-month" className="block font-semibold text-foreground mb-1">Pilih Bulan</label>
+                  <input
+                    id="recap-month"
+                    type="month"
+                    value={filterMonth}
+                    onChange={(e) => setFilterMonth(e.target.value)}
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-input bg-background"
+                  />
+                </div>
+              )}
+
+              {periodType === 'range' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label htmlFor="recap-start" className="block font-semibold text-foreground mb-1">Dari Tanggal</label>
+                    <input
+                      id="recap-start"
+                      type="date"
+                      value={filterStartDate}
+                      onChange={(e) => setFilterStartDate(e.target.value)}
+                      className="w-full min-h-[42px] px-2.5 rounded-xl border border-input bg-background"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="recap-end" className="block font-semibold text-foreground mb-1">Sampai Tanggal</label>
+                    <input
+                      id="recap-end"
+                      type="date"
+                      value={filterEndDate}
+                      onChange={(e) => setFilterEndDate(e.target.value)}
+                      className="w-full min-h-[42px] px-2.5 rounded-xl border border-input bg-background"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {canManage && recapScope === 'unit' && (
+                <>
+                  <div>
+                    <label htmlFor="recap-staff" className="block font-semibold text-foreground mb-1">Filter Guru / Pegawai</label>
+                    <select
+                      id="recap-staff"
+                      value={filterStaffId}
+                      onChange={(e) => setFilterStaffId(e.target.value)}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-input bg-background"
+                    >
+                      <option value="all">Semua Guru / Pegawai Terjadwal</option>
+                      {unitStaff.map((s) => (
+                        <option key={s.id} value={s.id}>{s.name} ({s.niy})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-2 text-[11.5px] text-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeIncidentLogsPdf}
+                      onChange={(e) => setIncludeIncidentLogsPdf(e.target.checked)}
+                      className="w-4 h-4 accent-[#323d8f]"
+                    />
+                    <span>Sertakan lampiran catatan kejadian gerbang (opsional) di PDF</span>
+                  </label>
+                </>
+              )}
+            </section>
+
+            {/* Tampilan Rekap Pribadi atau Unit */}
+            {(!canManage || recapScope === 'saya') ? (
+              <>
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="sp-card p-2.5 text-center">
+                    <span className="text-[10px] text-muted-foreground block">Wajib</span>
+                    <strong className="text-base font-bold text-foreground tabular-nums">{personalRecap.totals.totalRequired}</strong>
+                  </div>
+                  <div className="sp-card p-2.5 text-center">
+                    <span className="text-[10px] text-emerald-600 block">Hadir</span>
+                    <strong className="text-base font-bold text-emerald-600 tabular-nums">{personalRecap.totals.totalHadir}</strong>
+                  </div>
+                  <div className="sp-card p-2.5 text-center">
+                    <span className="text-[10px] text-rose-600 block">Tdk Hadir</span>
+                    <strong className="text-base font-bold text-rose-600 tabular-nums">{personalRecap.totals.totalAbsent}</strong>
+                  </div>
+                  <div className="sp-card p-2.5 text-center">
+                    <span className="text-[10px] text-[#323d8f] block">Capaian</span>
+                    <strong className="text-base font-bold text-[#323d8f] dark:text-primary tabular-nums">{personalRecap.totals.compliancePct}%</strong>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadPersonalPdf}
+                  className="min-h-[48px] w-full rounded-2xl bg-[#323d8f] hover:bg-[#273075] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                >
+                  <Icon name="picture_as_pdf" className="text-[18px]" />
+                  <span>Unduh PDF Rekap Piket Saya</span>
+                </button>
+
+                <div className="flex flex-col gap-2">
+                  {personalRecap.dailyRows.length === 0 ? (
+                    <div className="sp-card p-6 text-center text-xs text-muted-foreground">
+                      Tidak ada jadwal piket Anda pada periode ini.
+                    </div>
+                  ) : (
+                    personalRecap.dailyRows.map((r, idx) => (
+                      <div key={`${r.dutyDate}-${idx}`} className="sp-card p-3 flex items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-bold text-foreground">{r.dayName}, {formatTanggalShort(r.dutyDate)}</p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {r.scheduledWindow} WIB {r.checkInTimeLabel !== '-' ? `• Hadir ${r.checkInTimeLabel} WIB` : ''}
+                            {r.distanceMeters != null ? ` (${r.distanceMeters} m)` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold shrink-0 ${
+                            r.status === 'Hadir'
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : r.status === 'Izin/Cuti'
+                                ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                : r.status === 'Menunggu Piket'
+                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                  : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </>
+            ) : (
+              unitRecap && (
+                <>
+                  <div className="grid grid-cols-4 gap-2">
+                    <div className="sp-card p-2.5 text-center">
+                      <span className="text-[10px] text-muted-foreground block">Wajib</span>
+                      <strong className="text-base font-bold text-foreground tabular-nums">{unitRecap.totals.totalRequired}</strong>
+                    </div>
+                    <div className="sp-card p-2.5 text-center">
+                      <span className="text-[10px] text-emerald-600 block">Hadir</span>
+                      <strong className="text-base font-bold text-emerald-600 tabular-nums">{unitRecap.totals.totalHadir}</strong>
+                    </div>
+                    <div className="sp-card p-2.5 text-center">
+                      <span className="text-[10px] text-rose-600 block">Tdk Hadir</span>
+                      <strong className="text-base font-bold text-rose-600 tabular-nums">{unitRecap.totals.totalAbsent}</strong>
+                    </div>
+                    <div className="sp-card p-2.5 text-center">
+                      <span className="text-[10px] text-[#323d8f] block">Kepatuhan</span>
+                      <strong className="text-base font-bold text-[#323d8f] dark:text-primary tabular-nums">{unitRecap.totals.compliancePct}%</strong>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleDownloadUnitPdf}
+                      className="min-h-[46px] rounded-2xl bg-[#323d8f] hover:bg-[#273075] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                    >
+                      <Icon name="picture_as_pdf" className="text-[18px]" />
+                      <span>Unduh PDF Resmi</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        exportUnitGateDutyExcel({ recap: unitRecap, meta: { unitId: activeUnitId, unitName: unit?.nama } })
+                        toast.success('Rekap Excel berhasil diunduh.')
+                      }}
+                      className="min-h-[46px] rounded-2xl border border-border bg-card text-foreground font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Icon name="table_view" className="text-[18px]" />
+                      <span>Unduh Excel</span>
+                    </button>
+                  </div>
+
+                  {/* Ringkasan per Guru/Pegawai atau Detail Harian */}
+                  {periodType === 'daily' ? (
+                    <div className="flex flex-col gap-2">
+                      {unitRecap.dailyRows.length === 0 ? (
+                        <div className="sp-card p-6 text-center text-xs text-muted-foreground">
+                          Tidak ada guru/pegawai terjadwal pada tanggal ini.
+                        </div>
+                      ) : (
+                        unitRecap.dailyRows.map((r, idx) => (
+                          <div key={`${r.staffId}-${idx}`} className="sp-card p-3 flex items-center justify-between gap-2 text-xs">
+                            <div className="min-w-0">
+                              <p className="font-bold text-foreground truncate">{r.staffName}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {r.scheduledWindow} WIB {r.checkInTimeLabel !== '-' ? `• Hadir ${r.checkInTimeLabel} WIB` : ''}
+                                {r.distanceMeters != null ? ` (${r.distanceMeters} m)` : ''}
+                              </p>
+                            </div>
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold shrink-0 ${
+                                r.status === 'Hadir'
+                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  : r.status === 'Izin/Cuti'
+                                    ? 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                                    : r.status === 'Menunggu Piket'
+                                      ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                      : 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                              }`}
+                            >
+                              {r.status}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {unitRecap.staffSummaryRows.length === 0 ? (
+                        <div className="sp-card p-6 text-center text-xs text-muted-foreground">
+                          Belum ada jadwal piket unit untuk direkap.
+                        </div>
+                      ) : (
+                        unitRecap.staffSummaryRows.map((r) => (
+                          <div key={r.staffId} className="sp-card p-3.5 flex flex-col gap-1.5 text-xs">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-bold text-foreground truncate">{r.staffName}</p>
+                                <p className="text-[11px] text-muted-foreground">
+                                  NIY {r.staffNiy} • {r.weeklyFrequency}x/minggu ({r.scheduledDaysLabel})
+                                </p>
+                              </div>
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-bold text-[11px] shrink-0">
+                                {r.compliancePct}%
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 text-[11px] text-muted-foreground pt-1 border-t border-border">
+                              <span>Wajib: <strong className="text-foreground">{r.requiredCount}</strong></span>
+                              <span>Hadir: <strong className="text-emerald-600">{r.hadirCount}</strong></span>
+                              <span>Izin: <strong className="text-blue-600">{r.izinCount}</strong></span>
+                              <span>Tidak Hadir: <strong className="text-rose-600">{r.absentCount}</strong></span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </>
+              )
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: JADWAL & PENGATURAN POS GERBANG */}
+        {tab === 'jadwal' && (
+          <div className="flex flex-col gap-3">
+            {canManage && (
+              <>
+                {/* Panel Pembagian Jadwal Multi-Hari */}
+                <div className="sp-card p-3.5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-xs font-bold text-foreground">Pembagian Jadwal Piket Unit</h2>
+                      <p className="text-[11px] text-muted-foreground">
+                        Atur jadwal piket mingguan tiap guru/pegawai (batas pukul {GATE_DUTY_CUTOFF_TIME} WIB)
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowScheduleForm((v) => !v)}
+                      className="min-h-[38px] px-3 rounded-xl bg-[#323d8f] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      {showScheduleForm ? 'Tutup' : '+ Bagi Jadwal'}
+                    </button>
+                  </div>
+
+                  {showScheduleForm && (
+                    <form onSubmit={handleSaveSchedules} className="pt-3 border-t border-border flex flex-col gap-3 text-xs">
+                      <div>
+                        <label htmlFor="sch-staff" className="block font-semibold text-foreground mb-1">Guru / Pegawai Bertugas *</label>
+                        <select
+                          id="sch-staff"
+                          required
+                          value={schStaffId}
+                          onChange={(e) => setSchStaffId(e.target.value)}
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-input bg-background"
+                        >
+                          <option value="">-- Pilih Guru / Pegawai --</option>
+                          {unitStaff.map((s) => (
+                            <option key={s.id} value={s.id}>{s.name} ({s.niy})</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <label className="font-semibold text-foreground">Pilih Hari ({schDays.length} hari/minggu)</label>
+                          <div className="flex gap-1">
+                            <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5])} className="px-2 py-0.5 rounded bg-muted text-[10px] font-semibold cursor-pointer">Sen–Jum</button>
+                            <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5, 6])} className="px-2 py-0.5 rounded bg-[#323d8f]/10 text-[#323d8f] text-[10px] font-semibold cursor-pointer">Sen–Sab</button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {DAYS_OF_WEEK.map((d) => {
+                            const active = schDays.includes(d.value)
+                            return (
+                              <button
+                                key={d.value}
+                                type="button"
+                                onClick={() => toggleDay(d.value)}
+                                className={`min-h-[38px] rounded-xl border text-[11px] font-semibold cursor-pointer ${
+                                  active ? 'bg-[#323d8f] border-[#323d8f] text-white' : 'bg-background border-input text-foreground'
+                                }`}
+                              >
+                                {d.label}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label htmlFor="sch-shift" className="block font-semibold text-foreground mb-1">Shift</label>
+                          <select id="sch-shift" value={schShift} onChange={(e) => setSchShift(e.target.value)} className="w-full min-h-[40px] px-2 rounded-xl border border-input bg-background">
+                            {GATE_SHIFT_OPTIONS.map((sh) => <option key={sh} value={sh}>{sh}</option>)}
+                          </select>
+                        </div>
+                        <div>
+                          <label htmlFor="sch-start" className="block font-semibold text-foreground mb-1">Mulai</label>
+                          <input id="sch-start" type="time" value={schStart} onChange={(e) => setSchStart(e.target.value)} className="w-full min-h-[40px] px-2 rounded-xl border border-input bg-background" />
+                        </div>
+                        <div>
+                          <label htmlFor="sch-end" className="block font-semibold text-foreground mb-1">Batas (WIB)</label>
+                          <input id="sch-end" type="time" max={GATE_DUTY_CUTOFF_TIME} value={schEnd} onChange={(e) => setSchEnd(e.target.value)} className="w-full min-h-[40px] px-2 rounded-xl border border-input bg-background" />
+                        </div>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={schNotes}
+                        onChange={(e) => setSchNotes(e.target.value)}
+                        placeholder="Catatan pos gerbang (opsional)"
+                        className="w-full min-h-[40px] px-3 rounded-xl border border-input bg-background"
+                      />
+
+                      <button type="submit" className="min-h-[44px] rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
+                        Simpan Jadwal ({schDays.length} Hari/Minggu)
+                      </button>
+                    </form>
+                  )}
+                </div>
+
+                {/* Panel Pengaturan Lokasi Pos Gerbang & Wakil Kepala Sekolah */}
+                <div className="sp-card p-3.5 flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-xs font-bold text-foreground">Pengaturan Lokasi & Wakasek</h2>
+                      <p className="text-[11px] text-muted-foreground">
+                        Titik GPS pos gerbang ({geofenceTarget?.radius || 75} m) & delegasi Wakil Kepala Sekolah
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSettingsForm((v) => !v)}
+                      className="min-h-[38px] px-3 rounded-xl border border-border bg-background text-foreground text-[11px] font-bold shrink-0 cursor-pointer"
+                    >
+                      {showSettingsForm ? 'Tutup' : 'Atur'}
+                    </button>
+                  </div>
+
+                  {showSettingsForm && (
+                    <form onSubmit={handleSaveSettings} className="pt-3 border-t border-border flex flex-col gap-3 text-xs">
+                      <label className="flex items-center gap-2 font-semibold text-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cfgUseCustomLoc}
+                          onChange={(e) => setCfgUseCustomLoc(e.target.checked)}
+                          className="w-4 h-4 accent-[#323d8f]"
+                        />
+                        <span>Gunakan titik koordinat khusus Pos Gerbang</span>
+                      </label>
+
+                      {cfgUseCustomLoc && (
+                        <div className="p-3 rounded-xl bg-muted/40 border border-border flex flex-col gap-2.5">
+                          <div>
+                            <label htmlFor="cfg-loc-name" className="block font-semibold mb-1">Nama Titik Gerbang</label>
+                            <input
+                              id="cfg-loc-name"
+                              type="text"
+                              value={cfgLocName}
+                              onChange={(e) => setCfgLocName(e.target.value)}
+                              className="w-full min-h-[40px] px-3 rounded-xl border border-input bg-background"
+                            />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label htmlFor="cfg-lat" className="block font-semibold mb-1">Latitude</label>
+                              <input id="cfg-lat" type="number" step="any" value={cfgLat} onChange={(e) => setCfgLat(e.target.value)} className="w-full min-h-[40px] px-2.5 rounded-xl border border-input bg-background" />
+                            </div>
+                            <div>
+                              <label htmlFor="cfg-lng" className="block font-semibold mb-1">Longitude</label>
+                              <input id="cfg-lng" type="number" step="any" value={cfgLng} onChange={(e) => setCfgLng(e.target.value)} className="w-full min-h-[40px] px-2.5 rounded-xl border border-input bg-background" />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 items-end">
+                            <div>
+                              <label htmlFor="cfg-rad" className="block font-semibold mb-1">Radius Gerbang (meter)</label>
+                              <input id="cfg-rad" type="number" min={10} max={1000} value={cfgRadius} onChange={(e) => setCfgRadius(e.target.value)} className="w-full min-h-[40px] px-2.5 rounded-xl border border-input bg-background" />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleUseCurrentGpsForGate}
+                              className="min-h-[40px] px-2.5 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-bold text-[11px] cursor-pointer"
+                            >
+                              Ambil GPS Saat Ini
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label htmlFor="cfg-vp-title" className="block font-semibold text-foreground mb-1">Jabatan Penandatangan Wakasek di PDF</label>
+                        <input
+                          id="cfg-vp-title"
+                          type="text"
+                          value={cfgVpTitle}
+                          onChange={(e) => setCfgVpTitle(e.target.value)}
+                          placeholder="Wakil Kepala Sekolah"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-input bg-background"
+                        />
+                      </div>
+
+                      <div>
+                        <span className="block font-semibold text-foreground mb-1">Tunjuk Wakil Kepala Sekolah (Pengelola Jadwal & Rekap Piket)</span>
+                        <div className="max-h-36 overflow-y-auto rounded-xl border border-input p-2 flex flex-col gap-1.5 bg-background">
+                          {unitStaff.map((s) => {
+                            const checked = cfgVpIds.includes(Number(s.id))
+                            return (
+                              <label key={s.id} className="flex items-center gap-2 text-[11.5px] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setCfgVpIds((prev) =>
+                                      checked ? prev.filter((id) => id !== Number(s.id)) : [...prev, Number(s.id)],
+                                    )
+                                  }
+                                  className="w-4 h-4 accent-[#323d8f]"
+                                />
+                                <span className="truncate">{s.name} — <span className="text-muted-foreground">{s.role}</span></span>
+                              </label>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      <button type="submit" className="min-h-[44px] rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
+                        Simpan Pengaturan Piket
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Ringkasan Frekuensi Piket per Guru/Pegawai */}
+            {(canManage ? weeklyStaffSummary : []).length > 0 && (
+              <div className="sp-card p-3.5 flex flex-col gap-2">
+                <h3 className="text-xs font-bold text-foreground">Pembagian Piket Mingguan Unit</h3>
+                <div className="flex flex-col gap-2">
+                  {weeklyStaffSummary.map((entry) => (
+                    <div key={entry.staffId || entry.staffName} className="p-2.5 rounded-xl bg-muted/40 border border-border flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-bold text-foreground truncate">{entry.staffName}</p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {entry.items.map((i) => i.dayName).join(', ')}
+                        </p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary text-[10.5px] font-bold shrink-0">
+                        {entry.items.length}x / mgg
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Daftar Jadwal */}
+            {(canManage ? unitSchedules : mySchedules).length === 0 ? (
               <div className="sp-card p-6 text-center text-xs text-muted-foreground">Belum ada jadwal piket gerbang.</div>
             ) : (
-              displayedSchedules
+              (canManage ? unitSchedules : mySchedules)
                 .slice()
                 .sort((a, b) => a.dayOfWeek - b.dayOfWeek)
                 .map((g) => (
                   <div key={g.id} className="sp-card p-3.5 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground">{g.dayName} • Shift {g.shiftName}</p>
-                      {canManageSchedule && (
+                      {canManage && (
                         <p className="text-[11px] font-semibold text-[#323d8f] dark:text-primary truncate">{g.staffName}</p>
                       )}
                       <p className="text-[11px] text-muted-foreground">{g.notes || 'Penjagaan gerbang sekolah'}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className="px-2.5 py-1 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-mono text-[11px] font-bold">
-                        {String(g.startTime).slice(0, 5)} - {String(g.endTime).slice(0, 5)}
+                        {String(g.startTime).slice(0, 5)}–{String(g.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)}
                       </span>
-                      {canManageSchedule && (
+                      {canManage && (
                         <button
                           type="button"
                           onClick={() => {
@@ -390,42 +1499,6 @@ function MobilePiketGerbangPage() {
                     </div>
                   </div>
                 ))
-            )}
-          </div>
-        )}
-
-        {tab === 'riwayat' && (
-          <div className="flex flex-col gap-2">
-            {logs.length === 0 ? (
-              <div className="sp-card p-6 text-center text-xs text-muted-foreground">Belum ada riwayat piket gerbang.</div>
-            ) : (
-              logs.map((l) => (
-                <div key={l.id} className="sp-card p-3.5 flex flex-col gap-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10.5px] font-bold">
-                      {l.logType} {l.lateMinutes > 0 ? `(+${l.lateMinutes} mnt)` : ''}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10.5px] font-mono text-muted-foreground">{l.logDate}</span>
-                      {canManageSchedule && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            dispatch({ type: 'DELETE_GATE_DUTY_LOG', payload: l.id })
-                            toast.success('Log piket gerbang dihapus.')
-                          }}
-                          className="w-7 h-7 rounded-lg border border-destructive/30 text-destructive flex items-center justify-center cursor-pointer"
-                          title="Hapus log"
-                        >
-                          <Icon name="delete" className="text-[14px]" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {l.studentName && <p className="text-xs font-bold text-foreground">{l.studentName} ({l.className || '-'})</p>}
-                  <p className="text-xs text-muted-foreground">{l.reason}</p>
-                </div>
-              ))
             )}
           </div>
         )}

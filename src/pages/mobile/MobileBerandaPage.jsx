@@ -6,8 +6,10 @@ import {
   selectCurrentUserRole, hasPermission, normalisasiRole, selectActionablePendingLeavesCount,
   ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI,
   selectTeacherSchedules, selectTeacherHomeroomClasses, selectTeacherGateDutySchedules,
+  selectTodaySelfGateDutyStatus, selectCanManageGateDuty,
   selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
 } from '../../store/simPresStore.jsx'
+import { extractZonedParts } from '../../services/antiFakeTimeService.js'
 import {
   tanggalPanjang, jamPendek,
   jamMenitDariDate, cekJendelaPresensi,
@@ -119,6 +121,8 @@ function MobileBerandaPage() {
   const mySchedules = useMemo(() => (state ? selectTeacherSchedules(state) : []), [state])
   const myHomeroomClasses = useMemo(() => (state ? selectTeacherHomeroomClasses(state) : []), [state])
   const myGateDuties = useMemo(() => (state ? selectTeacherGateDutySchedules(state) : []), [state])
+  const todayGateDuty = useMemo(() => (state ? selectTodaySelfGateDutyStatus(state, jam) : null), [state, jam])
+  const canManageGateDuty = useMemo(() => (state ? selectCanManageGateDuty(state) : false), [state])
   const canAccessSafeSchool = isSuperadmin || isKepsek
   const safeSchoolUrgentCount = canAccessSafeSchool && state ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpenCount = canAccessSafeSchool && state ? selectSafeSchoolOpenCount(state) : 0
@@ -267,12 +271,18 @@ function MobileBerandaPage() {
       {
         to: '/mobile/piket-gerbang',
         judul: 'Piket Gerbang',
-        sub: myGateDuties.length > 0 ? `${myGateDuties.length} jadwal piket` : 'Log & jadwal gerbang',
+        sub: todayGateDuty?.isScheduledToday
+          ? (todayGateDuty.isAttended ? 'Hadir piket hari ini' : `Wajib s/d ${todayGateDuty.cutoff} WIB`)
+          : canManageGateDuty
+            ? 'Jadwal & rekap PDF'
+            : myGateDuties.length > 0
+              ? `${myGateDuties.length}x/minggu`
+              : 'Presensi & rekap piket',
         ikon: 'door_front',
       },
     ]
     return items
-  }, [isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length])
+  }, [isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length, todayGateDuty, canManageGateDuty])
 
   if (!state) {
     return (
@@ -458,6 +468,51 @@ function MobileBerandaPage() {
             </Link>
           </div>
         </section>
+
+        {/* 2b. KARTU PENGINGAT PIKET GERBANG HARI INI (bila terjadwal wajib hari ini) */}
+        {todayGateDuty?.isScheduledToday && (
+          <Link
+            to="/mobile/piket-gerbang"
+            className={`sp-card p-3.5 flex items-center justify-between gap-3 border transition-all active:scale-[0.99] ${
+              todayGateDuty.isAttended
+                ? 'border-emerald-500/35 bg-emerald-500/8'
+                : todayGateDuty.pastCutoff
+                  ? 'border-rose-500/35 bg-rose-500/8'
+                  : 'border-amber-500/40 bg-amber-500/10'
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                  todayGateDuty.isAttended
+                    ? 'bg-emerald-600 text-white'
+                    : todayGateDuty.pastCutoff
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-amber-600 text-white'
+                }`}
+              >
+                <Icon name="door_front" className="text-[20px]" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-sp-ink dark:text-white leading-snug truncate">
+                  {todayGateDuty.isAttended
+                    ? 'Piket Gerbang Hari Ini Terpenuhi'
+                    : todayGateDuty.pastCutoff
+                      ? 'Batas Piket Gerbang Berakhir'
+                      : 'Wajib Piket Gerbang Hari Ini'}
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                  {todayGateDuty.isAttended
+                    ? `Hadir pukul ${extractZonedParts(new Date(todayGateDuty.attendance.checkInTime).getTime(), 'WIB').jamPendek} WIB`
+                    : `Shift ${todayGateDuty.primarySchedule?.shiftName || 'Pagi'} • Batas ${todayGateDuty.cutoff} WIB (Tanpa toleransi)`}
+                </p>
+              </div>
+            </div>
+            <span className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-card border border-border text-[11px] font-bold text-[#323d8f] dark:text-primary shrink-0">
+              {todayGateDuty.isAttended ? 'Detail' : 'Isi Hadir'}
+            </span>
+          </Link>
+        )}
 
         {/* 3. RINGKASAN PRESENSI — Bento Soft Ice + Kartu Putih */}
         <section className="sp-card sp-bento-ice p-4 flex flex-col gap-3 sp-rise sp-rise-2">

@@ -37,7 +37,10 @@ import {
   INITIAL_STUDENTS,
   INITIAL_STUDENT_ATTENDANCES,
   INITIAL_GATE_DUTY_SCHEDULES,
+  INITIAL_GATE_DUTY_ATTENDANCES,
   INITIAL_GATE_DUTY_LOGS,
+  DEFAULT_GATE_DUTY_SETTINGS,
+  GATE_DUTY_CUTOFF_TIME,
   INITIAL_SAFE_SCHOOL_REPORTS,
   INITIAL_SAFE_SCHOOL_SETTINGS,
   SAFE_SCHOOL_STATUSES,
@@ -72,8 +75,12 @@ import {
   syncGateDutyScheduleToSupabase,
   syncGateDutySchedulesBulkToSupabase,
   deleteGateDutyScheduleFromSupabase,
+  syncGateDutyAttendanceToSupabase,
+  deleteGateDutyAttendanceFromSupabase,
+  syncGateDutySettingsToSupabase,
   syncGateDutyLogToSupabase,
   deleteGateDutyLogFromSupabase,
+  computeGateDutyAttendanceKey,
   fetchSchoolModulesFromSupabase,
   flushPendingModuleSync,
   readPendingModuleSyncQueue,
@@ -365,6 +372,9 @@ export function normalisasiRole(value) {
   const lower = mentah.toLowerCase().replace(/\s+/g, ' ')
   if (ROLE_ALIASES[lower]) return ROLE_ALIASES[lower]
   if (lower.includes('superadmin') || lower.includes('super admin')) return ROLE_SUPERADMIN
+  // Wakil Kepala Sekolah / Wakasek / Waka tetap dipetakan ke Guru/Pegawai agar
+  // tidak membuka modul rahasia Sekolah Aman, lalu diberi otoritas Piket Gerbang.
+  if (/\b(wakil\s+kepala|wakasek|waka)\b/i.test(lower)) return ROLE_GURU_PEGAWAI
   if (lower.includes('kepala') || lower.includes('kepsek')) return ROLE_KEPALA_SEKOLAH
   if (
     lower === 'admin' ||
@@ -738,7 +748,9 @@ export const PERSISTED_SCHEDULES_KEY = 'simpres.classSchedules'
 export const PERSISTED_STUDENTS_KEY = 'simpres.students'
 export const PERSISTED_STUDENT_ATTENDANCES_KEY = 'simpres.studentAttendances'
 export const PERSISTED_GATE_SCHEDULES_KEY = 'simpres.gateDutySchedules'
+export const PERSISTED_GATE_ATTENDANCES_KEY = 'simpres.gateDutyAttendances'
 export const PERSISTED_GATE_LOGS_KEY = 'simpres.gateDutyLogs'
+export const PERSISTED_GATE_SETTINGS_KEY = 'simpres.gateDutySettings'
 export const PERSISTED_TEACHING_JOURNALS_KEY = 'simpres.teachingJournals'
 export const PERSISTED_HOMEROOM_JOURNALS_KEY = 'simpres.homeroomJournals'
 
@@ -961,7 +973,9 @@ const initialClassSchedules = readPersistedItem(PERSISTED_SCHEDULES_KEY, INITIAL
 const initialStudents = readPersistedItem(PERSISTED_STUDENTS_KEY, INITIAL_STUDENTS)
 const initialStudentAttendances = readPersistedItem(PERSISTED_STUDENT_ATTENDANCES_KEY, INITIAL_STUDENT_ATTENDANCES)
 const initialGateDutySchedules = readPersistedItem(PERSISTED_GATE_SCHEDULES_KEY, INITIAL_GATE_DUTY_SCHEDULES)
+const initialGateDutyAttendances = readPersistedItem(PERSISTED_GATE_ATTENDANCES_KEY, INITIAL_GATE_DUTY_ATTENDANCES)
 const initialGateDutyLogs = readPersistedItem(PERSISTED_GATE_LOGS_KEY, INITIAL_GATE_DUTY_LOGS)
+const initialGateDutySettings = readPersistedItem(PERSISTED_GATE_SETTINGS_KEY, {})
 const initialSafeSchoolReports = readPersistedItem(PERSISTED_SAFE_SCHOOL_REPORTS_KEY, INITIAL_SAFE_SCHOOL_REPORTS)
 const initialSafeSchoolSettings = readPersistedItem(PERSISTED_SAFE_SCHOOL_SETTINGS_KEY, INITIAL_SAFE_SCHOOL_SETTINGS)
 const initialTeachingJournals = readPersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, INITIAL_TEACHING_JOURNALS)
@@ -1094,7 +1108,9 @@ export const initialState = {
   students: initialStudents,
   studentAttendances: initialStudentAttendances,
   gateDutySchedules: initialGateDutySchedules,
+  gateDutyAttendances: initialGateDutyAttendances,
   gateDutyLogs: initialGateDutyLogs,
+  gateDutySettings: initialGateDutySettings,
   safeSchoolReports: initialSafeSchoolReports,
   safeSchoolSettings: initialSafeSchoolSettings,
   teachingJournals: initialTeachingJournals,
@@ -2549,32 +2565,42 @@ logs: [
     }
     // ===== PIKET GERBANG =====
     case 'ADD_GATE_DUTY_SCHEDULE': {
-      const role = selectCurrentUserRole(state)
-      if (![ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(role)) return state
+      if (!selectCanManageGateDuty(state)) return state
       const item = action.payload
       if (!item) return state
+      const normalizedItem = {
+        ...item,
+        endTime: String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
+          ? GATE_DUTY_CUTOFF_TIME
+          : String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+      }
       const duplicate = (state.gateDutySchedules || []).some(
         (g) =>
-          g.unitId === item.unitId &&
-          String(g.staffId) === String(item.staffId) &&
-          Number(g.dayOfWeek) === Number(item.dayOfWeek) &&
-          g.shiftName === item.shiftName
+          g.unitId === normalizedItem.unitId &&
+          String(g.staffId) === String(normalizedItem.staffId) &&
+          Number(g.dayOfWeek) === Number(normalizedItem.dayOfWeek) &&
+          g.shiftName === normalizedItem.shiftName
       )
       if (duplicate) return state
-      const next = [...(state.gateDutySchedules || []), item]
+      const next = [...(state.gateDutySchedules || []), normalizedItem]
       writePersistedItem(PERSISTED_GATE_SCHEDULES_KEY, next)
-      syncGateDutyScheduleToSupabase(item)
+      syncGateDutyScheduleToSupabase(normalizedItem)
       return { ...state, gateDutySchedules: next }
     }
     case 'BULK_ADD_GATE_DUTY_SCHEDULES': {
-      const role = selectCurrentUserRole(state)
-      if (![ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(role)) return state
+      if (!selectCanManageGateDuty(state)) return state
       const incoming = Array.isArray(action.payload) ? action.payload : []
       if (incoming.length === 0) return state
       const current = [...(state.gateDutySchedules || [])]
       const added = []
-      incoming.forEach((item) => {
-        if (!item) return
+      incoming.forEach((rawItem) => {
+        if (!rawItem) return
+        const item = {
+          ...rawItem,
+          endTime: String(rawItem.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
+            ? GATE_DUTY_CUTOFF_TIME
+            : String(rawItem.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+        }
         const exists = current.some(
           (g) =>
             g.unitId === item.unitId &&
@@ -2593,23 +2619,72 @@ logs: [
       return { ...state, gateDutySchedules: current }
     }
     case 'UPDATE_GATE_DUTY_SCHEDULE': {
-      const role = selectCurrentUserRole(state)
-      if (![ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(role)) return state
-      const next = (state.gateDutySchedules || []).map((g) =>
-        g.id === action.payload.id ? { ...g, ...action.payload } : g
-      )
+      if (!selectCanManageGateDuty(state)) return state
+      const next = (state.gateDutySchedules || []).map((g) => {
+        if (g.id !== action.payload.id) return g
+        const merged = { ...g, ...action.payload }
+        if (merged.endTime && String(merged.endTime).slice(0, 5) > GATE_DUTY_CUTOFF_TIME) {
+          merged.endTime = GATE_DUTY_CUTOFF_TIME
+        }
+        return merged
+      })
       writePersistedItem(PERSISTED_GATE_SCHEDULES_KEY, next)
       const updated = next.find((g) => g.id === action.payload.id)
       if (updated) syncGateDutyScheduleToSupabase(updated)
       return { ...state, gateDutySchedules: next }
     }
     case 'DELETE_GATE_DUTY_SCHEDULE': {
-      const role = selectCurrentUserRole(state)
-      if (![ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(role)) return state
+      if (!selectCanManageGateDuty(state)) return state
       const next = (state.gateDutySchedules || []).filter((g) => g.id !== action.payload)
       writePersistedItem(PERSISTED_GATE_SCHEDULES_KEY, next)
       deleteGateDutyScheduleFromSupabase(action.payload)
       return { ...state, gateDutySchedules: next }
+    }
+    case 'RECORD_GATE_DUTY_ATTENDANCE': {
+      const record = action.payload
+      if (!record || !record.staffId || !record.dutyDate) return state
+      const key = computeGateDutyAttendanceKey(record)
+      const current = [...(state.gateDutyAttendances || [])]
+      const idx = current.findIndex((a) => computeGateDutyAttendanceKey(a) === key || String(a.id) === String(record.id))
+      const normalized = {
+        ...record,
+        attendanceStatus: 'Hadir',
+        scheduledEnd: String(record.scheduledEnd || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
+          ? GATE_DUTY_CUTOFF_TIME
+          : String(record.scheduledEnd || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+      }
+      if (idx >= 0) {
+        current[idx] = { ...current[idx], ...normalized }
+      } else {
+        current.unshift(normalized)
+      }
+      writePersistedItem(PERSISTED_GATE_ATTENDANCES_KEY, current)
+      syncGateDutyAttendanceToSupabase(normalized)
+      return { ...state, gateDutyAttendances: current }
+    }
+    case 'DELETE_GATE_DUTY_ATTENDANCE': {
+      if (!selectCanManageGateDuty(state)) return state
+      const next = (state.gateDutyAttendances || []).filter((a) => a.id !== action.payload)
+      writePersistedItem(PERSISTED_GATE_ATTENDANCES_KEY, next)
+      deleteGateDutyAttendanceFromSupabase(action.payload)
+      return { ...state, gateDutyAttendances: next }
+    }
+    case 'UPDATE_GATE_DUTY_SETTINGS': {
+      if (!selectCanManageGateDuty(state)) return state
+      const payload = action.payload || {}
+      const unitId = payload.unitId || state.currentUser?.unitId || 'sd'
+      const prevMap = state.gateDutySettings && typeof state.gateDutySettings === 'object' ? state.gateDutySettings : {}
+      const mergedUnitSettings = {
+        ...DEFAULT_GATE_DUTY_SETTINGS,
+        ...(prevMap[unitId] || {}),
+        ...payload,
+        unitId,
+        gateCutoffTime: GATE_DUTY_CUTOFF_TIME,
+      }
+      const nextMap = { ...prevMap, [unitId]: mergedUnitSettings }
+      writePersistedItem(PERSISTED_GATE_SETTINGS_KEY, nextMap)
+      syncGateDutySettingsToSupabase(mergedUnitSettings)
+      return { ...state, gateDutySettings: nextMap }
     }
     case 'ADD_GATE_DUTY_LOG': {
       const next = [action.payload, ...(state.gateDutyLogs || [])]
@@ -2618,6 +2693,7 @@ logs: [
       return { ...state, gateDutyLogs: next }
     }
     case 'DELETE_GATE_DUTY_LOG': {
+      if (!selectCanManageGateDuty(state)) return state
       const next = (state.gateDutyLogs || []).filter((l) => l.id !== action.payload)
       writePersistedItem(PERSISTED_GATE_LOGS_KEY, next)
       deleteGateDutyLogFromSupabase(action.payload)
@@ -2889,6 +2965,17 @@ logs: [
         return merged
       }
 
+      const mergeGateSettings = () => {
+        const res = remote.gateDutySettings
+        if (!res?.ok || !Array.isArray(res.rows)) return state.gateDutySettings || {}
+        const nextMap = { ...(state.gateDutySettings || {}) }
+        res.rows.forEach((row) => {
+          if (row?.unitId) nextMap[row.unitId] = { ...DEFAULT_GATE_DUTY_SETTINGS, ...row }
+        })
+        writePersistedItem(PERSISTED_GATE_SETTINGS_KEY, nextMap)
+        return nextMap
+      }
+
       return {
         ...state,
         classes: mergeEntity('classes', state.classes, PERSISTED_CLASSES_KEY),
@@ -2897,14 +2984,16 @@ logs: [
         students: mergeEntity('students', state.students, PERSISTED_STUDENTS_KEY),
         studentAttendances: mergeEntity('studentAttendances', state.studentAttendances, PERSISTED_STUDENT_ATTENDANCES_KEY),
         gateDutySchedules: mergeEntity('gateDutySchedules', state.gateDutySchedules, PERSISTED_GATE_SCHEDULES_KEY),
+        gateDutyAttendances: mergeEntity('gateDutyAttendances', state.gateDutyAttendances || [], PERSISTED_GATE_ATTENDANCES_KEY),
         gateDutyLogs: mergeEntity('gateDutyLogs', state.gateDutyLogs, PERSISTED_GATE_LOGS_KEY),
+        gateDutySettings: mergeGateSettings(),
         teachingJournals: mergeEntity('teachingJournals', state.teachingJournals, PERSISTED_TEACHING_JOURNALS_KEY),
         homeroomJournals: mergeEntity('homeroomJournals', state.homeroomJournals, PERSISTED_HOMEROOM_JOURNALS_KEY),
       }
     }
     case 'SYNC_STORAGE_MODULE_LIST': {
       const { field, items } = action.payload || {}
-      if (!field || !Array.isArray(items)) return state
+      if (!field || !items) return state
       return { ...state, [field]: items }
     }
     default:
@@ -3456,6 +3545,11 @@ export function SimPresProvider({ children }) {
         } else if (e.key === PERSISTED_SAFE_SCHOOL_SETTINGS_KEY) {
           const parsed = JSON.parse(e.newValue)
           if (parsed && typeof parsed === 'object') dispatch({ type: 'SYNC_STORAGE_SAFE_SCHOOL_SETTINGS', payload: parsed })
+        } else if (e.key === PERSISTED_GATE_SETTINGS_KEY) {
+          const parsed = JSON.parse(e.newValue)
+          if (parsed && typeof parsed === 'object') {
+            dispatch({ type: 'SYNC_STORAGE_MODULE_LIST', payload: { field: 'gateDutySettings', items: parsed } })
+          }
         } else {
           const moduleKeyToField = {
             [PERSISTED_CLASSES_KEY]: 'classes',
@@ -3464,6 +3558,7 @@ export function SimPresProvider({ children }) {
             [PERSISTED_STUDENTS_KEY]: 'students',
             [PERSISTED_STUDENT_ATTENDANCES_KEY]: 'studentAttendances',
             [PERSISTED_GATE_SCHEDULES_KEY]: 'gateDutySchedules',
+            [PERSISTED_GATE_ATTENDANCES_KEY]: 'gateDutyAttendances',
             [PERSISTED_GATE_LOGS_KEY]: 'gateDutyLogs',
             [PERSISTED_TEACHING_JOURNALS_KEY]: 'teachingJournals',
             [PERSISTED_HOMEROOM_JOURNALS_KEY]: 'homeroomJournals',
@@ -5721,6 +5816,76 @@ export function selectTeacherStudents(state, staffOverride = null) {
   return (state.students || []).filter((s) => classIds.has(s.classId))
 }
 
+/** Pengaturan Piket Gerbang per unit (dengan fallback aman + batas baku 07:15 WIB). */
+export function selectUnitGateDutySettings(state, unitId = null) {
+  const resolvedUnitId = unitId || state?.currentUser?.unitId || selectSelfStaff(state)?.unitId || 'sd'
+  const raw = state?.gateDutySettings?.[resolvedUnitId] || {}
+  return {
+    ...DEFAULT_GATE_DUTY_SETTINGS,
+    ...raw,
+    unitId: resolvedUnitId,
+    gateCutoffTime: GATE_DUTY_CUTOFF_TIME,
+  }
+}
+
+/** Cek apakah pegawai berjabatan Wakil Kepala Sekolah / Wakasek / ditunjuk di unitnya. */
+export function isVicePrincipalStaff(staff, unitGateSettings = null) {
+  if (!staff) return false
+  const roleText = String(staff.role || '').trim()
+  if (/\b(wakil\s+kepala|wakasek|waka)\b/i.test(roleText)) return true
+  const appointedIds = Array.isArray(unitGateSettings?.vicePrincipalStaffIds)
+    ? unitGateSettings.vicePrincipalStaffIds.map(Number)
+    : []
+  return appointedIds.includes(Number(staff.id))
+}
+
+/** Kepala Sekolah, Wakil Kepala Sekolah, Admin Unit, dan Superadmin dapat mengelola & merekap piket gerbang. */
+export function selectCanManageGateDuty(state, staffOverride = null) {
+  const role = selectCurrentUserRole(state)
+  if ([ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(role)) {
+    return true
+  }
+  const staff = staffOverride || selectSelfStaff(state)
+  if (!staff) return false
+  const unitSettings = selectUnitGateDutySettings(state, staff.unitId)
+  return isVicePrincipalStaff(staff, unitSettings)
+}
+
+/** Target koordinat & radius lokasi piket gerbang (mengikuti unit atau koordinat khusus pos gerbang). */
+export function selectEffectiveGateGeofenceTarget(state, unitId = null) {
+  const staff = selectSelfStaff(state)
+  const resolvedUnitId = unitId || state?.currentUser?.unitId || staff?.unitId || 'sd'
+  const unit = selectUnitById(state, resolvedUnitId)
+  const gateSettings = selectUnitGateDutySettings(state, resolvedUnitId)
+  const hasCustomCoords =
+    gateSettings.useCustomLocation &&
+    Number.isFinite(Number(gateSettings.customLatitude)) &&
+    Number.isFinite(Number(gateSettings.customLongitude)) &&
+    Number(gateSettings.customLatitude) !== 0 &&
+    Number(gateSettings.customLongitude) !== 0
+
+  if (hasCustomCoords) {
+    return {
+      ...(unit || { id: resolvedUnitId }),
+      nama: gateSettings.gateLocationName || unit?.nama || 'Pos Gerbang Sekolah',
+      latitude: Number(gateSettings.customLatitude),
+      longitude: Number(gateSettings.customLongitude),
+      radius: Number(gateSettings.customRadiusMeters) || unit?.radius || 75,
+      geofenceActive: true,
+      isCustomGateLocation: true,
+    }
+  }
+  return {
+    ...(unit || { id: resolvedUnitId, nama: 'Sekolah', radius: 75, geofenceActive: true }),
+    geofenceActive: unit?.geofenceActive !== false,
+    isCustomGateLocation: false,
+  }
+}
+
+export function selectScopedGateDutyAttendances(state) {
+  return filterByActiveUnit(state.gateDutyAttendances || [], state)
+}
+
 /** Jadwal piket gerbang milik pegawai (atau cek bertugas pada hari tertentu). */
 export function selectTeacherGateDutySchedules(state, staffOverride = null) {
   const staff = staffOverride || selectSelfStaff(state)
@@ -5730,6 +5895,57 @@ export function selectTeacherGateDutySchedules(state, staffOverride = null) {
       g.isActive !== false &&
       (g.staffId === staff.id || (staff.niy && g.staffNiy === staff.niy))
   )
+}
+
+/** Jadwal piket gerbang milik pegawai khusus untuk tanggal/hari tertentu (WIB). */
+export function selectSelfScheduledGateDutiesForDate(state, nowDate = new Date(), staffOverride = null) {
+  const mySchedules = selectTeacherGateDutySchedules(state, staffOverride)
+  const zona = state?.settings?.zonaWaktu || 'WIB'
+  const epoch = nowDate instanceof Date ? nowDate.getTime() : Number(nowDate)
+  const zoned = extractZonedParts(epoch, zona)
+  const dayOfWeek = zoned.hariIndex
+  const nowSeconds = (Number(zoned.jamDetik?.split(':')[0]) || 0) * 3600 + (Number(zoned.jamDetik?.split(':')[1]) || 0) * 60 + (Number(zoned.jamDetik?.split(':')[2]) || 0)
+  return {
+    todayIso: zoned.tanggalISO,
+    dayOfWeek,
+    nowTime: zoned.jamPendek,
+    nowSeconds,
+    schedules: mySchedules.filter((g) => Number(g.dayOfWeek) === dayOfWeek),
+  }
+}
+
+/** Status lengkap wajib piket hari ini untuk Beranda & Halaman Piket Mobile. */
+export function selectTodaySelfGateDutyStatus(state, nowDate = new Date(), staffOverride = null) {
+  const staff = staffOverride || selectSelfStaff(state)
+  if (!staff) {
+    return { isScheduledToday: false, schedules: [], attendance: null, pastCutoff: false, cutoff: GATE_DUTY_CUTOFF_TIME }
+  }
+  const { todayIso, dayOfWeek, nowTime, nowSeconds, schedules } = selectSelfScheduledGateDutiesForDate(state, nowDate, staff)
+  const isScheduledToday = schedules.length > 0
+  const primarySchedule = schedules[0] || null
+  const cutoff = GATE_DUTY_CUTOFF_TIME
+  const cutoffParts = cutoff.split(':').map(Number)
+  const cutoffSeconds = (cutoffParts[0] || 7) * 3600 + (cutoffParts[1] || 15) * 60
+  const attendance = (state.gateDutyAttendances || []).find(
+    (a) =>
+      a &&
+      String(a.staffId) === String(staff.id) &&
+      String(a.dutyDate).slice(0, 10) === todayIso &&
+      (!primarySchedule || a.shiftName === primarySchedule.shiftName)
+  ) || null
+
+  return {
+    todayIso,
+    dayOfWeek,
+    nowTime,
+    isScheduledToday,
+    schedules,
+    primarySchedule,
+    attendance,
+    isAttended: Boolean(attendance),
+    pastCutoff: nowSeconds > cutoffSeconds,
+    cutoff,
+  }
 }
 
 export function selectIsStaffOnGateDutyToday(state, staffOverride = null, date = new Date()) {

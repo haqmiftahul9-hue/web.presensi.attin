@@ -7,9 +7,12 @@ import {
   INITIAL_STUDENTS,
   INITIAL_STUDENT_ATTENDANCES,
   INITIAL_GATE_DUTY_SCHEDULES,
+  INITIAL_GATE_DUTY_ATTENDANCES,
   INITIAL_GATE_DUTY_LOGS,
   INITIAL_TEACHING_JOURNALS,
   INITIAL_HOMEROOM_JOURNALS,
+  DEFAULT_GATE_DUTY_SETTINGS,
+  GATE_DUTY_CUTOFF_TIME,
 } from '../data/academicStudentSeed.js'
 
 /**
@@ -90,6 +93,7 @@ registerSeedIds([
   ...INITIAL_STUDENTS,
   ...INITIAL_STUDENT_ATTENDANCES,
   ...INITIAL_GATE_DUTY_SCHEDULES,
+  ...INITIAL_GATE_DUTY_ATTENDANCES,
   ...INITIAL_GATE_DUTY_LOGS,
   ...INITIAL_TEACHING_JOURNALS,
   ...INITIAL_HOMEROOM_JOURNALS,
@@ -326,6 +330,14 @@ export function rowToStudentAttendance(row = {}) {
   }
 }
 
+export function computeGateDutyAttendanceKey(record = {}) {
+  const unitId = String(record.unitId || record.unit_id || 'sd').trim().toLowerCase()
+  const staffId = Number(record.staffId ?? record.staff_id ?? 0)
+  const dutyDate = String(record.dutyDate || record.duty_date || '').slice(0, 10)
+  const shiftName = String(record.shiftName || record.shift_name || 'Pagi').trim()
+  return `${unitId}:${staffId}:${dutyDate}:${shiftName}`
+}
+
 export function gateDutyScheduleToRow(item = {}) {
   return {
     id: toStableUuid(item.id),
@@ -337,7 +349,7 @@ export function gateDutyScheduleToRow(item = {}) {
     day_name: item.dayName,
     shift_name: item.shiftName || 'Pagi',
     start_time: String(item.startTime || '06:30').slice(0, 5),
-    end_time: String(item.endTime || '07:45').slice(0, 5),
+    end_time: String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
     is_active: item.isActive !== false,
     notes: item.notes || null,
   }
@@ -354,9 +366,94 @@ export function rowToGateDutySchedule(row = {}) {
     dayName: row.day_name || 'Senin',
     shiftName: row.shift_name || 'Pagi',
     startTime: String(row.start_time || '06:30').slice(0, 5),
-    endTime: String(row.end_time || '07:45').slice(0, 5),
+    endTime: String(row.end_time || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
     isActive: row.is_active !== false,
     notes: row.notes || '',
+  }
+}
+
+export function gateDutyAttendanceToRow(item = {}) {
+  return {
+    id: toStableUuid(item.id || newRecordId('gda')),
+    unit_id: item.unitId || 'sd',
+    duty_schedule_id: item.dutyScheduleId ? toStableUuid(item.dutyScheduleId) : null,
+    duty_date: String(item.dutyDate || '').slice(0, 10),
+    day_of_week: Number(item.dayOfWeek) || 1,
+    shift_name: item.shiftName || 'Pagi',
+    scheduled_start: String(item.scheduledStart || '06:30').slice(0, 5),
+    scheduled_end: String(item.scheduledEnd || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    staff_id: Number(item.staffId),
+    staff_niy: item.staffNiy || null,
+    staff_name: item.staffName || '-',
+    check_in_time: item.checkInTime || new Date().toISOString(),
+    attendance_status: 'Hadir',
+    latitude: Number(item.latitude ?? 0),
+    longitude: Number(item.longitude ?? 0),
+    distance_meters: item.distanceMeters != null ? Number(item.distanceMeters) : null,
+    radius_meters: item.radiusMeters != null ? Number(item.radiusMeters) : null,
+    accuracy_meters: item.accuracyMeters != null ? Number(item.accuracyMeters) : null,
+    location_name: item.locationName || null,
+    notes: item.notes || null,
+    attendance_key: computeGateDutyAttendanceKey(item),
+  }
+}
+
+export function rowToGateDutyAttendance(row = {}) {
+  return {
+    id: fromStableUuid(row.id),
+    unitId: row.unit_id || 'sd',
+    dutyScheduleId: row.duty_schedule_id ? fromStableUuid(row.duty_schedule_id) : null,
+    dutyDate: String(row.duty_date || '').slice(0, 10),
+    dayOfWeek: Number(row.day_of_week) || 1,
+    shiftName: row.shift_name || 'Pagi',
+    scheduledStart: String(row.scheduled_start || '06:30').slice(0, 5),
+    scheduledEnd: String(row.scheduled_end || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    staffId: row.staff_id != null ? Number(row.staff_id) : null,
+    staffNiy: row.staff_niy || '',
+    staffName: row.staff_name || '',
+    checkInTime: row.check_in_time || null,
+    attendanceStatus: row.attendance_status || 'Hadir',
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
+    distanceMeters: row.distance_meters != null ? Number(row.distance_meters) : null,
+    radiusMeters: row.radius_meters != null ? Number(row.radius_meters) : null,
+    accuracyMeters: row.accuracy_meters != null ? Number(row.accuracy_meters) : null,
+    locationName: row.location_name || '',
+    notes: row.notes || '',
+  }
+}
+
+export function gateDutySettingsToRow(item = {}) {
+  return {
+    unit_id: item.unitId,
+    gate_cutoff_time: String(item.gateCutoffTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    default_start_time: String(item.defaultStartTime || '06:30').slice(0, 5),
+    use_custom_location: Boolean(item.useCustomLocation),
+    gate_location_name: item.gateLocationName || DEFAULT_GATE_DUTY_SETTINGS.gateLocationName,
+    custom_latitude: item.customLatitude != null && item.customLatitude !== '' ? Number(item.customLatitude) : null,
+    custom_longitude: item.customLongitude != null && item.customLongitude !== '' ? Number(item.customLongitude) : null,
+    custom_radius_meters: Math.max(10, Math.min(1000, Number(item.customRadiusMeters) || 75)),
+    vice_principal_staff_ids: Array.isArray(item.vicePrincipalStaffIds) ? item.vicePrincipalStaffIds.map(Number).filter(Number.isFinite) : [],
+    vice_principal_name: item.vicePrincipalName || null,
+    vice_principal_title: item.vicePrincipalTitle || DEFAULT_GATE_DUTY_SETTINGS.vicePrincipalTitle,
+    updated_by_name: item.updatedByName || null,
+  }
+}
+
+export function rowToGateDutySettings(row = {}) {
+  return {
+    unitId: row.unit_id || 'sd',
+    gateCutoffTime: String(row.gate_cutoff_time || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    defaultStartTime: String(row.default_start_time || '06:30').slice(0, 5),
+    useCustomLocation: Boolean(row.use_custom_location),
+    gateLocationName: row.gate_location_name || DEFAULT_GATE_DUTY_SETTINGS.gateLocationName,
+    customLatitude: row.custom_latitude != null ? Number(row.custom_latitude) : null,
+    customLongitude: row.custom_longitude != null ? Number(row.custom_longitude) : null,
+    customRadiusMeters: Number(row.custom_radius_meters) || 75,
+    vicePrincipalStaffIds: Array.isArray(row.vice_principal_staff_ids) ? row.vice_principal_staff_ids.map(Number).filter(Number.isFinite) : [],
+    vicePrincipalName: row.vice_principal_name || '',
+    vicePrincipalTitle: row.vice_principal_title || DEFAULT_GATE_DUTY_SETTINGS.vicePrincipalTitle,
+    updatedByName: row.updated_by_name || '',
   }
 }
 
@@ -728,6 +825,67 @@ export async function deleteGateDutyScheduleFromSupabase(id, { queueOnError = tr
   }
 }
 
+export async function syncGateDutyAttendanceToSupabase(item, { queueOnError = true } = {}) {
+  const row = item ? gateDutyAttendanceToRow(item) : null
+  if (!isSupabaseConfigured || !supabase || !row?.id) return false
+  try {
+    const { error } = await supabase
+      .from('gate_duty_attendances')
+      .upsert(row, { onConflict: 'attendance_key' })
+    if (error) {
+      console.warn('[syncGateDutyAttendanceToSupabase]', error.message)
+      if (queueOnError) enqueueModuleSyncOp('gateDutyAttendances', 'upsert', item.id, item)
+      return false
+    }
+    clearModuleSyncOp('gateDutyAttendances', item.id)
+    return true
+  } catch (err) {
+    console.warn('[syncGateDutyAttendanceToSupabase]', err?.message || err)
+    if (queueOnError) enqueueModuleSyncOp('gateDutyAttendances', 'upsert', item.id, item)
+    return false
+  }
+}
+
+export async function deleteGateDutyAttendanceFromSupabase(id, { queueOnError = true } = {}) {
+  const uuid = toStableUuid(id)
+  if (!isSupabaseConfigured || !supabase || !uuid) return false
+  try {
+    const { error } = await supabase.from('gate_duty_attendances').delete().eq('id', uuid)
+    if (error) {
+      console.warn('[deleteGateDutyAttendanceFromSupabase]', error.message)
+      if (queueOnError) enqueueModuleSyncOp('gateDutyAttendances', 'delete', id, null)
+      return false
+    }
+    clearModuleSyncOp('gateDutyAttendances', id)
+    return true
+  } catch (err) {
+    console.warn('[deleteGateDutyAttendanceFromSupabase]', err?.message || err)
+    if (queueOnError) enqueueModuleSyncOp('gateDutyAttendances', 'delete', id, null)
+    return false
+  }
+}
+
+export async function syncGateDutySettingsToSupabase(item, { queueOnError = true } = {}) {
+  const row = item?.unitId ? gateDutySettingsToRow(item) : null
+  if (!isSupabaseConfigured || !supabase || !row?.unit_id) return false
+  try {
+    const { error } = await supabase
+      .from('gate_duty_settings')
+      .upsert(row, { onConflict: 'unit_id' })
+    if (error) {
+      console.warn('[syncGateDutySettingsToSupabase]', error.message)
+      if (queueOnError) enqueueModuleSyncOp('gateDutySettings', 'upsert', item.unitId, item)
+      return false
+    }
+    clearModuleSyncOp('gateDutySettings', item.unitId)
+    return true
+  } catch (err) {
+    console.warn('[syncGateDutySettingsToSupabase]', err?.message || err)
+    if (queueOnError) enqueueModuleSyncOp('gateDutySettings', 'upsert', item.unitId, item)
+    return false
+  }
+}
+
 export async function syncGateDutyLogToSupabase(item, { queueOnError = true } = {}) {
   const row = item ? gateDutyLogToRow(item) : null
   if (!isSupabaseConfigured || !supabase || !row?.id) return false
@@ -796,7 +954,9 @@ export async function fetchSchoolModulesFromSupabase() {
     students,
     studentAttendances,
     gateDutySchedules,
+    gateDutyAttendances,
     gateDutyLogs,
+    gateDutySettings,
   ] = await Promise.all([
     safeSelectTable('classes', rowToClass, { column: 'name', ascending: true }),
     safeSelectTable('subjects', rowToSubject, { column: 'name', ascending: true }),
@@ -804,7 +964,9 @@ export async function fetchSchoolModulesFromSupabase() {
     safeSelectTable('students', rowToStudent, { column: 'full_name', ascending: true }),
     safeSelectTable('student_attendances', rowToStudentAttendance, { column: 'attendance_date', ascending: false }),
     safeSelectTable('gate_duty_schedules', rowToGateDutySchedule, { column: 'day_of_week', ascending: true }),
+    safeSelectTable('gate_duty_attendances', rowToGateDutyAttendance, { column: 'duty_date', ascending: false }),
     safeSelectTable('gate_duty_logs', rowToGateDutyLog, { column: 'event_time', ascending: false }),
+    safeSelectTable('gate_duty_settings', rowToGateDutySettings, { column: 'unit_id', ascending: true }),
   ])
   return {
     classes,
@@ -813,7 +975,9 @@ export async function fetchSchoolModulesFromSupabase() {
     students,
     studentAttendances,
     gateDutySchedules,
+    gateDutyAttendances,
     gateDutyLogs,
+    gateDutySettings,
   }
 }
 
@@ -823,7 +987,9 @@ const SYNC_ORDER = [
   'students',
   'classSchedules',
   'studentAttendances',
+  'gateDutySettings',
   'gateDutySchedules',
+  'gateDutyAttendances',
   'gateDutyLogs',
   'teachingJournals',
   'homeroomJournals',
@@ -840,7 +1006,9 @@ export async function flushPendingModuleSync(extraHandlers = {}) {
     classSchedules: { upsert: (p) => syncScheduleToSupabase(p, { queueOnError: false }), delete: (id) => deleteScheduleFromSupabase(id, { queueOnError: false }) },
     students: { upsert: (p) => syncStudentToSupabase(p, { queueOnError: false }), delete: (id) => deleteStudentFromSupabase(id, { queueOnError: false }) },
     studentAttendances: { upsert: (p) => syncStudentAttendancesToSupabase([p], { queueOnError: false }), delete: async () => true },
+    gateDutySettings: { upsert: (p) => syncGateDutySettingsToSupabase(p, { queueOnError: false }), delete: async () => true },
     gateDutySchedules: { upsert: (p) => syncGateDutyScheduleToSupabase(p, { queueOnError: false }), delete: (id) => deleteGateDutyScheduleFromSupabase(id, { queueOnError: false }) },
+    gateDutyAttendances: { upsert: (p) => syncGateDutyAttendanceToSupabase(p, { queueOnError: false }), delete: (id) => deleteGateDutyAttendanceFromSupabase(id, { queueOnError: false }) },
     gateDutyLogs: { upsert: (p) => syncGateDutyLogToSupabase(p, { queueOnError: false }), delete: (id) => deleteGateDutyLogFromSupabase(id, { queueOnError: false }) },
     ...extraHandlers,
   }
