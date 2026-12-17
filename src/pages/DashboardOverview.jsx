@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useSimPres, selectCurrentUser, selectCurrentUserRole, selectActiveUnitLabel, selectIsAllUnits } from '../store/simPresStore.jsx'
 import DashboardNav from '../components-dashboard/DashboardNav.jsx'
 import StatCards from '../components-dashboard/StatCards.jsx'
@@ -7,6 +8,7 @@ import UnitSummary from '../components-dashboard/UnitSummary.jsx'
 import LiveAttendanceTable from '../components-dashboard/LiveAttendanceTable.jsx'
 import { ThemeToggle } from '../components/ui/ThemeToggle.jsx'
 import { AppearanceSettings } from '../components/ui/AppearanceSettings.jsx'
+import { SP_EASE_OUT } from '../components/ui/motion-primitives.jsx'
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -109,14 +111,20 @@ function DashboardOverview() {
     <div className="min-h-[100dvh] bg-background text-foreground overflow-x-clip">
       <DashboardNav open={drawerOpen} onTutup={() => setDrawerOpen(false)} />
 
-      {drawerOpen && (
-        <button
-          type="button"
-          aria-label="Tutup menu navigasi"
-          onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
-        />
-      )}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.button
+            type="button"
+            aria-label="Tutup menu navigasi"
+            onClick={() => setDrawerOpen(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: SP_EASE_OUT }}
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+          />
+        )}
+      </AnimatePresence>
 
       <div className="lg:pl-[260px] flex flex-col min-h-[100dvh]">
         <TopBar onBukaMenu={() => setDrawerOpen(true)} />

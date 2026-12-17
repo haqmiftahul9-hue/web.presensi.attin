@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import Icon from '../../components/Icon.jsx'
 import {
   useSimPresOptional, selectUnitById, selectSelfStaff,
@@ -8,6 +9,7 @@ import {
 import { tanggalPanjang, jamPendek } from '../../data/presensiMobile.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { EmptyState, LoadingState } from '../../components/mobile/Feedback.jsx'
+import { AnimatedNumber, SP_EASE_OUT, SP_SPRING_TAB } from '../../components/ui/motion-primitives.jsx'
 
 export default function MobileAdminMonitoringPage() {
   const ctx = useSimPresOptional()
@@ -141,9 +143,10 @@ export default function MobileAdminMonitoringPage() {
               { label: 'Belum', nilai: kpi.belum, tone: 'text-slate-500 dark:text-slate-300' },
             ].map((item) => (
               <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col items-center justify-center">
-                <span className={`font-display-lg text-[19px] font-bold leading-tight tabular-nums ${item.tone}`}>
-                  {item.nilai}
-                </span>
+                <AnimatedNumber
+                  value={item.nilai}
+                  className={`font-display-lg text-[19px] font-bold leading-tight tabular-nums ${item.tone}`}
+                />
                 <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
                   {item.label}
                 </span>
@@ -172,20 +175,31 @@ export default function MobileAdminMonitoringPage() {
               { id: 'terlambat', label: `Terlambat (${kpi.terlambat})` },
               { id: 'izin', label: `Izin/Cuti (${kpi.izin})` },
               { id: 'belum', label: `Belum (${kpi.belum})` },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveFilter(tab.id)}
-                className={`px-3.5 py-2 rounded-full font-label-sm text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
-                  activeFilter === tab.id
-                    ? 'bg-[var(--sp-min-navy)] text-white'
-                    : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
+            ].map((tab) => {
+              const active = activeFilter === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveFilter(tab.id)}
+                  className={`relative px-3.5 py-2 rounded-full font-label-sm text-[11.5px] font-semibold whitespace-nowrap transition-colors enabled:active:scale-[0.96] cursor-pointer ${
+                    active
+                      ? 'text-white'
+                      : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="mobile-admin-monitoring-filter-pill"
+                      transition={SP_SPRING_TAB}
+                      className="absolute inset-0 rounded-full bg-[var(--sp-min-navy)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              )
+            })}
           </div>
         </div>
 
@@ -199,8 +213,10 @@ export default function MobileAdminMonitoringPage() {
             />
           ) : (
             filteredList.map((s) => (
-              <div
+              <motion.div
                 key={s.id}
+                layout="position"
+                transition={{ duration: 0.18, ease: SP_EASE_OUT }}
                 className="sp-list-card flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -228,7 +244,7 @@ export default function MobileAdminMonitoringPage() {
                     {s.masuk ? `Masuk: ${s.masuk}` : 'Belum absen'}
                   </span>
                 </div>
-              </div>
+              </motion.div>
             ))
           )}
         </div>

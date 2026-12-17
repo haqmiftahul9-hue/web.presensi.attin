@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
 import Icon from '../../components/Icon.jsx'
+import { AnimatedModalShell, SP_EASE_OUT } from '../../components/ui/motion-primitives.jsx'
 import DocumentViewerModal from '../../components/DocumentViewerModal.jsx'
 import { formatDocumentSize, hasAttachment, getAttachmentName } from '../../services/leaveAttachmentService.js'
 import {
@@ -278,16 +280,25 @@ function MobilePersetujuanIzinPage() {
 
         {daftar.length ? (
           <ul className="flex flex-col gap-3">
-            {daftar.map((item) => {
-              const pending = isLeavePending(item.status)
-              const approved = isLeaveApproved(item.status)
-              const rejected = isLeaveRejected(item.status)
-              const isKepsekApproved = item.approvalKepsek?.status === 'Disetujui' || item.status === 'Menunggu Superadmin'
-              const canAct = canApprove && canRoleActOnLeave(state, item)
-              const initials = item.name ? item.name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() : '?'
+            <AnimatePresence initial={false} mode="popLayout">
+              {daftar.map((item) => {
+                const pending = isLeavePending(item.status)
+                const approved = isLeaveApproved(item.status)
+                const rejected = isLeaveRejected(item.status)
+                const isKepsekApproved = item.approvalKepsek?.status === 'Disetujui' || item.status === 'Menunggu Superadmin'
+                const canAct = canApprove && canRoleActOnLeave(state, item)
+                const initials = item.name ? item.name.split(/[\s,]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() : '?'
 
-              return (
-                <li key={item.id} className="sp-list-card flex flex-col gap-3">
+                return (
+                  <motion.li
+                    key={item.id}
+                    layout="position"
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.18, ease: SP_EASE_OUT }}
+                    className="sp-list-card flex flex-col gap-3"
+                  >
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className={`w-10 h-10 rounded-[12px] flex items-center justify-center font-bold text-xs shrink-0 ${warnaAvatarJenis(item.jenis)}`}>
@@ -510,9 +521,10 @@ function MobilePersetujuanIzinPage() {
                   ) : (
                     <p className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Menunggu persetujuan kepala sekolah / yayasan.</p>
                   )}
-                </li>
-              )
-            })}
+                  </motion.li>
+                )
+              })}
+            </AnimatePresence>
           </ul>
         ) : (
           <EmptyState
@@ -528,18 +540,16 @@ function MobilePersetujuanIzinPage() {
       </div>
 
       {/* Modal Konfirmasi Persetujuan / Penolakan Mobile (dengan alasan wajib saat tolak) */}
-      {confirmModal.isOpen && confirmModal.leave && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="mobile-approval-title"
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-black/60 backdrop-blur-xs overscroll-contain"
-          onClick={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
-        >
-          <div
-            className="w-full max-w-md bg-white dark:bg-card rounded-3xl border border-[var(--sp-min-line)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <AnimatedModalShell
+        open={Boolean(confirmModal.isOpen && confirmModal.leave)}
+        onClose={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
+        backdropClassName="bg-black/60 backdrop-blur-xs overscroll-contain"
+        containerClassName="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3"
+        panelClassName="w-full max-w-md bg-white dark:bg-card rounded-3xl border border-[var(--sp-min-line)] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        ariaLabelledBy="mobile-approval-title"
+      >
+        {confirmModal.leave && (
+          <>
             <div className={`px-5 py-4 border-b border-[var(--sp-min-line)] flex items-center justify-between ${
               confirmModal.action === 'approve'
                 ? 'bg-emerald-500/10'
@@ -624,7 +634,7 @@ function MobilePersetujuanIzinPage() {
               <button
                 type="button"
                 onClick={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
-                className="px-4 h-11 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs font-semibold text-sp-ink dark:text-white cursor-pointer"
+                className="px-4 h-11 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs font-semibold text-sp-ink dark:text-white enabled:active:scale-[0.96] transition-transform cursor-pointer"
               >
                 Batal
               </button>
@@ -632,7 +642,7 @@ function MobilePersetujuanIzinPage() {
                 type="button"
                 onClick={handleConfirmAction}
                 disabled={confirmModal.action === 'reject' && !confirmModal.note.trim()}
-                className={`flex-1 h-11 rounded-full text-xs font-bold text-white flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`flex-1 h-11 rounded-full text-xs font-bold text-white flex items-center justify-center gap-1.5 enabled:active:scale-[0.96] transition-transform cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   confirmModal.action === 'approve'
                     ? 'bg-[var(--sp-min-navy)]'
                     : 'bg-red-600'
@@ -646,9 +656,9 @@ function MobilePersetujuanIzinPage() {
                 </span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AnimatedModalShell>
 
       <DocumentViewerModal
         isOpen={Boolean(viewerState.leave)}

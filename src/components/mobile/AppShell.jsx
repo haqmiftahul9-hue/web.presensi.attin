@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import Icon from '../Icon.jsx'
 import { NavLink } from 'react-router-dom'
 import StaffAvatar from './StaffAvatar.jsx'
@@ -6,6 +7,7 @@ import { ThemeToggle } from '../ui/ThemeToggle.jsx'
 import { AppearanceSettings } from '../ui/AppearanceSettings.jsx'
 import { useSimPres } from '../../store/simPresStore.jsx'
 import ThemeContext from '../../context/ThemeContext.jsx'
+import { SP_EASE_OUT } from '../ui/motion-primitives.jsx'
 
 /**
  * Elemen visual bersama untuk aplikasi mobile Guru/Pegawai — Swiss Bento & Clean Minimalism.
@@ -104,6 +106,9 @@ export function GlassTopBar({ staff }) {
  */
 export function ShortcutGrid({ items, columns = 2, compact = false }) {
   const isCompact = compact || columns >= 3
+  const reduce = useReducedMotion()
+  const delays = [0, 0.035, 0.065, 0.09, 0.11, 0.125]
+
   return (
     <div
       className={`grid ${isCompact ? 'gap-2' : 'gap-2.5'}`}
@@ -115,99 +120,110 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
             ? 'bg-[var(--sp-min-navy)] text-white shadow-[0_6px_14px_-4px_rgba(16,31,106,0.38)]'
             : 'bg-[var(--sp-min-ice)] text-primary'
 
+        const motionProps = {
+          initial: reduce ? false : { opacity: 0, y: 8 },
+          animate: { opacity: 1, y: 0 },
+          transition: {
+            duration: reduce ? 0.12 : 0.2,
+            delay: reduce ? 0 : delays[Math.min(i, delays.length - 1)],
+            ease: SP_EASE_OUT,
+          },
+        }
+
         if (item.fullWidth) {
           return (
-            <NavLink
-              key={item.to + i}
-              to={item.to}
-              style={{ gridColumn: '1 / -1' }}
-              className={`sp-shortcut-compact !flex-row !justify-between !items-center !px-3.5 !py-2.5 !min-h-[54px] !gap-3 sp-rise sp-rise-${Math.min(i + 1, 4)}`}
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <div className="relative shrink-0">
-                  <span className={`sp-shortcut-compact-icon ${item.warna || defaultTone}`}>
-                    <Icon name={item.ikon} className="text-[18px]" />
-                  </span>
-                  {Boolean(item.badge && item.badge > 0) && (
-                    <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-card tabular-nums">
-                      {item.badge > 99 ? '99+' : item.badge}
+            <motion.div key={item.to + i} style={{ gridColumn: '1 / -1' }} {...motionProps}>
+              <NavLink
+                to={item.to}
+                className="sp-shortcut-compact !flex-row !justify-between !items-center !px-3.5 !py-2.5 !min-h-[54px] !gap-3 w-full"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="relative shrink-0">
+                    <span className={`sp-shortcut-compact-icon ${item.warna || defaultTone}`}>
+                      <Icon name={item.ikon} className="text-[18px]" />
                     </span>
-                  )}
+                    {Boolean(item.badge && item.badge > 0) && (
+                      <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-card tabular-nums">
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-left min-w-0 flex-1">
+                    <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.3] text-[12px] truncate">
+                      {item.judul}
+                    </span>
+                    {item.sub && (
+                      <span className="block text-slate-600 dark:text-slate-300 leading-[1.3] text-[10.5px] mt-0.5 truncate">
+                        {item.sub}
+                      </span>
+                    )}
+                  </span>
                 </div>
-                <span className="text-left min-w-0 flex-1">
-                  <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.3] text-[12px] truncate">
-                    {item.judul}
-                  </span>
-                  {item.sub && (
-                    <span className="block text-slate-600 dark:text-slate-300 leading-[1.3] text-[10.5px] mt-0.5 truncate">
-                      {item.sub}
-                    </span>
-                  )}
-                </span>
-              </div>
-              <Icon name="chevron_right" className="text-[18px] text-slate-400 dark:text-slate-500 shrink-0" />
-            </NavLink>
+                <Icon name="chevron_right" className="text-[18px] text-slate-400 dark:text-slate-500 shrink-0" />
+              </NavLink>
+            </motion.div>
           )
         }
 
         return (
-          <NavLink
-            key={item.to + i}
-            to={item.to}
-            className={`${isCompact ? 'sp-shortcut-compact' : 'sp-shortcut'} sp-rise sp-rise-${Math.min(i + 1, 4)}`}
-          >
-            {isCompact ? (
-              <>
-                <div className="relative">
-                  <span className={`sp-shortcut-compact-icon ${item.warna || defaultTone}`}>
-                    <Icon name={item.ikon} className="text-[18px]" />
+          <motion.div key={item.to + i} {...motionProps} className="min-w-0">
+            <NavLink
+              to={item.to}
+              className={isCompact ? 'sp-shortcut-compact' : 'sp-shortcut'}
+            >
+              {isCompact ? (
+                <>
+                  <div className="relative">
+                    <span className={`sp-shortcut-compact-icon ${item.warna || defaultTone}`}>
+                      <Icon name={item.ikon} className="text-[18px]" />
+                    </span>
+                    {Boolean(item.badge && item.badge > 0) && (
+                      <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-[var(--sp-surface)] dark:ring-card tabular-nums">
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-center min-w-0 w-full">
+                    <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.25] [text-wrap:balance] text-[11px] line-clamp-2">
+                      {item.judul}
+                    </span>
+                    {item.sub && (
+                      <span className="block text-slate-600 dark:text-slate-300 leading-[1.25] text-[9.5px] mt-0.5 line-clamp-1">
+                        {item.sub}
+                      </span>
+                    )}
                   </span>
-                  {Boolean(item.badge && item.badge > 0) && (
-                    <span className="absolute -top-1 -right-1 bg-status-danger text-white text-[9px] font-bold min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-[var(--sp-surface)] dark:ring-card tabular-nums">
-                      {item.badge > 99 ? '99+' : item.badge}
+                </>
+              ) : (
+                <>
+                  <div className="w-full flex items-start justify-between gap-2">
+                    <span className={`sp-shortcut-icon ${item.warna || defaultTone}`}>
+                      <Icon name={item.ikon} className="text-[19px]" />
                     </span>
-                  )}
-                </div>
-                <span className="text-center min-w-0 w-full">
-                  <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.25] [text-wrap:balance] text-[11px] line-clamp-2">
-                    {item.judul}
+                    {Boolean(item.badge && item.badge > 0) ? (
+                      <span className="bg-status-danger text-white text-[10px] font-bold min-w-[20px] h-[20px] px-1.5 rounded-full flex items-center justify-center tabular-nums">
+                        {item.badge > 99 ? '99+' : item.badge}
+                      </span>
+                    ) : (
+                      <span className="w-6 h-6 rounded-full bg-[var(--sp-min-muted)] dark:bg-slate-800/90 text-slate-400 dark:text-slate-300 border border-transparent dark:border-[var(--sp-min-line)] flex items-center justify-center shrink-0">
+                        <Icon name="chevron_right" className="text-[14px]" />
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-left min-w-0 w-full mt-auto">
+                    <span className="block font-bold text-sp-ink dark:text-slate-100 leading-[1.25] tracking-[-0.01em] text-[13px] truncate">
+                      {item.judul}
+                    </span>
+                    {item.sub && (
+                      <span className="block text-slate-600 dark:text-slate-300 leading-[1.3] text-[11px] mt-0.5 line-clamp-1">
+                        {item.sub}
+                      </span>
+                    )}
                   </span>
-                  {item.sub && (
-                    <span className="block text-slate-600 dark:text-slate-300 leading-[1.25] text-[9.5px] mt-0.5 line-clamp-1">
-                      {item.sub}
-                    </span>
-                  )}
-                </span>
-              </>
-            ) : (
-              <>
-                <div className="w-full flex items-start justify-between gap-2">
-                  <span className={`sp-shortcut-icon ${item.warna || defaultTone}`}>
-                    <Icon name={item.ikon} className="text-[19px]" />
-                  </span>
-                  {Boolean(item.badge && item.badge > 0) ? (
-                    <span className="bg-status-danger text-white text-[10px] font-bold min-w-[20px] h-[20px] px-1.5 rounded-full flex items-center justify-center tabular-nums">
-                      {item.badge > 99 ? '99+' : item.badge}
-                    </span>
-                  ) : (
-                    <span className="w-6 h-6 rounded-full bg-[var(--sp-min-muted)] dark:bg-slate-800/90 text-slate-400 dark:text-slate-300 border border-transparent dark:border-[var(--sp-min-line)] flex items-center justify-center shrink-0">
-                      <Icon name="chevron_right" className="text-[14px]" />
-                    </span>
-                  )}
-                </div>
-                <span className="text-left min-w-0 w-full mt-auto">
-                  <span className="block font-bold text-sp-ink dark:text-slate-100 leading-[1.25] tracking-[-0.01em] text-[13px] truncate">
-                    {item.judul}
-                  </span>
-                  {item.sub && (
-                    <span className="block text-slate-600 dark:text-slate-300 leading-[1.3] text-[11px] mt-0.5 line-clamp-1">
-                      {item.sub}
-                    </span>
-                  )}
-                </span>
-              </>
-            )}
-          </NavLink>
+                </>
+              )}
+            </NavLink>
+          </motion.div>
         )
       })}
     </div>

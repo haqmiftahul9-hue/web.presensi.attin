@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
+import { motion } from 'framer-motion'
 import { useSimPres, selectSearchTerm } from '../store/simPresStore.jsx'
 import { selectJumlahHadir, selectJumlahTerlambat, selectTotalPegawai, selectUnitSummary, selectFilterTabCounts, selectMonitoringActivity, selectBelumPresensi, selectHadirHariIni, selectCanSwitchUnit, selectActiveUnitId, selectUnitOptionsById, ALL_UNITS } from '../store/simPresStore.jsx'
 import { daftarJamKerja, jamKerjaRules } from '../data/jamKerja.js'
+import { AnimatedNumber, SP_SPRING_TAB } from '../components/ui/motion-primitives.jsx'
 
 function MonitoringPresensiPage() {
   const { state, dispatch } = useSimPres()
@@ -260,12 +262,12 @@ function MonitoringPresensiPage() {
         {/* 3 Metric Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {summaryCards.map((card) => (
-            <div key={card.id} className="bg-card rounded-xl p-5 border border-border shadow-xs flex flex-col justify-between hover:border-border/80 transition-all">
+            <div key={card.id} className="sp-card-hover bg-card rounded-xl p-5 border border-border shadow-xs flex flex-col justify-between hover:border-border/80">
               <div className="flex items-start justify-between">
                 <div className="flex-1 min-w-0">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">{card.label}</span>
                   <div className="flex items-baseline gap-2 mt-1.5">
-                    <span className="text-3xl font-bold tracking-tight text-foreground leading-none">{card.value}</span>
+                    <AnimatedNumber value={card.value} className="text-3xl font-bold tracking-tight text-foreground leading-none" />
                     <span className="text-xs text-muted-foreground font-medium">{card.total}</span>
                   </div>
                 </div>
@@ -308,25 +310,36 @@ function MonitoringPresensiPage() {
 
               {/* Segmented Filter Tabs */}
               <div className="px-4 py-2 bg-muted/40 border-b border-border flex items-center gap-1.5 overflow-x-auto">
-                {filterTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveFilter(tab.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                      activeFilter === tab.id
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                    }`}
-                    type="button"
-                  >
-                    <span>{tab.label}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold ${
-                      activeFilter === tab.id ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
-                    }`}>
-                      {tab.count}
-                    </span>
-                  </button>
-                ))}
+                {filterTabs.map((tab) => {
+                  const active = activeFilter === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setActiveFilter(tab.id)}
+                      className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-[color,background-color,transform] duration-150 enabled:active:scale-[0.96] cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                        active
+                          ? 'text-primary-foreground'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                      }`}
+                      type="button"
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="monitoring-filter-pill"
+                          transition={SP_SPRING_TAB}
+                          className="absolute inset-0 rounded-lg bg-primary shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                      <span className={`relative z-10 px-1.5 py-0.2 rounded-full text-[10.5px] font-bold tabular-nums ${
+                        active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+                      }`}>
+                        {tab.count}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
 
               {/* Feed List Items */}

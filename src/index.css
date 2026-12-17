@@ -96,6 +96,10 @@
     --shadow-2xl: 0px 1px 3px 0px hsl(0 0% 0% / 0.25);
     --tracking-normal: 0em;
     --spacing: 0.25rem;
+    --sp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --sp-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --sp-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --sp-ease-spring: cubic-bezier(0.2, 0, 0, 1);
     color-scheme: light dark;
     accent-color: var(--primary-solid);
     scrollbar-color: var(--border) transparent;
@@ -1490,9 +1494,14 @@ html.dark[data-color-theme] {
   transform: scale(0.94);
 }
 
-.sp-nav-float-item:not(.sp-nav-center)[aria-current='page'] {
+.sp-nav-float-item:not(.sp-nav-center)[aria-current='page']:not([data-motion-pill='1']) {
   background: var(--sp-min-navy, #101f6a);
   box-shadow: 0 6px 14px -4px rgba(16, 31, 106, 0.38);
+}
+
+.sp-nav-float-item[data-motion-pill='1'][aria-current='page'] {
+  background: transparent;
+  box-shadow: none;
 }
 
 /* Tombol tengah presensi minimalis matte */
@@ -2973,4 +2982,108 @@ html.dark[data-color-theme='teal'] {
 }
 :root[data-font-theme='system'] {
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* ============================================================================
+   NATIVE VIEW TRANSITIONS API & MICRO-INTERACTION HELPERS
+   ============================================================================ */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root) {
+  animation-duration: 240ms;
+  animation-timing-function: var(--sp-ease-out);
+}
+
+@keyframes sp-vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sp-vt-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sp-vt-slide-out-left {
+  to {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+}
+
+@keyframes sp-vt-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+}
+
+@keyframes sp-vt-slide-out-right {
+  to {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+}
+
+@keyframes sp-vt-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+}
+
+html:active-view-transition-type(forward)::view-transition-old(root) {
+  animation: sp-vt-slide-out-left 200ms var(--sp-ease-out) both;
+}
+
+html:active-view-transition-type(forward)::view-transition-new(root) {
+  animation: sp-vt-slide-in-right 220ms var(--sp-ease-out) both;
+}
+
+html:active-view-transition-type(backward)::view-transition-old(root) {
+  animation: sp-vt-slide-out-right 200ms var(--sp-ease-out) both;
+}
+
+html:active-view-transition-type(backward)::view-transition-new(root) {
+  animation: sp-vt-slide-in-left 220ms var(--sp-ease-out) both;
+}
+
+html:active-view-transition-type(theme-toggle)::view-transition-old(root) {
+  animation: sp-vt-fade-out 220ms var(--sp-ease-out) both;
+}
+
+html:active-view-transition-type(theme-toggle)::view-transition-new(root) {
+  animation: sp-vt-fade-in 240ms var(--sp-ease-out) both;
+}
+
+/* Tactile press helper untuk kontrol interaktif */
+.sp-tactile {
+  transition: transform 150ms var(--sp-ease-out), opacity 150ms var(--sp-ease-out);
+  touch-action: manipulation;
+}
+
+.sp-tactile:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+/* Hover elevasi kartu hanya pada perangkat pointer presisi (mouse) */
+@media (hover: hover) and (pointer: fine) {
+  .sp-card-hover {
+    transition: transform 180ms var(--sp-ease-out), box-shadow 180ms var(--sp-ease-out), border-color 180ms var(--sp-ease-out);
+  }
+  .sp-card-hover:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }

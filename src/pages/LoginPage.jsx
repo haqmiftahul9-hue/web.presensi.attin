@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, motion, useAnimation, useReducedMotion } from 'framer-motion'
 import toast from 'react-hot-toast'
 import { ThemeToggle } from '../components/ui/ThemeToggle.jsx'
 import { AppearanceSettings } from '../components/ui/AppearanceSettings.jsx'
+import { AnimatedCollapse, SP_EASE_OUT } from '../components/ui/motion-primitives.jsx'
+import { startSafeViewTransition } from '../utils/viewTransition.js'
 import { checkServerLoginLockout } from '../services/authService.js'
 import {
   useSimPres,
@@ -78,11 +81,15 @@ function useLoginController() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [forgotMsg, setForgotMsg] = useState(false)
   const [isNavigating, setIsNavigating] = useState(false)
+  const [shakeCount, setShakeCount] = useState(0)
+
+  const triggerShake = () => setShakeCount((c) => c + 1)
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     if (isAuthenticating || isNavigating) return
     if (lockRemaining > 0) {
+      triggerShake()
       toast.error(`Akun terkunci. Coba lagi dalam ${lockRemaining} detik.`)
       return
     }
@@ -91,7 +98,10 @@ function useLoginController() {
     if (!identifier.trim()) errors.identifier = AUTH_ERRORS.EMPTY_IDENTIFIER
     if (!password) errors.password = AUTH_ERRORS.EMPTY_PASSWORD
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    if (Object.keys(errors).length > 0) {
+      triggerShake()
+      return
+    }
 
     const srvLock = await checkServerLoginLockout(identifier)
     if (srvLock.locked) {
@@ -99,6 +109,7 @@ function useLoginController() {
       const next = { count: Math.max(5, srvLock.failedCount || 5), lockedUntil }
       setLoginAttempts(next)
       try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
+      triggerShake()
       toast.error(`Akun terkunci oleh server. Coba lagi dalam ${srvLock.remainingSeconds} detik.`)
       return
     }
@@ -118,12 +129,15 @@ function useLoginController() {
       try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
       setIsNavigating(true)
       toast.success('Login berhasil')
-      navigate(result.path, { replace: true })
+      startSafeViewTransition(() => {
+        navigate(result.path, { replace: true })
+      }, { types: ['forward'], useFlushSync: false })
     } else if (result.locked) {
       const waitMs = Math.max(60, Number(result.remainingSeconds || 300)) * 1000
       const next = { count: 5, lockedUntil: Date.now() + waitMs }
       setLoginAttempts(next)
       try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
+      triggerShake()
       toast.error(result.error || 'Terlalu banyak percobaan. Akun terkunci 5 menit.')
     } else {
       const count = (loginAttempts.count || 0) + 1
@@ -131,6 +145,7 @@ function useLoginController() {
       const next = { count, lockedUntil }
       setLoginAttempts(next)
       try { localStorage.setItem('simpres.loginAttempts', JSON.stringify(next)) } catch { /* ignore */ }
+      triggerShake()
       if (lockedUntil) toast.error('Terlalu banyak percobaan. Akun terkunci 5 menit.')
     }
   }
@@ -158,6 +173,7 @@ function useLoginController() {
     setForgotMsg,
     isNavigating,
     lockRemaining,
+    shakeCount,
   }
 }
 
@@ -364,9 +380,22 @@ function DesktopLoginForm({
   setForgotMsg,
   isNavigating,
   lockRemaining,
+  shakeCount,
 }) {
+  const controls = useAnimation()
+  const reduce = useReducedMotion()
+
+  useEffect(() => {
+    if (shakeCount > 0 && !reduce) {
+      controls.start({
+        x: [0, -6, 6, -4, 3, 0],
+        transition: { duration: 0.28, ease: SP_EASE_OUT },
+      })
+    }
+  }, [shakeCount, controls, reduce])
+
   return (
-    <div className="w-full max-w-[340px] sm:max-w-[360px] mx-auto py-2">
+    <motion.div animate={controls} className="w-full max-w-[340px] sm:max-w-[360px] mx-auto py-2">
       {/* Header Form */}
       <div className="mb-5 sm:mb-6">
         <h1 className="text-2xl sm:text-[28px] font-black text-white dark:text-slate-50 tracking-tight leading-tight">
@@ -452,13 +481,22 @@ function DesktopLoginForm({
             <button
               type="button"
               onClick={toggleShowPassword}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70 hover:text-white dark:text-slate-400 dark:hover:text-slate-200 transition-colors p-1"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/70 hover:text-white dark:text-slate-400 dark:hover:text-slate-200 transition-colors p-1 cursor-pointer"
               aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
               disabled={isAuthenticating}
             >
-              <span className="material-symbols-outlined text-[19px]">
-                {showPassword ? 'visibility_off' : 'visibility'}
-              </span>
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.span
+                  key={showPassword ? 'off' : 'on'}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5 }}
+                  transition={{ duration: 0.14 }}
+                  className="material-symbols-outlined text-[19px] block"
+                >
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </motion.span>
+              </AnimatePresence>
             </button>
           </div>
           {fieldErrors.password && (
@@ -491,32 +529,34 @@ function DesktopLoginForm({
         </div>
 
         {/* Banner Info Lupa Password */}
-        {forgotMsg && (
-          <div className="p-2.5 rounded-xl bg-white/10 dark:bg-primary/10 border border-white/20 dark:border-primary/25 text-white/95 dark:text-slate-200 text-xs leading-relaxed flex items-start gap-2 animate-fade-in">
+        <AnimatedCollapse open={forgotMsg}>
+          <div className="p-2.5 rounded-xl bg-white/10 dark:bg-primary/10 border border-white/20 dark:border-primary/25 text-white/95 dark:text-slate-200 text-xs leading-relaxed flex items-start gap-2">
             <span className="material-symbols-outlined text-[15px] text-white/80 dark:text-primary shrink-0 mt-0.5">info</span>
             <p className="text-[11px]">
               Silakan hubungi Superadmin untuk melakukan reset kata sandi akun Anda.
             </p>
           </div>
-        )}
+        </AnimatedCollapse>
 
         {/* Banner Kesalahan Autentikasi */}
-        {authError && (
-          <div
-            role="alert"
-            className="p-2.5 rounded-xl border border-red-400/40 bg-red-950/60 text-red-200 text-xs flex items-start gap-2"
-          >
-            <span className="material-symbols-outlined text-[16px] text-red-400 shrink-0 mt-0.5">error</span>
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="font-semibold text-xs">{authError}</span>
-              {authErrorCode && AUTH_ERROR_CODES[authErrorCode] && (
-                <span className="text-[10px] opacity-80">
-                  Penyebab: {AUTH_ERROR_CODES[authErrorCode]}
-                </span>
-              )}
+        <AnimatedCollapse open={Boolean(authError)}>
+          {authError && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl border border-red-400/40 bg-red-950/60 text-red-200 text-xs flex items-start gap-2"
+            >
+              <span className="material-symbols-outlined text-[16px] text-red-400 shrink-0 mt-0.5">error</span>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="font-semibold text-xs">{authError}</span>
+                {authErrorCode && AUTH_ERROR_CODES[authErrorCode] && (
+                  <span className="text-[10px] opacity-80">
+                    Penyebab: {AUTH_ERROR_CODES[authErrorCode]}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </AnimatedCollapse>
 
         {/* Tombol Aksi Masuk Utama */}
         <div className="pt-2">
@@ -549,7 +589,7 @@ function DesktopLoginForm({
           </button>
         </div>
       </form>
-    </div>
+    </motion.div>
   )
 }
 
@@ -575,9 +615,22 @@ function MobileLoginForm({
   setForgotMsg,
   isNavigating,
   lockRemaining,
+  shakeCount,
 }) {
+  const controls = useAnimation()
+  const reduce = useReducedMotion()
+
+  useEffect(() => {
+    if (shakeCount > 0 && !reduce) {
+      controls.start({
+        x: [0, -6, 6, -4, 3, 0],
+        transition: { duration: 0.28, ease: SP_EASE_OUT },
+      })
+    }
+  }, [shakeCount, controls, reduce])
+
   return (
-    <div className="w-full">
+    <motion.div animate={controls} className="w-full">
       {/* Form Title Sesuai Referensi 2 */}
       <div className="mb-5 text-left">
         <h2 className="text-xl sm:text-2xl font-black text-[#20243A] dark:text-white tracking-tight">
@@ -663,13 +716,22 @@ function MobileLoginForm({
             <button
               type="button"
               onClick={toggleShowPassword}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors p-1"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-primary transition-colors p-1 cursor-pointer"
               aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
               disabled={isAuthenticating}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {showPassword ? 'visibility_off' : 'visibility'}
-              </span>
+              <AnimatePresence initial={false} mode="popLayout">
+                <motion.span
+                  key={showPassword ? 'off' : 'on'}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.5 }}
+                  transition={{ duration: 0.14 }}
+                  className="material-symbols-outlined text-[20px] block"
+                >
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </motion.span>
+              </AnimatePresence>
             </button>
           </div>
           {fieldErrors.password && (
@@ -702,32 +764,34 @@ function MobileLoginForm({
         </div>
 
         {/* Banner Info Lupa Password */}
-        {forgotMsg && (
-          <div className="p-3 rounded-xl bg-primary-soft border border-primary-border text-primary text-xs leading-relaxed flex items-start gap-2 animate-fade-in">
+        <AnimatedCollapse open={forgotMsg}>
+          <div className="p-3 rounded-xl bg-primary-soft border border-primary-border text-primary text-xs leading-relaxed flex items-start gap-2">
             <span className="material-symbols-outlined text-[16px] text-primary shrink-0 mt-0.5">info</span>
             <p className="text-[11px] dark:text-slate-200">
               Silakan hubungi Superadmin untuk melakukan reset kata sandi akun Anda.
             </p>
           </div>
-        )}
+        </AnimatedCollapse>
 
         {/* Banner Kesalahan Autentikasi */}
-        {authError && (
-          <div
-            role="alert"
-            className="p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs flex items-start gap-2"
-          >
-            <span className="material-symbols-outlined text-[17px] text-red-500 shrink-0 mt-0.5">error</span>
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="font-bold text-xs">{authError}</span>
-              {authErrorCode && AUTH_ERROR_CODES[authErrorCode] && (
-                <span className="text-[10.5px] opacity-90">
-                  Penyebab: {AUTH_ERROR_CODES[authErrorCode]}
-                </span>
-              )}
+        <AnimatedCollapse open={Boolean(authError)}>
+          {authError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-xs flex items-start gap-2"
+            >
+              <span className="material-symbols-outlined text-[17px] text-red-500 shrink-0 mt-0.5">error</span>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="font-bold text-xs">{authError}</span>
+                {authErrorCode && AUTH_ERROR_CODES[authErrorCode] && (
+                  <span className="text-[10.5px] opacity-90">
+                    Penyebab: {AUTH_ERROR_CODES[authErrorCode]}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </AnimatedCollapse>
 
         {/* Tombol Aksi Masuk Sesuai Referensi 2: Rounded Pill Button Solid */}
         <div className="pt-2">
@@ -760,7 +824,7 @@ function MobileLoginForm({
           </button>
         </div>
       </form>
-    </div>
+    </motion.div>
   )
 }
 

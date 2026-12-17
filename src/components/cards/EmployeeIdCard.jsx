@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { motion } from 'framer-motion'
 import QRCodeSvg from './QRCodeSvg.jsx'
 import BarcodeSvg from './BarcodeSvg.jsx'
 import { UnitLogo } from './CardLogos.jsx'
@@ -7,6 +8,7 @@ import {
 } from '../../data/employeeCard.js'
 import { cardPalette, paletteToCssVars } from '../../data/cardPalette.js'
 import { useAppearanceOptional } from '../../context/AppearanceContext.jsx'
+import { SP_EASE_OUT } from '../ui/motion-primitives.jsx'
 
 /**
  * Kartu ID Pegawai PVC CR80 dalam orientasi POTRAIT (53.98 x 85.60 mm).
@@ -608,9 +610,13 @@ export function EmployeeIdCard({ row, settings, units, selected, onToggle, selec
   const palette = cardPalette(colorTheme)
 
   return (
-    <div className="flex flex-col gap-space-xs">
+    <motion.div
+      layout="position"
+      transition={{ duration: 0.2, ease: SP_EASE_OUT }}
+      className="flex flex-col gap-space-xs"
+    >
       <div
-        className={`mx-auto flex w-full max-w-[460px] items-stretch justify-center gap-3 rounded-xl transition-all duration-200 ${
+        className={`sp-card-hover mx-auto flex w-full max-w-[460px] items-stretch justify-center gap-3 rounded-xl transition-[box-shadow,transform] duration-200 ${
           selected ? 'ring-2 ring-secondary ring-offset-2 ring-offset-surface' : ''
         }`}
       >
@@ -657,7 +663,7 @@ export function EmployeeIdCard({ row, settings, units, selected, onToggle, selec
           <span className="font-mono text-[11px] text-outline">{row.card.id}</span>
         </div>
       )}
-    </div>
+    </motion.div>
   )
 }
 

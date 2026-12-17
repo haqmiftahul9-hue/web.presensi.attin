@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Routes, Route, useNavigate } from 'react-router-dom'
+import { MotionConfig } from 'framer-motion'
 import {
   useSimPres, selectAppHomePath, selectIsAuthenticated, performLogout,
 } from './store/simPresStore.jsx'
@@ -66,7 +67,8 @@ function App() {
   }, [])
 
   return (
-    <BrowserRouter>
+    <MotionConfig reducedMotion="user" transition={{ type: 'spring', duration: 0.3, bounce: 0 }}>
+      <BrowserRouter>
       <Toaster
         position="top-center"
         reverseOrder={true}
@@ -184,7 +186,8 @@ function App() {
         {/* Di luar daftar: kembali ke beranda mode yang sesuai. */}
         <Route path="*" element={<PortalHome />} />
       </Routes>
-    </BrowserRouter>
+      </BrowserRouter>
+    </MotionConfig>
   )
 }
 

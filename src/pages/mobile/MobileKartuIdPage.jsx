@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import Icon from '../../components/Icon.jsx'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectCardRows,
@@ -12,6 +13,8 @@ import { getEmployeeGreeting } from '../../data/sapaanPegawai.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
 import { ErrorState, LoadingState, Spinner } from '../../components/mobile/Feedback.jsx'
+import { Interactive3DCard, SP_SPRING_TAB } from '../../components/ui/motion-primitives.jsx'
+import { startSafeViewTransition } from '../../utils/viewTransition.js'
 
 const VIEW_MODES = [
   { id: 'front', label: 'Depan', icon: 'badge' },
@@ -94,7 +97,13 @@ function MobileKartuIdPage() {
           >
             <Icon name="arrow_back" className="text-[18px]" />
           </button>
-          <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm" ring="ring-1 ring-[var(--sp-min-line)]" />
+          <StaffAvatar
+            staff={staff}
+            size="w-11 h-11"
+            textClass="font-headline-sm text-headline-sm"
+            ring="ring-1 ring-[var(--sp-min-line)]"
+            style={{ viewTransitionName: 'sp-mobile-card-avatar' }}
+          />
           <div className="flex flex-col min-w-0">
             <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Kartu ID Pegawai</span>
             <h1 className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">
@@ -128,14 +137,24 @@ function MobileKartuIdPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setViewMode(mode.id)}
-                  className={`flex items-center justify-center gap-1.5 min-h-[38px] rounded-[10px] py-2 px-2 text-[12px] font-bold transition-all cursor-pointer ${
+                  className={`relative flex items-center justify-center gap-1.5 min-h-[38px] rounded-[10px] py-2 px-2 text-[12px] font-bold transition-colors cursor-pointer enabled:active:scale-[0.96] ${
                     active
-                      ? 'bg-white dark:bg-card dark:border dark:border-[var(--sp-min-line)] text-[var(--primary-solid)] dark:text-white shadow-xs'
+                      ? 'text-[var(--primary-solid)] dark:text-white'
                       : 'text-slate-500 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white'
                   }`}
                 >
-                  <Icon name={mode.icon} className="text-[15px]" />
-                  <span>{mode.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="kartu-id-viewmode-pill"
+                      transition={SP_SPRING_TAB}
+                      className="absolute inset-0 rounded-[10px] bg-white dark:bg-card dark:border dark:border-[var(--sp-min-line)] shadow-xs"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center justify-center gap-1.5">
+                    <Icon name={mode.icon} className="text-[15px]" />
+                    <span>{mode.label}</span>
+                  </span>
                 </button>
               )
             })}
@@ -145,18 +164,20 @@ function MobileKartuIdPage() {
             <div className="flex w-full items-stretch gap-2.5">
               {['front', 'back'].map((side) => (
                 <div key={side} className="min-w-0 flex-1 flex flex-col gap-1.5">
-                  <div
-                    className="w-full overflow-hidden rounded-2xl shadow-[0_10px_24px_-12px_rgba(16,31,106,0.28)] ring-1 ring-[var(--sp-min-line)]"
-                    style={{ aspectRatio: '53.98 / 85.6' }}
-                  >
-                    <EmployeeIdCardPrint
-                      row={baris}
-                      settings={settings}
-                      units={state.units}
-                      side={side}
-                      width="100%"
-                    />
-                  </div>
+                  <Interactive3DCard maxTilt={5}>
+                    <div
+                      className="w-full overflow-hidden rounded-2xl shadow-[0_10px_24px_-12px_rgba(16,31,106,0.28)] ring-1 ring-[var(--sp-min-line)]"
+                      style={{ aspectRatio: '53.98 / 85.6' }}
+                    >
+                      <EmployeeIdCardPrint
+                        row={baris}
+                        settings={settings}
+                        units={state.units}
+                        side={side}
+                        width="100%"
+                      />
+                    </div>
+                  </Interactive3DCard>
                   <span className="text-center font-label-sm text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     {side === 'front' ? 'Tampak Depan' : 'Tampak Belakang'}
                   </span>
@@ -165,40 +186,42 @@ function MobileKartuIdPage() {
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2.5">
-              <div className="w-full mx-auto" style={{ maxWidth: '248px' }}>
-                <button
-                  type="button"
-                  onClick={toggleFlip}
-                  aria-label={viewMode === 'back' ? 'Balik ke tampilan depan kartu' : 'Balik ke tampilan belakang kartu'}
-                  className="sp-card-flip-scene block w-full p-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-2xl"
-                  style={{ aspectRatio: '53.98 / 85.6' }}
-                >
-                  <div className={`sp-card-flip-inner ${viewMode === 'back' ? 'is-flipped' : ''}`}>
-                    <div className="sp-card-flip-face overflow-hidden rounded-2xl shadow-[0_14px_30px_-14px_rgba(16,31,106,0.34)] ring-1 ring-[var(--sp-min-line)]">
-                      <EmployeeIdCardPrint
-                        row={baris}
-                        settings={settings}
-                        units={state.units}
-                        side="front"
-                        width="100%"
-                      />
+              <Interactive3DCard className="w-full mx-auto" maxTilt={6}>
+                <div className="w-full mx-auto" style={{ maxWidth: '248px' }}>
+                  <button
+                    type="button"
+                    onClick={toggleFlip}
+                    aria-label={viewMode === 'back' ? 'Balik ke tampilan depan kartu' : 'Balik ke tampilan belakang kartu'}
+                    className="sp-card-flip-scene block w-full p-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-2xl"
+                    style={{ aspectRatio: '53.98 / 85.6' }}
+                  >
+                    <div className={`sp-card-flip-inner ${viewMode === 'back' ? 'is-flipped' : ''}`}>
+                      <div className="sp-card-flip-face overflow-hidden rounded-2xl shadow-[0_14px_30px_-14px_rgba(16,31,106,0.34)] ring-1 ring-[var(--sp-min-line)]">
+                        <EmployeeIdCardPrint
+                          row={baris}
+                          settings={settings}
+                          units={state.units}
+                          side="front"
+                          width="100%"
+                        />
+                      </div>
+                      <div className="sp-card-flip-face is-back overflow-hidden rounded-2xl shadow-[0_14px_30px_-14px_rgba(16,31,106,0.34)] ring-1 ring-[var(--sp-min-line)]">
+                        <EmployeeIdCardPrint
+                          row={baris}
+                          settings={settings}
+                          units={state.units}
+                          side="back"
+                          width="100%"
+                        />
+                      </div>
                     </div>
-                    <div className="sp-card-flip-face is-back overflow-hidden rounded-2xl shadow-[0_14px_30px_-14px_rgba(16,31,106,0.34)] ring-1 ring-[var(--sp-min-line)]">
-                      <EmployeeIdCardPrint
-                        row={baris}
-                        settings={settings}
-                        units={state.units}
-                        side="back"
-                        width="100%"
-                      />
-                    </div>
-                  </div>
-                </button>
-              </div>
+                  </button>
+                </div>
+              </Interactive3DCard>
               <button
                 type="button"
                 onClick={toggleFlip}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] px-3 py-1.5 text-[11.5px] font-semibold text-primary active:scale-[0.98] transition-transform cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] px-3 py-1.5 text-[11.5px] font-semibold text-primary active:scale-[0.96] transition-transform cursor-pointer"
               >
                 <Icon name="cameraswitch" className="text-[15px]" />
                 <span>{viewMode === 'back' ? 'Lihat Tampak Depan' : 'Balik ke QR & Barcode'}</span>
@@ -246,7 +269,7 @@ function MobileKartuIdPage() {
 
         <button
           type="button"
-          onClick={() => navigate('/mobile/qr')}
+          onClick={() => startSafeViewTransition(() => navigate('/mobile/qr'), { types: ['forward'], useFlushSync: false })}
           className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.99] transition-all cursor-pointer"
         >
           <span className="w-10 h-10 rounded-[12px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">

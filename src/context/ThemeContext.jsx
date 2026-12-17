@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { startSafeViewTransition, suppressThemeTransitions } from '../utils/viewTransition.js'
 
 const ThemeContext = createContext({
   theme: 'light',
@@ -69,14 +70,22 @@ export function ThemeProvider({ children }) {
 
   const setTheme = useCallback((newTheme) => {
     const resolvedTheme = typeof newTheme === 'function' ? newTheme(theme) : newTheme
-    setThemeState(resolvedTheme)
-    try {
-      localStorage.setItem(STORAGE_THEME_KEY, resolvedTheme)
-      localStorage.setItem(STORAGE_LEGACY_KEY, resolvedTheme === 'dark' ? '1' : '0')
-    } catch (err) {
-      console.error('Failed to save theme preference:', err)
+    const commitTheme = () => {
+      setThemeState(resolvedTheme)
+      try {
+        localStorage.setItem(STORAGE_THEME_KEY, resolvedTheme)
+        localStorage.setItem(STORAGE_LEGACY_KEY, resolvedTheme === 'dark' ? '1' : '0')
+      } catch (err) {
+        console.error('Failed to save theme preference:', err)
+      }
+      applyThemeToDOM(resolvedTheme)
     }
-    applyThemeToDOM(resolvedTheme)
+
+    const vt = startSafeViewTransition(commitTheme, { types: ['theme-toggle'] })
+    if (!vt) {
+      suppressThemeTransitions()
+      commitTheme()
+    }
   }, [theme, applyThemeToDOM])
 
   const toggleTheme = useCallback(() => {
@@ -101,6 +110,7 @@ export function ThemeProvider({ children }) {
         // ignore storage error
       }
       const next = e.matches ? 'dark' : 'light'
+      suppressThemeTransitions()
       setThemeState(next)
       applyThemeToDOM(next)
     }

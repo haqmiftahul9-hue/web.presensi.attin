@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   useSimPres, selectCurrentUser, selectCurrentUserRole, hasMenuPermission, MENU_OPTIONS,
   selectCanSwitchUnit, selectActiveUnitId, selectActiveUnitLabel, selectUnitOptionsById, ALL_UNITS,
@@ -10,6 +11,7 @@ import {
 } from '../store/simPresStore.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { buildUserMenuItems } from './userMenuItems.js'
+import { AnimatedPopover, SP_SPRING_TAB } from './ui/motion-primitives.jsx'
 
 // Sidebar hanya milik aplikasi desktop. Role Guru/Pegawai tidak pernah
 // merendernya: Layout mengarahkan role mobile ke /mobile/* sebelum sidebar
@@ -102,7 +104,7 @@ function UnitScopeSelector() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-sidebar-accent/50 hover:bg-sidebar-accent border border-sidebar-border text-left transition-all cursor-pointer shadow-2xs"
+            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-sidebar-accent/50 hover:bg-sidebar-accent border border-sidebar-border text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer shadow-2xs"
             aria-haspopup="listbox"
             aria-expanded={open}
           >
@@ -113,7 +115,13 @@ function UnitScopeSelector() {
                 <span className="text-xs font-semibold text-sidebar-foreground truncate max-w-[140px]">{label}</span>
               </span>
             </span>
-            <span className="material-symbols-outlined text-sidebar-foreground/50 text-[18px]">expand_more</span>
+            <motion.span
+              animate={{ rotate: open ? 180 : 0 }}
+              transition={{ duration: 0.18 }}
+              className="material-symbols-outlined text-sidebar-foreground/50 text-[18px]"
+            >
+              expand_more
+            </motion.span>
           </button>
         ) : (
           <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-sidebar-accent/30 border border-sidebar-border text-left">
@@ -127,40 +135,41 @@ function UnitScopeSelector() {
             <span className="material-symbols-outlined text-sidebar-foreground/40 text-[16px]">lock</span>
           </div>
         )}
-        {canSwitch && open && (
-          <div
-            role="listbox"
-            className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover text-popover-foreground rounded-xl shadow-xl border border-border p-1 overflow-hidden backdrop-blur-xl animate-sp-rise"
+        <AnimatedPopover
+          open={canSwitch && open}
+          role="listbox"
+          origin="top center"
+          offsetY={-4}
+          className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover text-popover-foreground rounded-xl shadow-xl border border-border p-1 overflow-hidden backdrop-blur-xl"
+        >
+          <button
+            type="button"
+            role="option"
+            aria-selected={activeUnitId === ALL_UNITS}
+            onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: ALL_UNITS }); setOpen(false) }}
+            className={`w-full px-3 py-2 text-left text-xs font-medium rounded-lg transition-colors flex items-center justify-between ${
+              activeUnitId === ALL_UNITS ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
+            }`}
           >
+            <span>Semua Unit</span>
+            {activeUnitId === ALL_UNITS && <span className="material-symbols-outlined text-[16px]">check</span>}
+          </button>
+          {options.map((u) => (
             <button
+              key={u.id}
               type="button"
               role="option"
-              aria-selected={activeUnitId === ALL_UNITS}
-              onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: ALL_UNITS }); setOpen(false) }}
+              aria-selected={activeUnitId === u.id}
+              onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: u.id }); setOpen(false) }}
               className={`w-full px-3 py-2 text-left text-xs font-medium rounded-lg transition-colors flex items-center justify-between ${
-                activeUnitId === ALL_UNITS ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
+                activeUnitId === u.id ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <span>Semua Unit</span>
-              {activeUnitId === ALL_UNITS && <span className="material-symbols-outlined text-[16px]">check</span>}
+              <span className="truncate">{u.nama}</span>
+              {activeUnitId === u.id && <span className="material-symbols-outlined text-[16px]">check</span>}
             </button>
-            {options.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                role="option"
-                aria-selected={activeUnitId === u.id}
-                onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: u.id }); setOpen(false) }}
-                className={`w-full px-3 py-2 text-left text-xs font-medium rounded-lg transition-colors flex items-center justify-between ${
-                  activeUnitId === u.id ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
-                }`}
-              >
-                <span className="truncate">{u.nama}</span>
-                {activeUnitId === u.id && <span className="material-symbols-outlined text-[16px]">check</span>}
-              </button>
-            ))}
-          </div>
-        )}
+          ))}
+        </AnimatedPopover>
       </div>
     </div>
   )
@@ -267,43 +276,44 @@ function UserMenu() {
         <span className="material-symbols-outlined text-[20px]">more_vert</span>
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          aria-label="Menu pengguna"
-          className="absolute bottom-full right-0 mb-2 z-50 w-[220px] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl animate-sp-rise backdrop-blur-xl"
-        >
-          <div className="border-b border-border/80 px-3 py-2.5 bg-muted/20">
-            <p className="truncate text-xs font-semibold text-foreground">
-              {displayName}
-            </p>
-            <p className="truncate text-[11px] font-medium text-muted-foreground mt-0.5">
-              {displayIdentifier}
-            </p>
-          </div>
-
-          <div className="p-1">
-            {menuItems.map((item, index) => (
-              <div key={item.key}>
-                {item.destructive && index > 0 ? <div className="my-1 border-t border-border" /> : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={item.onSelect}
-                  className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs font-medium transition-colors cursor-pointer ${
-                    item.destructive
-                      ? 'text-destructive hover:bg-destructive/10'
-                      : 'text-foreground hover:bg-accent hover:text-accent-foreground'
-                  }`}
-                >
-                  <span className={`material-symbols-outlined text-[17px] ${item.destructive ? 'text-destructive' : 'text-muted-foreground'}`}>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
-              </div>
-            ))}
-          </div>
+      <AnimatedPopover
+        open={open}
+        role="menu"
+        ariaLabel="Menu pengguna"
+        origin="bottom right"
+        offsetY={6}
+        className="absolute bottom-full right-0 mb-2 z-50 w-[220px] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl backdrop-blur-xl"
+      >
+        <div className="border-b border-border/80 px-3 py-2.5 bg-muted/20">
+          <p className="truncate text-xs font-semibold text-foreground">
+            {displayName}
+          </p>
+          <p className="truncate text-[11px] font-medium text-muted-foreground mt-0.5">
+            {displayIdentifier}
+          </p>
         </div>
-      )}
+
+        <div className="p-1">
+          {menuItems.map((item, index) => (
+            <div key={item.key}>
+              {item.destructive && index > 0 ? <div className="my-1 border-t border-border" /> : null}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={item.onSelect}
+                className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs font-medium transition-colors cursor-pointer ${
+                  item.destructive
+                    ? 'text-destructive hover:bg-destructive/10'
+                    : 'text-foreground hover:bg-accent hover:text-accent-foreground'
+                }`}
+              >
+                <span className={`material-symbols-outlined text-[17px] ${item.destructive ? 'text-destructive' : 'text-muted-foreground'}`}>{item.icon}</span>
+                <span>{item.label}</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      </AnimatedPopover>
 
       <ConfirmDialog
         show={showLogoutConfirm}
@@ -429,20 +439,28 @@ function SidebarNav({ open = false, onTutup } = {}) {
                       key={item.path}
                       to={item.path}
                       className={({ isActive }) =>
-                        `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all duration-150 ${
+                        `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-[color,background-color,transform] duration-150 active:scale-[0.98] ${
                           isActive
-                            ? 'bg-primary text-primary-foreground shadow-sm font-semibold ring-1 ring-primary/40'
+                            ? 'text-primary-foreground font-semibold'
                             : 'text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/70 font-medium'
                         }`
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          <span className={`material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
-                          <span className="truncate flex-1">{item.label}</span>
+                          {isActive && (
+                            <motion.span
+                              layoutId="portal-sidebar-active-pill"
+                              transition={SP_SPRING_TAB}
+                              className="absolute inset-0 rounded-xl bg-primary shadow-sm ring-1 ring-primary/40"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className={`relative z-10 material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
+                          <span className="relative z-10 truncate flex-1">{item.label}</span>
                           {item.menuKey === 'pengajuanIzinCuti' && canSeeSafeSchool && pendingLeavesCount > 0 && (
                             <span
-                              className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                              className={`relative z-10 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                                 isActive
                                   ? 'bg-white/20 text-white'
                                   : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
@@ -453,7 +471,7 @@ function SidebarNav({ open = false, onTutup } = {}) {
                           )}
                           {item.menuKey === 'sekolahAman' && canSeeSafeSchool && (safeSchoolUrgent > 0 || safeSchoolOpen > 0) && (
                             <span
-                              className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                              className={`relative z-10 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                                 safeSchoolUrgent > 0
                                   ? 'bg-red-600 text-white'
                                   : isActive

@@ -9,6 +9,8 @@ import { employeeQrInfo, employeeQrPayload, cardBarcodeValue } from '../../data/
 import { getEmployeeGreeting } from '../../data/sapaanPegawai.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
+import { Interactive3DCard } from '../../components/ui/motion-primitives.jsx'
+import { startSafeViewTransition } from '../../utils/viewTransition.js'
 
 function MobileQrPage() {
   const ctx = useSimPresOptional()
@@ -54,7 +56,13 @@ function MobileQrPage() {
           >
             <Icon name="arrow_back" className="text-[18px]" />
           </button>
-          <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm" ring="ring-1 ring-[var(--sp-min-line)]" />
+          <StaffAvatar
+            staff={staff}
+            size="w-11 h-11"
+            textClass="font-headline-sm text-headline-sm"
+            ring="ring-1 ring-[var(--sp-min-line)]"
+            style={{ viewTransitionName: 'sp-mobile-card-avatar' }}
+          />
           <div className="flex flex-col min-w-0">
             <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">QR Presensi</span>
             <h1 className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">
@@ -67,9 +75,11 @@ function MobileQrPage() {
 
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
         <section className="sp-card p-5 flex flex-col items-center gap-4">
-          <div className="w-full max-w-[268px] aspect-square rounded-[24px] bg-white sp-preserve-white border border-[var(--sp-min-line)] p-5 flex items-center justify-center">
-            <QRCodeSvg value={employeeQrPayload(staff)} className="h-full w-full text-[#0f172a]" title="QR presensi pegawai" />
-          </div>
+          <Interactive3DCard maxTilt={5} className="w-full max-w-[268px]">
+            <div className="w-full aspect-square rounded-[24px] bg-white sp-preserve-white border border-[var(--sp-min-line)] p-5 flex items-center justify-center shadow-sm">
+              <QRCodeSvg value={employeeQrPayload(staff)} className="h-full w-full text-[#0f172a]" title="QR presensi pegawai" />
+            </div>
+          </Interactive3DCard>
 
           <div className="text-center flex flex-col gap-1">
             <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Kode pegawai ({qr.sumber})</span>
@@ -120,8 +130,8 @@ function MobileQrPage() {
 
         <button
           type="button"
-          onClick={() => navigate('/mobile/kartu-id')}
-          className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.99] transition-all cursor-pointer"
+          onClick={() => startSafeViewTransition(() => navigate('/mobile/kartu-id'), { types: ['backward'], useFlushSync: false })}
+          className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.98] transition-transform cursor-pointer"
         >
           <span className="w-10 h-10 rounded-[12px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
             <Icon name="contact_page" className="text-[20px]" />

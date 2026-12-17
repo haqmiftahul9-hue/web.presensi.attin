@@ -13,6 +13,7 @@ function StaffAvatar({
   textClass = 'font-headline-sm text-headline-sm',
   ring = 'ring-2 ring-white/25',
   className = '',
+  style,
 }) {
   const [gagalMuat, setGagalMuat] = useState(false)
   const foto = cardPhotoOf(staff)
@@ -32,6 +33,7 @@ function StaffAvatar({
         src={foto}
         alt={nama}
         onError={() => setGagalMuat(true)}
+        style={style}
         className={`${safeSize} ${ring} rounded-full object-cover bg-surface-container shrink-0 aspect-square max-w-full ${className}`}
       />
     )
@@ -39,6 +41,7 @@ function StaffAvatar({
 
   return (
     <div
+      style={style}
       className={`${size} ${ring} rounded-full bg-[var(--sp-min-navy)] flex items-center justify-center text-white shrink-0 ${textClass} ${className}`}
       title={nama}
     >

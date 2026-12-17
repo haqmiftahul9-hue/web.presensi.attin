@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet, Navigate, useLocation } from 'react-router-dom'
+import { NavLink, Navigate, useLocation } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import Icon from '../Icon.jsx'
 import ChangePasswordGate from '../ChangePasswordGate.jsx'
 import {
@@ -10,6 +11,7 @@ import {
 import MobileErrorBoundary from './MobileErrorBoundary.jsx'
 import InstallPrompt from './InstallPrompt.jsx'
 import { GlassTopBar, MobileAppShell } from './AppShell.jsx'
+import { MobileDirectionalOutlet, SP_SPRING_TAB } from '../ui/motion-primitives.jsx'
 import { prewarmGeolocation } from '../../hooks/useGeofence.js'
 
 const MOBILE_NAV_ITEMS = [
@@ -66,7 +68,7 @@ function MobileLayout() {
 
         <main data-mobile-scroll className="sp-mobile-main pt-16">
           <MobileErrorBoundary resetKey={location.pathname}>
-            <Outlet />
+            <MobileDirectionalOutlet />
           </MobileErrorBoundary>
           {selectMustChangePassword(state) && <ChangePasswordGate />}
           <div className="sp-nav-space" aria-hidden="true" />
@@ -80,19 +82,24 @@ function MobileLayout() {
                 to={item.to}
                 end={item.end}
                 data-path={item.to}
+                data-motion-pill={item.isCenter ? undefined : '1'}
                 className={() =>
-                  `sp-nav-float-item ${item.isCenter ? 'sp-nav-center' : ''}`
+                  `relative sp-nav-float-item ${item.isCenter ? 'sp-nav-center' : ''}`
                 }
               >
                 {({ isActive }) =>
                   item.isCenter ? (
                     <>
-                      <span className={`sp-nav-center-btn ${isActive ? 'sp-nav-center-active' : ''}`}>
+                      <motion.span
+                        whileTap={{ scale: 0.92 }}
+                        transition={SP_SPRING_TAB}
+                        className={`sp-nav-center-btn ${isActive ? 'sp-nav-center-active' : ''}`}
+                      >
                         <Icon
                           name={item.icon}
                           className="text-white text-[24px]"
                         />
-                      </span>
+                      </motion.span>
                       <span
                         className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight ${
                           isActive ? 'text-primary font-bold' : 'text-slate-500 dark:text-slate-300 font-medium'
@@ -103,10 +110,10 @@ function MobileLayout() {
                     </>
                   ) : (
                     <>
-                      <span className="relative flex items-center justify-center">
+                      <span className="relative z-10 flex items-center justify-center">
                         <Icon
                           name={item.icon}
-                          className={`text-[20px] ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`}
+                          className={`text-[20px] transition-colors duration-150 ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`}
                         />
                         {Boolean(item.badge && item.badge > 0) && (
                           <span className="absolute -top-1.5 -right-2 bg-status-danger text-white text-[9px] font-bold min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center">
@@ -115,12 +122,20 @@ function MobileLayout() {
                         )}
                       </span>
                       <span
-                        className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight truncate max-w-full px-0.5 ${
+                        className={`relative z-10 font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight truncate max-w-full px-0.5 transition-colors duration-150 ${
                           isActive ? 'text-white font-semibold' : 'text-slate-500 dark:text-slate-300 font-medium'
                         }`}
                       >
                         {item.label}
                       </span>
+                      {isActive && (
+                        <motion.span
+                          layoutId="mobile-bottom-nav-pill"
+                          transition={SP_SPRING_TAB}
+                          className="absolute inset-0 rounded-[20px] bg-[var(--sp-min-navy,#101f6a)] shadow-[0_6px_14px_-4px_rgba(16,31,106,0.38)]"
+                          aria-hidden="true"
+                        />
+                      )}
                     </>
                   )
                 }

@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect } from 'react'
+import { motion } from 'framer-motion'
 import Icon from '../../components/Icon.jsx'
 import { useNavigate } from 'react-router-dom'
 import { ThemeToggle } from '../../components/ui/ThemeToggle.jsx'
 import { AppearanceSettings } from '../../components/ui/AppearanceSettings.jsx'
+import { AnimatedCollapse, AnimatedModalShell } from '../../components/ui/motion-primitives.jsx'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectEmployeeCard,
   selectCanChangeOwnPassword, performLogout, selectCurrentUserRole, normalisasiRole,
@@ -454,7 +456,7 @@ function MobileProfilPage() {
               }}
             />
 
-            {bukaEdit && (
+            <AnimatedCollapse open={bukaEdit}>
               <FormEditProfil
                 staff={staff}
                 unit={unit}
@@ -477,7 +479,7 @@ function MobileProfilPage() {
                   setBukaEdit(false)
                 }}
               />
-            )}
+            </AnimatedCollapse>
 
             <BarisMenu
               ikon="person"
@@ -489,8 +491,8 @@ function MobileProfilPage() {
               }}
             />
 
-            {bukaPribadi && (
-              <div className="pb-4 -mt-1 animate-sp-rise">
+            <AnimatedCollapse open={bukaPribadi}>
+              <div className="pb-4 -mt-1">
                 <div className="rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] p-4">
                   <Baris label="Tempat, tanggal lahir" nilai={[staff.tempatLahir, staff.tanggalLahir].filter(Boolean).join(', ')} />
                   <Baris label="Jenis kelamin" nilai={staff.jenisKelamin} />
@@ -502,7 +504,7 @@ function MobileProfilPage() {
                   <Baris label="Tanggal masuk" nilai={staff.tanggalMasuk} />
                 </div>
               </div>
-            )}
+            </AnimatedCollapse>
 
             <BarisMenu
               ikon="contact_page"
@@ -597,41 +599,43 @@ function MobileProfilPage() {
           </div>
         </section>
 
-        {konfirmasiKeluar && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-safe bg-[#0f172a]/55 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm rounded-[20px] bg-[var(--sp-surface,#ffffff)] dark:bg-card p-5 shadow-2xl border border-[var(--sp-min-line)] flex flex-col gap-4 animate-sp-rise">
-              <div className="flex items-start gap-3">
-                <span className="w-10 h-10 rounded-[12px] bg-status-danger-soft text-status-danger-text flex items-center justify-center shrink-0">
-                  <Icon name="logout" className="text-[20px]" />
-                </span>
-                <div className="flex flex-col min-w-0">
-                  <h3 className="font-headline-sm text-[16px] text-sp-ink dark:text-white font-bold">Konfirmasi Keluar</h3>
-                  <p className="font-body-sm text-[12.5px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-                    Apakah Anda yakin ingin keluar dari akun {staff.name}? Sesi di perangkat ini akan diakhiri.
-                  </p>
-                </div>
-              </div>
-              <div className="flex gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setKonfirmasiKeluar(false)}
-                  disabled={sedangKeluar}
-                  className="sp-btn flex-1 min-h-[44px] py-2.5 bg-[var(--sp-min-muted)] text-sp-ink dark:text-white border border-[var(--sp-min-line)] font-label-md text-[13px] font-semibold rounded-full disabled:opacity-60"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={keluar}
-                  disabled={sedangKeluar}
-                  className="sp-btn flex-1 min-h-[44px] py-2.5 bg-status-danger text-white font-label-md text-[13px] font-semibold rounded-full disabled:opacity-60"
-                >
-                  {sedangKeluar ? 'Keluar...' : 'Ya, Keluar'}
-                </button>
-              </div>
+        <AnimatedModalShell
+          open={konfirmasiKeluar}
+          onClose={() => !sedangKeluar && setKonfirmasiKeluar(false)}
+          backdropClassName="bg-[#0f172a]/55 backdrop-blur-sm"
+          containerClassName="fixed inset-0 z-50 flex items-center justify-center p-4 pb-safe"
+          panelClassName="w-full max-w-sm rounded-[20px] bg-[var(--sp-surface,#ffffff)] dark:bg-card p-5 shadow-2xl border border-[var(--sp-min-line)] flex flex-col gap-4"
+        >
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-[12px] bg-status-danger-soft text-status-danger-text flex items-center justify-center shrink-0">
+              <Icon name="logout" className="text-[20px]" />
+            </span>
+            <div className="flex flex-col min-w-0">
+              <h3 className="font-headline-sm text-[16px] text-sp-ink dark:text-white font-bold">Konfirmasi Keluar</h3>
+              <p className="font-body-sm text-[12.5px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
+                Apakah Anda yakin ingin keluar dari akun {staff.name}? Sesi di perangkat ini akan diakhiri.
+              </p>
             </div>
           </div>
-        )}
+          <div className="flex gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setKonfirmasiKeluar(false)}
+              disabled={sedangKeluar}
+              className="sp-btn flex-1 min-h-[44px] py-2.5 bg-[var(--sp-min-muted)] text-sp-ink dark:text-white border border-[var(--sp-min-line)] font-label-md text-[13px] font-semibold rounded-full disabled:opacity-60 enabled:active:scale-[0.96] transition-transform duration-150 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={keluar}
+              disabled={sedangKeluar}
+              className="sp-btn flex-1 min-h-[44px] py-2.5 bg-status-danger text-white font-label-md text-[13px] font-semibold rounded-full disabled:opacity-60 enabled:active:scale-[0.96] transition-transform duration-150 cursor-pointer"
+            >
+              {sedangKeluar ? 'Keluar...' : 'Ya, Keluar'}
+            </button>
+          </div>
+        </AnimatedModalShell>
 
         <p className="text-center font-label-sm text-[10.5px] sm:text-[11px] text-slate-400 leading-snug">
           Attin Smartschool System • {unit?.kode || '-'} • versi 1.0.0

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   useSimPres, selectCurrentUser, selectCurrentUserRole, hasMenuPermission,
   selectCanSwitchUnit, selectActiveUnitId, selectActiveUnitLabel, selectUnitOptionsById, ALL_UNITS,
@@ -8,6 +9,7 @@ import {
   appModeOfRole, MODE_MOBILE,
 } from '../store/simPresStore.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import { AnimatedPopover, SP_SPRING_TAB } from '../components/ui/motion-primitives.jsx'
 
 /**
  * Sidebar vertikal milik Dashboard Overview.
@@ -119,40 +121,41 @@ function UnitScopeSelector() {
             <span className="material-symbols-outlined text-sidebar-foreground/40 text-[16px]">lock</span>
           </div>
         )}
-        {canSwitch && open && (
-          <div
-            role="listbox"
-            className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover text-popover-foreground rounded-xl shadow-xl border border-border p-1 overflow-hidden backdrop-blur-xl animate-sp-rise"
+        <AnimatedPopover
+          open={canSwitch && open}
+          role="listbox"
+          origin="top center"
+          offsetY={-4}
+          className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-popover text-popover-foreground rounded-xl shadow-xl border border-border p-1 overflow-hidden backdrop-blur-xl"
+        >
+          <button
+            type="button"
+            role="option"
+            aria-selected={activeUnitId === ALL_UNITS}
+            onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: ALL_UNITS }); setOpen(false) }}
+            className={`w-full px-3 py-2 text-left text-xs font-medium rounded-lg transition-colors flex items-center justify-between ${
+              activeUnitId === ALL_UNITS ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
+            }`}
           >
+            <span>Semua Unit</span>
+            {activeUnitId === ALL_UNITS && <span className="material-symbols-outlined text-[16px]">check</span>}
+          </button>
+          {options.map((u) => (
             <button
+              key={u.id}
               type="button"
               role="option"
-              aria-selected={activeUnitId === ALL_UNITS}
-              onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: ALL_UNITS }); setOpen(false) }}
+              aria-selected={activeUnitId === u.id}
+              onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: u.id }); setOpen(false) }}
               className={`w-full px-3 py-2 text-left text-xs font-medium rounded-lg transition-colors flex items-center justify-between ${
-                activeUnitId === ALL_UNITS ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
+                activeUnitId === u.id ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
               }`}
             >
-              <span>Semua Unit</span>
-              {activeUnitId === ALL_UNITS && <span className="material-symbols-outlined text-[16px]">check</span>}
+              <span className="truncate">{u.nama}</span>
+              {activeUnitId === u.id && <span className="material-symbols-outlined text-[16px]">check</span>}
             </button>
-            {options.map((u) => (
-              <button
-                key={u.id}
-                type="button"
-                role="option"
-                aria-selected={activeUnitId === u.id}
-                onClick={() => { dispatch({ type: 'SET_SELECTED_UNIT', payload: u.id }); setOpen(false) }}
-                className={`w-full px-3 py-2 text-left text-xs font-medium rounded-lg transition-colors flex items-center justify-between ${
-                  activeUnitId === u.id ? 'bg-primary text-primary-foreground font-semibold' : 'text-popover-foreground hover:bg-accent hover:text-accent-foreground'
-                }`}
-              >
-                <span className="truncate">{u.nama}</span>
-                {activeUnitId === u.id && <span className="material-symbols-outlined text-[16px]">check</span>}
-              </button>
-            ))}
-          </div>
-        )}
+          ))}
+        </AnimatedPopover>
       </div>
     </div>
   )
@@ -329,17 +332,25 @@ function DashboardNav({ open = false, onTutup } = {}) {
                     to={item.path}
                     end={item.path === berandaPath}
                     className={({ isActive }) =>
-                      `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-all duration-150 ${
+                      `group relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs transition-[color,background-color,transform] duration-150 active:scale-[0.98] ${
                         isActive
-                          ? 'bg-primary text-primary-foreground shadow-sm font-semibold ring-1 ring-primary/40'
+                          ? 'text-primary-foreground font-semibold'
                           : 'text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent/70 font-medium'
                       }`
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        <span className={`material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
-                        <span className="truncate">{item.label}</span>
+                        {isActive && (
+                          <motion.span
+                            layoutId="overview-sidebar-active-pill"
+                            transition={SP_SPRING_TAB}
+                            className="absolute inset-0 rounded-xl bg-primary shadow-sm ring-1 ring-primary/40"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className={`relative z-10 material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
+                        <span className="relative z-10 truncate">{item.label}</span>
                       </>
                     )}
                   </NavLink>

@@ -1,6 +1,8 @@
 import React from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '../../context/ThemeContext.jsx'
 import { cn } from '../../lib/utils.js'
+import { SP_SPRING_SNAPPY } from './motion-primitives.jsx'
 
 /**
  * Sun Icon sesuai referensi desain
@@ -82,6 +84,7 @@ export function ThemeToggle({
   ...props
 }) {
   const { isDark, toggleTheme } = useTheme()
+  const reduce = useReducedMotion()
 
   const handleClick = (e) => {
     toggleTheme()
@@ -215,11 +218,31 @@ export function ThemeToggle({
             : 'translate-x-0 bg-primary-soft text-primary-muted shadow-[2px_3px_6px_rgba(160,172,190,0.45),-2px_-2px_5px_#ffffff] border border-white/80'
         )}
       >
-        {isDark ? (
-          <MoonStarsIcon className={cn(sizeStyles.icon, 'transition-transform duration-300 rotate-0 scale-100')} />
-        ) : (
-          <SunIcon className={cn(sizeStyles.icon, 'transition-transform duration-300 rotate-0 scale-100')} />
-        )}
+        <AnimatePresence initial={false} mode="popLayout">
+          {isDark ? (
+            <motion.span
+              key="moon"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: -45 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: 45 }}
+              transition={SP_SPRING_SNAPPY}
+              className="flex items-center justify-center"
+            >
+              <MoonStarsIcon className={sizeStyles.icon} />
+            </motion.span>
+          ) : (
+            <motion.span
+              key="sun"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: 45 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4, rotate: -45 }}
+              transition={SP_SPRING_SNAPPY}
+              className="flex items-center justify-center"
+            >
+              <SunIcon className={sizeStyles.icon} />
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
     </button>
   )

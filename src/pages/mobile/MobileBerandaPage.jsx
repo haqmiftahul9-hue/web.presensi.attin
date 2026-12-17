@@ -1,6 +1,7 @@
 import Icon from '../../components/Icon.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectSelfLeaves,
   selectCurrentUserRole, hasPermission, normalisasiRole, selectActionablePendingLeavesCount,
@@ -26,6 +27,7 @@ import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle, ShortcutGrid } from '../../components/mobile/AppShell.jsx'
 import { ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
 import { Button } from '@/components/ui/button'
+import { AnimatedNumber, SP_EASE_OUT } from '../../components/ui/motion-primitives.jsx'
 import { prewarmGeolocation } from '../../hooks/useGeofence.js'
 
 const QUICK_MENU = [
@@ -78,6 +80,7 @@ const QUICK_MENU = [
 function MobileBerandaPage() {
   const ctx = useSimPresOptional()
   const navigate = useNavigate()
+  const reduce = useReducedMotion()
   const state = ctx?.state ?? null
   const staff = state ? selectSelfStaff(state) : null
   const presensi = state ? selectSelfPresensi(state) : null
@@ -384,7 +387,12 @@ function MobileBerandaPage() {
 
       <div className="px-4 relative z-[2] flex flex-col gap-4">
         {/* 2. KARTU UTAMA PRESENSI — Biru (#101F6A) + Putih (#FFFFFF) Focal Card */}
-        <section className="sp-hero-card sp-rise">
+        <motion.section
+          initial={reduce ? false : { opacity: 0, y: 10, scale: 0.99 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.24, ease: SP_EASE_OUT }}
+          className="sp-hero-card"
+        >
           <div className="relative z-[1] flex flex-col gap-3.5">
             <div className="flex items-start justify-between gap-2">
               <div className="flex flex-col min-w-0">
@@ -452,7 +460,7 @@ function MobileBerandaPage() {
             {/* CTA Utama — Pil Putih (#FFFFFF) kontras tinggi dengan teks & panah Biru (#101F6A) */}
             <Link
               to="/mobile/presensi"
-              className="sp-btn sp-preserve-white w-full mt-0.5 py-2.5 pl-4 pr-2.5 bg-white hover:bg-white/95 text-[var(--primary-solid)] font-headline-sm text-[13.5px] font-bold flex items-center justify-between gap-2 rounded-full transition-all active:scale-[0.98]"
+              className="group sp-btn sp-preserve-white w-full mt-0.5 py-2.5 pl-4 pr-2.5 bg-white hover:bg-white/95 text-[var(--primary-solid)] font-headline-sm text-[13.5px] font-bold flex items-center justify-between gap-2 rounded-full transition-[transform,background-color] duration-150 ease-[var(--sp-ease-out)] active:scale-[0.97]"
             >
               <span className="flex items-center gap-2 min-w-0">
                 <Icon name="face_retouch_natural" className="text-[18px] text-[var(--primary-solid)] shrink-0" />
@@ -462,12 +470,12 @@ function MobileBerandaPage() {
                     : 'Ambil Presensi Sekarang'}
                 </span>
               </span>
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-navy)] text-white flex items-center justify-center shrink-0">
+              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-navy)] text-white flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:translate-x-0.5">
                 <Icon name="chevron_right" className="text-[17px]" />
               </span>
             </Link>
           </div>
-        </section>
+        </motion.section>
 
         {/* 2b. KARTU PENGINGAT PIKET GERBANG HARI INI (bila terjadwal wajib hari ini) */}
         {todayGateDuty?.isScheduledToday && (
@@ -515,7 +523,12 @@ function MobileBerandaPage() {
         )}
 
         {/* 3. RINGKASAN PRESENSI — Bento Soft Ice + Kartu Putih */}
-        <section className="sp-card sp-bento-ice p-4 flex flex-col gap-3 sp-rise sp-rise-2">
+        <motion.section
+          initial={reduce ? false : { opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, delay: reduce ? 0 : 0.05, ease: SP_EASE_OUT }}
+          className="sp-card sp-bento-ice p-4 flex flex-col gap-3"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.3]">
               Ringkasan Presensi
@@ -535,9 +548,10 @@ function MobileBerandaPage() {
                 <span className="text-[11.5px] text-slate-600 dark:text-slate-300 font-medium leading-[1.25]">Jam Masuk</span>
                 <Icon name="login" className="text-[14px] text-status-success-text shrink-0" />
               </div>
-              <span className="font-display-lg-mobile text-[22px] leading-[1.1] font-bold text-sp-ink dark:text-white tabular-nums">
-                {jamMasukTerpakai}
-              </span>
+              <AnimatedNumber
+                value={jamMasukTerpakai}
+                className="font-display-lg-mobile text-[22px] leading-[1.1] font-bold text-sp-ink dark:text-white tabular-nums"
+              />
               <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-[1.35]">
                 {presensi.sudahMasuk ? `${statusMasukRingkas(presensi)} ${zonaWaktu}` : `Batas ${presensi.batasMasuk} ${zonaWaktu}`}
               </span>
@@ -548,9 +562,10 @@ function MobileBerandaPage() {
                 <span className="text-[11.5px] text-slate-600 dark:text-slate-300 font-medium leading-[1.25]">Jam Pulang</span>
                 <Icon name="logout" className="text-[14px] text-primary shrink-0" />
               </div>
-              <span className="font-display-lg-mobile text-[22px] leading-[1.1] font-bold text-sp-ink dark:text-white tabular-nums">
-                {jamPulangTerpakai}
-              </span>
+              <AnimatedNumber
+                value={jamPulangTerpakai}
+                className="font-display-lg-mobile text-[22px] leading-[1.1] font-bold text-sp-ink dark:text-white tabular-nums"
+              />
               <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-[1.35]">
                 {presensi.sudahPulang
                   ? `Absen ${zonaWaktu}`
@@ -576,7 +591,7 @@ function MobileBerandaPage() {
               {badgePulang.label}
             </span>
           </div>
-        </section>
+        </motion.section>
 
         {/* 4. PENGUMUMAN DARI SUPERADMIN */}
         {announcements.length > 0 && (

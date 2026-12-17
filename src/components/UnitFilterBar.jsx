@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { motion } from 'framer-motion'
 import {
   useSimPres,
   selectCanSwitchUnit,
@@ -7,6 +8,8 @@ import {
   selectUnitOptionsById,
   ALL_UNITS,
 } from '../store/simPresStore.jsx'
+import { SP_SPRING_TAB } from './ui/motion-primitives.jsx'
+import { startSafeViewTransition } from '../utils/viewTransition.js'
 
 /**
  * Bar Filter Unit terpadu:
@@ -40,8 +43,10 @@ function UnitFilterBar({
 
   const handleSelectUnit = (unitId) => {
     if (!canSwitch || unitId === activeUnitId) return
-    dispatch({ type: 'SET_SELECTED_UNIT', payload: unitId })
-    if (typeof onUnitChange === 'function') onUnitChange(unitId)
+    startSafeViewTransition(() => {
+      dispatch({ type: 'SET_SELECTED_UNIT', payload: unitId })
+      if (typeof onUnitChange === 'function') onUnitChange(unitId)
+    })
   }
 
   if (!canSwitch) {
@@ -92,15 +97,23 @@ function UnitFilterBar({
           type="button"
           onClick={() => handleSelectUnit(ALL_UNITS)}
           aria-pressed={activeUnitId === ALL_UNITS}
-          className={`h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+          className={`relative h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[color,background-color,border-color,transform] duration-150 enabled:active:scale-[0.96] cursor-pointer ${
             activeUnitId === ALL_UNITS
-              ? 'bg-[#323d8f] text-white shadow-xs'
+              ? 'text-white'
               : 'bg-muted/60 text-foreground hover:bg-accent border border-border/60'
           }`}
         >
-          <span>Semua Unit</span>
+          {activeUnitId === ALL_UNITS && (
+            <motion.span
+              layoutId="superadmin-unit-filter-pill"
+              transition={SP_SPRING_TAB}
+              className="absolute inset-0 rounded-xl bg-[#323d8f] shadow-xs"
+              aria-hidden="true"
+            />
+          )}
+          <span className="relative z-10">Semua Unit</span>
           <span
-            className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+            className={`relative z-10 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
               activeUnitId === ALL_UNITS ? 'bg-white/20 text-white' : 'bg-background text-muted-foreground'
             }`}
           >
@@ -119,15 +132,23 @@ function UnitFilterBar({
               onClick={() => handleSelectUnit(u.id)}
               aria-pressed={isSelected}
               title={`${u.nama} (${unitCount} ${countLabel})`}
-              className={`h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`relative h-8 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-[color,background-color,border-color,transform] duration-150 enabled:active:scale-[0.96] cursor-pointer ${
                 isSelected
-                  ? 'bg-[#323d8f] text-white shadow-xs'
+                  ? 'text-white'
                   : 'bg-muted/60 text-foreground hover:bg-accent border border-border/60'
               }`}
             >
-              <span>{shortName}</span>
+              {isSelected && (
+                <motion.span
+                  layoutId="superadmin-unit-filter-pill"
+                  transition={SP_SPRING_TAB}
+                  className="absolute inset-0 rounded-xl bg-[#323d8f] shadow-xs"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">{shortName}</span>
               <span
-                className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                className={`relative z-10 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
                   isSelected ? 'bg-white/20 text-white' : 'bg-background text-muted-foreground'
                 }`}
               >

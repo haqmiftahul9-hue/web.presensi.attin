@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Icon from '../../components/Icon.jsx'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById,
@@ -16,6 +17,7 @@ import { jamKerjaRules } from '../../data/jamKerja.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
 import { EmptyState, ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
+import { AnimatedCollapse, AnimatedNumber, SP_EASE_OUT, SP_SPRING_TAB } from '../../components/ui/motion-primitives.jsx'
 
 const FILTER_BULAN = BULAN_ID.map((nama, i) => ({ nilai: i + 1, nama }))
 const HARI_INI = isoHariIni()
@@ -98,16 +100,22 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
             type="button"
             onClick={() => setTerbuka((v) => !v)}
             aria-expanded={terbuka}
-            className="font-label-sm text-[11.5px] text-primary font-semibold flex items-center gap-1 shrink-0 px-3 py-2 -mr-1.5 rounded-full"
+            className="font-label-sm text-[11.5px] text-primary font-semibold flex items-center gap-1 shrink-0 px-3 py-2 -mr-1.5 rounded-full enabled:active:scale-[0.96] transition-transform duration-150 cursor-pointer"
           >
             Detail presensi
-            <Icon name={terbuka ? 'expand_less' : 'expand_more'} className="text-[14px]" />
+            <motion.span
+              animate={{ rotate: terbuka ? 180 : 0 }}
+              transition={{ duration: 0.18, ease: SP_EASE_OUT }}
+              className="inline-flex"
+            >
+              <Icon name="expand_more" className="text-[14px]" />
+            </motion.span>
           </button>
         </div>
       </div>
 
-      {terbuka && (
-        <div className="pt-2.5 border-t border-[var(--sp-min-line)] animate-sp-rise">
+      <AnimatedCollapse open={terbuka}>
+        <div className="pt-2.5 border-t border-[var(--sp-min-line)]">
           <div className="divide-y divide-[var(--sp-min-line)]">
             <BarisDetail label="Tanggal" nilai={tanggalLengkapISO(tanggal)} />
             <BarisDetail label="Status" nilai={status.label} />
@@ -129,7 +137,7 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
             )}
           </div>
         </div>
-      )}
+      </AnimatedCollapse>
     </li>
   )
 }
@@ -159,22 +167,35 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
         {[
           { nilai: MODE_BULANAN, label: 'Bulanan', ikon: 'calendar_month' },
           { nilai: MODE_RENTANG, label: 'Rentang Tanggal', ikon: 'date_range' },
-        ].map((opsi) => (
-          <button
-            key={opsi.nilai}
-            type="button"
-            onClick={() => onUbahMode(opsi.nilai)}
-            aria-pressed={mode === opsi.nilai}
-            className={`flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-full font-label-md text-[12px] leading-[1.2] transition-all ${
-              mode === opsi.nilai
-                ? 'bg-white dark:bg-card dark:border dark:border-[var(--sp-min-line)] text-[var(--primary-solid)] dark:text-white font-bold shadow-[0_2px_8px_rgba(16,31,106,0.12)]'
-                : 'text-slate-600 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white'
-            }`}
-          >
-            <Icon name={opsi.ikon} className="text-[15px] shrink-0" />
-            <span className="truncate">{opsi.label}</span>
-          </button>
-        ))}
+        ].map((opsi) => {
+          const active = mode === opsi.nilai
+          return (
+            <button
+              key={opsi.nilai}
+              type="button"
+              onClick={() => onUbahMode(opsi.nilai)}
+              aria-pressed={active}
+              className={`relative flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-full font-label-md text-[12px] leading-[1.2] transition-colors cursor-pointer ${
+                active
+                  ? 'text-[var(--primary-solid)] dark:text-white font-bold'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="riwayat-filter-mode-pill"
+                  transition={SP_SPRING_TAB}
+                  className="absolute inset-0 rounded-full bg-white dark:bg-card dark:border dark:border-[var(--sp-min-line)] shadow-[0_2px_8px_rgba(16,31,106,0.12)]"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10 flex items-center justify-center gap-1.5 min-w-0">
+                <Icon name={opsi.ikon} className="text-[15px] shrink-0" />
+                <span className="truncate">{opsi.label}</span>
+              </span>
+            </button>
+          )
+        })}
       </div>
 
       {mode === MODE_BULANAN ? (
@@ -406,7 +427,10 @@ function MobileRiwayatPage() {
             ].map((item) => (
               <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col justify-between gap-1 min-w-0">
                 <span className="text-[9.5px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-none truncate">{item.label}</span>
-                <span className={`font-display-lg-mobile text-[21px] font-extrabold tracking-[-0.025em] leading-none tabular-nums mt-1 ${item.tone}`}>{item.nilai}</span>
+                <AnimatedNumber
+                  value={item.nilai}
+                  className={`font-display-lg-mobile text-[21px] font-extrabold tracking-[-0.025em] leading-none tabular-nums mt-1 ${item.tone}`}
+                />
               </div>
             ))}
           </div>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Icon from '../../components/Icon.jsx'
 import DocumentViewerModal from '../../components/DocumentViewerModal.jsx'
 import { uploadLeaveAttachment, getAttachmentName } from '../../services/leaveAttachmentService.js'
@@ -21,6 +22,7 @@ import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
 import { EmptyState, ErrorState, LoadingState, Spinner } from '../../components/mobile/Feedback.jsx'
 import { SwissFilterChip } from '../../components/mobile/KonstaBentoPrimitives.jsx'
+import { AnimatedCollapse, AnimatedNumber, SP_EASE_OUT } from '../../components/ui/motion-primitives.jsx'
 
 const FIELD =
   'sp-field px-3.5 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-[12px] text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] transition-all'
@@ -572,13 +574,12 @@ function MobileIzinCutiPage() {
           <div className="grid grid-cols-3 gap-2">
             {STATUS_PENGAJUAN.map((status) => (
               <div key={status} className="sp-bento-tile p-3 flex flex-col items-center gap-0.5 min-w-0">
-                <span
+                <AnimatedNumber
+                  value={jumlah(status)}
                   className={`font-display-lg-mobile text-[20px] font-bold leading-none tabular-nums ${
                     status === 'Menunggu' ? 'text-status-warning-text' : status === 'Disetujui' ? 'text-status-success-text' : 'text-status-danger-text'
                   }`}
-                >
-                  {jumlah(status)}
-                </span>
+                />
                 <span className="font-label-sm text-[10.5px] text-slate-600 dark:text-slate-300 text-center font-medium mt-1">
                   {LABEL_STATUS_PANJANG[status]}
                 </span>
@@ -668,7 +669,7 @@ function MobileIzinCutiPage() {
           </div>
         )}
 
-        {formTerbuka && (
+        <AnimatedCollapse open={formTerbuka}>
           <FormPengajuan
             jenis={jenis}
             mulai={mulai}
@@ -712,7 +713,7 @@ function MobileIzinCutiPage() {
             }}
             onKirim={kirim}
           />
-        )}
+        </AnimatedCollapse>
 
         <section className="sp-card p-4 flex flex-col gap-3">
           <SectionTitle ikon="event_available" judul="Sisa Kuota Cuti" />
@@ -771,12 +772,21 @@ function MobileIzinCutiPage() {
           )}
           {daftarRiwayatTersaring.length ? (
             <ul className="flex flex-col gap-2.5">
-              {daftarRiwayatTersaring.map((item) => {
-                const detail = jenisIzinCuti(item.jenis)
-                const kepsekSt = item.approvalKepsek?.status || 'Menunggu'
-                const superSt = item.approvalSuperadmin?.status || 'Menunggu'
-                return (
-                  <li key={item.id} className="sp-list-card flex flex-col gap-3">
+              <AnimatePresence initial={false} mode="popLayout">
+                {daftarRiwayatTersaring.map((item) => {
+                  const detail = jenisIzinCuti(item.jenis)
+                  const kepsekSt = item.approvalKepsek?.status || 'Menunggu'
+                  const superSt = item.approvalSuperadmin?.status || 'Menunggu'
+                  return (
+                    <motion.li
+                      key={item.id}
+                      layout="position"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.18, ease: SP_EASE_OUT }}
+                      className="sp-list-card flex flex-col gap-3"
+                    >
                     <div className="flex items-center justify-between gap-2.5">
                       <span className={`px-2.5 py-1 rounded-full font-label-sm text-[11px] font-semibold flex items-center gap-1 min-w-0 ${warnaJenis(item.jenis)}`}>
                         <Icon name={ikonJenis(item.jenis)} className="text-[13px] shrink-0" />
@@ -923,9 +933,10 @@ function MobileIzinCutiPage() {
                         </span>
                       </button>
                     )}
-                  </li>
-                )
-              })}
+                    </motion.li>
+                  )
+                })}
+              </AnimatePresence>
             </ul>
           ) : (
             <EmptyState

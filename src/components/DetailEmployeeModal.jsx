@@ -1,7 +1,10 @@
+import { useEffect } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useSimPres, selectUnitName } from '../store/simPresStore.jsx'
 import { calculateAttendanceStatus } from '../data/jamKerja.js'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_GROUPS } from '../data/employeeSchema.js'
 import { cardPhotoOf } from '../data/employeeCard.js'
+import { SP_EASE_OUT, SP_SPRING_SNAPPY } from './ui/motion-primitives.jsx'
 
 const FIELD_CLASS = 'text-xs font-semibold text-foreground mt-0.5 block break-words'
 const LABEL_CLASS = 'text-[11px] font-semibold text-muted-foreground uppercase tracking-wider block'
@@ -26,6 +29,17 @@ function PresenceRow({ label, value }) {
 
 function DetailEmployeeModal({ staff, onClose }) {
   const { state } = useSimPres()
+  const reduce = useReducedMotion()
+
+  useEffect(() => {
+    if (!staff || typeof window === 'undefined') return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [staff, onClose])
+
   if (!staff) return null
 
   const unitName = selectUnitName(state, staff.unitId)
@@ -43,8 +57,20 @@ function DetailEmployeeModal({ staff, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs" onClick={onClose}>
-      <div
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.16, ease: SP_EASE_OUT }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      onClick={onClose}
+      role="presentation"
+    >
+      <motion.div
+        initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.98, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: 4 }}
+        transition={{ duration: reduce ? 0.12 : 0.22, ease: SP_EASE_OUT }}
         className="relative w-full max-w-3xl bg-card rounded-2xl shadow-xl border border-border overflow-hidden flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
@@ -53,7 +79,11 @@ function DetailEmployeeModal({ staff, onClose }) {
       >
         <div className="px-6 py-4 border-b border-border flex items-start justify-between bg-muted/30">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden">
+            <motion.div
+              layoutId={`staff-detail-avatar-${staff.id}`}
+              transition={SP_SPRING_SNAPPY}
+              className="w-12 h-12 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-sm flex-shrink-0 overflow-hidden"
+            >
               {cardPhotoOf(staff) ? (
                 <img
                   src={cardPhotoOf(staff)}
@@ -63,7 +93,7 @@ function DetailEmployeeModal({ staff, onClose }) {
               ) : (
                 (staff.name || '?').charAt(0).toUpperCase()
               )}
-            </div>
+            </motion.div>
             <div className="min-w-0">
               <h2 className="text-base font-bold text-foreground leading-snug" id="modalTitle">
                 Detail Pegawai
@@ -144,14 +174,14 @@ function DetailEmployeeModal({ staff, onClose }) {
         <div className="px-6 py-3.5 bg-muted/30 border-t border-border flex items-center justify-end">
           <button
             onClick={onClose}
-            className="h-9 px-4 rounded-lg bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+            className="h-9 px-4 rounded-lg bg-card hover:bg-muted text-foreground border border-border text-xs font-semibold shadow-xs transition-[background-color,transform] duration-150 enabled:active:scale-[0.96] cursor-pointer"
             type="button"
           >
             Tutup
           </button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   )
 }
 

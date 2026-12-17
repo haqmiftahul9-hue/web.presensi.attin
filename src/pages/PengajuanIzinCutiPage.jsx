@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { motion } from 'framer-motion'
 import * as XLSX from 'xlsx'
 import { downloadBlob } from '../utils/download.js'
+import { AnimatedCollapse, AnimatedNumber, SP_SPRING_TAB } from '../components/ui/motion-primitives.jsx'
 import { useSimPres, selectLeavesEnriched, selectActiveStaff, selectCurrentUserRole, addActivityLog, selectUnitName, selectActiveUnitId, selectCanSwitchUnit, selectIsAllUnits, ALL_UNITS, selectSearchTerm, hasPermission, canRoleActOnLeave, buildLeaveApprovalPayload, selectSelfStaff, selectSelfLeaves, normalisasiRole, ROLE_KEPALA_SEKOLAH } from '../store/simPresStore.jsx'
 import { initialsOf } from '../store/simPresStore.jsx'
 import { selectLeavesByStatus, selectPendingLeaves, selectApprovedLeaves, selectRejectedLeaves } from '../store/simPresStore.jsx'
@@ -449,36 +451,38 @@ function PengajuanIzinCutiPage() {
           </div>
 
           {/* Feedback Alert Toast */}
-          {feedbackAlert && (
-            <div className={`p-3.5 rounded-xl border flex items-center justify-between text-xs transition-all animate-sp-rise ${
-              feedbackAlert.type === 'success'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-                : 'bg-destructive/10 border-destructive/30 text-destructive'
-            }`}>
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px]">
-                  {feedbackAlert.type === 'success' ? 'check_circle' : 'error'}
-                </span>
-                <span className="font-semibold">{feedbackAlert.message}</span>
+          <AnimatedCollapse open={Boolean(feedbackAlert)}>
+            {feedbackAlert && (
+              <div className={`p-3.5 rounded-xl border flex items-center justify-between text-xs ${
+                feedbackAlert.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                  : 'bg-destructive/10 border-destructive/30 text-destructive'
+              }`}>
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px]">
+                    {feedbackAlert.type === 'success' ? 'check_circle' : 'error'}
+                  </span>
+                  <span className="font-semibold">{feedbackAlert.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFeedbackAlert(null)}
+                  className="w-6 h-6 rounded flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10"
+                >
+                  <span className="material-symbols-outlined text-[16px]">close</span>
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setFeedbackAlert(null)}
-                className="w-6 h-6 rounded flex items-center justify-center hover:bg-black/10 dark:hover:bg-white/10"
-              >
-                <span className="material-symbols-outlined text-[16px]">close</span>
-              </button>
-            </div>
-          )}
+            )}
+          </AnimatedCollapse>
 
           {/* 3 Metric Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-card rounded-xl border border-border p-5 shadow-xs flex flex-col justify-between hover:border-border/80 transition-all">
+            <div className="sp-card-hover bg-card rounded-xl border border-border p-5 shadow-xs flex flex-col justify-between hover:border-border/80">
               <div className="flex items-start justify-between">
                 <div className="flex flex-col">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Menunggu Persetujuan</span>
                   <div className="flex items-baseline gap-1.5 mt-1.5">
-                    <span className="text-3xl font-bold tracking-tight text-foreground">{filteredPending}</span>
+                    <AnimatedNumber value={filteredPending} className="text-3xl font-bold tracking-tight text-foreground" />
                     <span className="text-xs font-medium text-muted-foreground">Pengajuan</span>
                   </div>
                 </div>
@@ -497,12 +501,12 @@ function PengajuanIzinCutiPage() {
               </div>
             </div>
 
-            <div className="bg-card rounded-xl border border-border p-5 shadow-xs flex flex-col justify-between hover:border-border/80 transition-all">
+            <div className="sp-card-hover bg-card rounded-xl border border-border p-5 shadow-xs flex flex-col justify-between hover:border-border/80">
               <div className="flex items-start justify-between">
                 <div className="flex flex-col">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Disetujui Penuh (Final)</span>
                   <div className="flex items-baseline gap-1.5 mt-1.5">
-                    <span className="text-3xl font-bold tracking-tight text-foreground">{filteredApproved}</span>
+                    <AnimatedNumber value={filteredApproved} className="text-3xl font-bold tracking-tight text-foreground" />
                     <span className="text-xs font-medium text-muted-foreground">Pegawai</span>
                   </div>
                 </div>
@@ -521,12 +525,12 @@ function PengajuanIzinCutiPage() {
               </div>
             </div>
 
-            <div className="bg-card rounded-xl border border-border p-5 shadow-xs flex flex-col justify-between hover:border-border/80 transition-all">
+            <div className="sp-card-hover bg-card rounded-xl border border-border p-5 shadow-xs flex flex-col justify-between hover:border-border/80">
               <div className="flex items-start justify-between">
                 <div className="flex flex-col">
                   <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Ditolak / Batal</span>
                   <div className="flex items-baseline gap-1.5 mt-1.5">
-                    <span className="text-3xl font-bold tracking-tight text-foreground">{filteredRejected}</span>
+                    <AnimatedNumber value={filteredRejected} className="text-3xl font-bold tracking-tight text-foreground" />
                     <span className="text-xs font-medium text-muted-foreground">Pengajuan</span>
                   </div>
                 </div>
@@ -544,51 +548,68 @@ function PengajuanIzinCutiPage() {
           <div className="bg-card rounded-xl border border-border shadow-xs p-3.5 space-y-3 flex flex-col">
             {!isSuperadmin && (
               <div className="flex items-center gap-1.5 pb-2 border-b border-border/70">
-                <button
-                  type="button"
-                  onClick={() => { setScopeTab('unit'); setCurrentPage(1) }}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    scopeTab === 'unit'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Pengajuan Unit ({enrichedLeaves.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setScopeTab('saya'); setCurrentPage(1) }}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    scopeTab === 'saya'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'bg-muted/60 text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Riwayat Pengajuan Saya ({selfLeavesEnriched.length})
-                </button>
+                {[
+                  { id: 'unit', label: `Pengajuan Unit (${enrichedLeaves.length})` },
+                  { id: 'saya', label: `Riwayat Pengajuan Saya (${selfLeavesEnriched.length})` },
+                ].map((tab) => {
+                  const active = scopeTab === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => { setScopeTab(tab.id); setCurrentPage(1) }}
+                      className={`relative px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? 'text-primary-foreground'
+                          : 'bg-muted/60 text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="leave-scope-tab-pill"
+                          transition={SP_SPRING_TAB}
+                          className="absolute inset-0 rounded-lg bg-primary shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  )
+                })}
               </div>
             )}
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-1 bg-muted p-1 rounded-lg overflow-x-auto flex-nowrap">
-                {updatedTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => { setActiveStatusTab(tab.id); setCurrentPage(1) }}
-                    className={`px-3 py-1 rounded-md flex items-center gap-1.5 text-xs font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap ${
-                      activeStatusTab === tab.id
-                        ? 'bg-card text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
-                    type="button"
-                  >
-                    <span>{tab.label}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10.5px] font-bold ${
-                      activeStatusTab === tab.id ? 'bg-primary/10 text-primary' : 'bg-muted-foreground/20 text-muted-foreground'
-                    }`}>
-                      {tab.count}
-                    </span>
-                  </button>
-                ))}
+                {updatedTabs.map((tab) => {
+                  const active = activeStatusTab === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => { setActiveStatusTab(tab.id); setCurrentPage(1) }}
+                      className={`relative px-3 py-1 rounded-md flex items-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap ${
+                        active
+                          ? 'text-foreground'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                      type="button"
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="leave-status-tab-pill"
+                          transition={SP_SPRING_TAB}
+                          className="absolute inset-0 rounded-md bg-card shadow-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="relative z-10">{tab.label}</span>
+                      <span className={`relative z-10 px-1.5 py-0.2 rounded-full text-[10.5px] font-bold tabular-nums ${
+                        active ? 'bg-primary/10 text-primary' : 'bg-muted-foreground/20 text-muted-foreground'
+                      }`}>
+                        {tab.count}
+                      </span>
+                    </button>
+                  )
+                })}
               </div>
               <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
                 <span className="material-symbols-outlined text-[16px]">tune</span>

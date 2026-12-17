@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useSimPres, selectAppMode, selectAppHomePath, selectCurrentUserRole, hasPermission, MODE_MOBILE } from './store/simPresStore.jsx'
 import SidebarNav from './components/Sidebar.jsx'
 import Header from './components/Header.jsx'
+import { AnimatedPageOutlet, SP_EASE_OUT } from './components/ui/motion-primitives.jsx'
 import { fetchAttendanceFromSupabase, subscribeAttendance } from './services/attendanceRealtimeService.js'
 
 /**
@@ -61,20 +63,26 @@ function Layout() {
       <SidebarNav open={drawerOpen} onTutup={() => setDrawerOpen(false)} />
 
       {/* Lapisan gelap saat drawer terbuka (hanya layar kecil). */}
-      {drawerOpen && (
-        <button
-          type="button"
-          aria-label="Tutup menu navigasi"
-          onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 z-40 bg-primary/50 backdrop-blur-[1px] lg:hidden"
-        />
-      )}
+      <AnimatePresence>
+        {drawerOpen && (
+          <motion.button
+            type="button"
+            aria-label="Tutup menu navigasi"
+            onClick={() => setDrawerOpen(false)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: SP_EASE_OUT }}
+            className="fixed inset-0 z-40 bg-primary/50 backdrop-blur-[1px] lg:hidden"
+          />
+        )}
+      </AnimatePresence>
 
       {/* Hanya di layar kecil: sidebar tidak lagi menggeser konten. */}
       <div className="lg:pl-[260px] min-h-[100dvh] flex flex-col">
         <Header onBukaMenu={() => setDrawerOpen(true)} />
         <main className="sp-portal-main w-full flex-1 bg-background min-h-[100dvh]">
-          <Outlet />
+          <AnimatedPageOutlet />
         </main>
       </div>
     </div>
