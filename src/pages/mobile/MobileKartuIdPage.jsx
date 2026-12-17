@@ -96,8 +96,8 @@ function MobileKartuIdPage() {
           </button>
           <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm" ring="ring-1 ring-[var(--sp-min-line)]" />
           <div className="flex flex-col min-w-0">
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Kartu ID Pegawai</span>
-            <h1 className="font-headline-sm text-[17px] text-sp-ink dark:text-white font-bold truncate">
+            <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Kartu ID Pegawai</span>
+            <h1 className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">
               {getEmployeeGreeting(staff, { unit })}
             </h1>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{unit?.nama}</span>
@@ -110,14 +110,14 @@ function MobileKartuIdPage() {
           <SectionTitle
             ikon="contact_page"
             judul="Pratinjau Kartu"
-            aksi={<span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">CR80 53.98 × 85.6 mm</span>}
+            aksi={<span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">CR80 53.98 × 85.6 mm</span>}
           />
 
           {/* Pemilih tampilan Depan / Belakang / 2 Sisi */}
           <div
             role="tablist"
             aria-label="Sisi kartu ID"
-            className="grid grid-cols-3 gap-1 rounded-2xl bg-[var(--sp-min-muted)] p-1 border border-[var(--sp-min-line)]"
+            className="grid grid-cols-3 gap-1 rounded-[14px] bg-[var(--sp-min-ice)] dark:bg-slate-800/80 p-1 border border-[var(--sp-min-line)] dark:border-slate-700/70"
           >
             {VIEW_MODES.map((mode) => {
               const active = viewMode === mode.id
@@ -128,10 +128,10 @@ function MobileKartuIdPage() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setViewMode(mode.id)}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2 px-2 text-[12px] font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 min-h-[38px] rounded-[10px] py-2 px-2 text-[12px] font-bold transition-all cursor-pointer ${
                     active
-                      ? 'bg-white dark:bg-slate-800 text-[var(--sp-min-navy)] dark:text-white shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-sp-ink dark:hover:text-slate-200'
+                      ? 'bg-white dark:bg-card dark:border dark:border-[var(--sp-min-line)] text-[var(--primary-solid)] dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white'
                   }`}
                 >
                   <Icon name={mode.icon} className="text-[15px]" />
@@ -225,7 +225,7 @@ function MobileKartuIdPage() {
             {sibuk ? <Spinner /> : <Icon name="download" className="text-[20px] shrink-0" />}
             <span className="leading-[1.2]">{sibuk ? 'Menyiapkan…' : 'Download Kartu ID'}</span>
           </span>
-          <span className="w-8 h-8 rounded-full bg-white text-[var(--sp-min-navy)] flex items-center justify-center shrink-0">
+          <span className="w-8 h-8 rounded-full bg-white sp-preserve-white text-[var(--primary-solid)] flex items-center justify-center shrink-0">
             <Icon name="chevron_right" className="text-[16px]" />
           </span>
         </button>
@@ -249,11 +249,11 @@ function MobileKartuIdPage() {
           onClick={() => navigate('/mobile/qr')}
           className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.99] transition-all cursor-pointer"
         >
-          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-[12px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
             <Icon name="qr_code_scanner" className="text-[20px]" />
           </span>
           <span className="flex flex-col min-w-0 flex-1 gap-0.5">
-            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-semibold">QR Presensi</span>
+            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-bold tracking-[-0.01em]">QR Presensi</span>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">
               Kode yang sama dengan pada kartu ini
             </span>

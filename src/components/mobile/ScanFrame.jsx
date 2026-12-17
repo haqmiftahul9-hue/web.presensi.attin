@@ -133,8 +133,8 @@ function BarcodeFrame({ videoRef, cameraAktif, qrValue, qrTerbaca, captured }) {
     <div className="relative w-full max-w-[340px] aspect-square rounded-[24px] p-1.5 bg-[var(--sp-min-muted)] dark:bg-slate-800 border border-[var(--sp-min-line)] flex items-center justify-center overflow-hidden">
       <CameraLayer videoRef={videoRef} cameraAktif={cameraAktif} rounded="rounded-[20px]">
         {!cameraAktif && (
-          <div className="relative w-36 h-36 rounded-2xl bg-white p-3 flex items-center justify-center">
-            <QRCodeSvg value={qrValue} className="h-full w-full text-[var(--sp-min-navy)]" title="QR Code kartu ID" />
+          <div className="relative w-36 h-36 rounded-2xl bg-white sp-preserve-white p-3 flex items-center justify-center">
+            <QRCodeSvg value={qrValue} className="h-full w-full text-[#0f172a]" title="QR Code kartu ID" />
           </div>
         )}
         <CornerBrackets />
@@ -178,7 +178,7 @@ function ScanFrame({
   return (
     <section className="sp-card p-4 flex flex-col items-center text-center gap-3.5 relative overflow-hidden">
       <div className="w-full flex items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--sp-min-muted)] text-sp-ink dark:text-slate-200 font-label-sm text-[11px] font-medium">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-sp-ink dark:text-slate-200 font-label-sm text-[11px] font-semibold">
           <span className={`w-1.5 h-1.5 rounded-full ${cameraAktif ? 'bg-status-success' : 'bg-status-warning'}`} />
           <span>{cameraAktif ? (focusing ? 'Memfokuskan Kamera' : 'Sensor Siap') : cameraStatus === 'meminta' ? 'Menyiapkan Kamera' : 'Mode Tampilan'}</span>
         </div>
@@ -187,7 +187,7 @@ function ScanFrame({
           onClick={onGantiKamera}
           aria-label="Ganti kamera"
           aria-pressed={facing !== 'user'}
-          className="sp-press w-10 h-10 rounded-full bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-center text-sp-ink dark:text-slate-200 transition-colors"
+          className="sp-press w-10 h-10 rounded-[12px] bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex items-center justify-center text-sp-ink dark:text-slate-200 transition-colors"
         >
           <Icon name="cameraswitch" className="text-[18px]" />
         </button>
@@ -225,7 +225,7 @@ function ScanFrame({
             <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">jangan geser halaman</span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-[var(--sp-min-muted)] overflow-hidden">
-            <div className="h-full w-0 rounded-full bg-[var(--sp-min-navy)] animate-sp-fill" />
+            <div className="h-full w-0 rounded-full bg-[var(--sp-min-navy)] dark:bg-primary animate-sp-fill" />
           </div>
         </div>
       )}

@@ -13,7 +13,7 @@ function InstallPrompt() {
         </span>
 
         <div className="flex flex-col gap-1 min-w-0 flex-1">
-          <span className="font-headline-sm text-[14px] font-bold text-white leading-[1.3]">Pasang SIMPEG</span>
+          <span className="font-headline-sm text-[13px] sm:text-[14px] font-bold text-white leading-[1.25] [text-wrap:balance]">Pasang Attin Smartschool System</span>
           {perluPetunjukIos ? (
             <span className="font-body-sm text-[12px] text-white/85 leading-[1.4]">
               Ketuk Bagikan lalu pilih &ldquo;Tambahkan ke Layar Utama&rdquo; agar bisa dibuka seperti aplikasi.

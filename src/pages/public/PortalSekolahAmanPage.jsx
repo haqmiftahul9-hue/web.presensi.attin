@@ -922,7 +922,7 @@ function PortalSekolahAmanPage() {
       </main>
 
       <footer className="py-4 text-center text-[11px] text-slate-500">
-        Sistem Pelaporan Sekolah Aman • SIMPEG {config.unitName}
+        Sistem Pelaporan Sekolah Aman • Attin Smartschool System {config.unitName}
       </footer>
     </div>
   )

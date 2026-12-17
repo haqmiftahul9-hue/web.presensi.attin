@@ -333,7 +333,7 @@ function drawCardFront(doc, row, settings, unit, { x, y, width, photoDataUrl, lo
   const headerTop = y + em * G.headerTop
   const headerH = em * G.header
   const logoSize = em * G.logo
-  const namaUnit = unit?.nama || row.staff.unit || settings?.namaAplikasi || 'SIMPEG'
+  const namaUnit = unit?.nama || row.staff.unit || settings?.namaAplikasi || 'Attin Smartschool System'
   const namaYayasan = settings?.namaYayasan || 'Yayasan Islam Attin Indonesia'
   const maxTextW = width - padX * 2 - logoSize - em * 0.6
 
@@ -553,7 +553,7 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
   // ---- Header kompak di atas QR ----
   const headerY = y + em * G.headerTop
   const logoSize = em * G.logo
-  const namaUnit = unit?.nama || row.staff.unit || settings?.namaAplikasi || 'SIMPEG'
+  const namaUnit = unit?.nama || row.staff.unit || settings?.namaAplikasi || 'Attin Smartschool System'
   const shownUnit = truncateToWidth(doc, namaUnit, width - padX * 2 - logoSize - em * 0.5, {
     size: em * G.headerTitle, style: 'bold',
   })
@@ -604,7 +604,10 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
   doc.circle(pillX + pillW - pillH / 2, pillY + pillH / 2, pillH / 2, 'F')
   doc.setFillColor(primary[0], primary[1], primary[2])
   doc.circle(pillX + pillH / 2, pillY + pillH / 2, pillH / 2, 'F')
-  drawText(doc, `${CARD_QR_PREFIX_LABEL} · SCAN KIOS`, centerX, pillY + pillH / 2, {
+  const pillText = truncateToWidth(doc, `${CARD_QR_PREFIX_LABEL} · SCAN KIOS`, pillW - em * 0.8, {
+    size: em * G.qrLabel, style: 'bold',
+  })
+  drawText(doc, pillText, centerX, pillY + pillH / 2, {
     size: em * G.qrLabel, color: white, style: 'bold', align: 'center',
   })
 
@@ -629,8 +632,16 @@ function drawCardBack(doc, row, settings, { x, y, width, palette, unit = null, l
 
   // ---- Wordmark + tagline + nomor kartu di dalam wave ----
   const waveTop = y + height - em * G.wave
-  drawText(doc, settings?.namaAplikasi || 'SIMPEG', centerX, waveTop + em * 7.8, {
-    size: em * G.wordmark, color: white, style: 'bold', align: 'center',
+  const wordmarkText = settings?.namaAplikasi || 'Attin Smartschool System'
+  const wordmarkUpper = String(wordmarkText).toUpperCase()
+  let wordmarkSize = em * G.wordmark
+  if (wordmarkUpper.length > 18) wordmarkSize = em * 1.15
+  else if (wordmarkUpper.length > 10) wordmarkSize = em * 1.65
+  const shownWordmark = truncateToWidth(doc, wordmarkUpper, width - padX * 2, {
+    size: wordmarkSize, style: 'bold',
+  })
+  drawText(doc, shownWordmark, centerX, waveTop + em * 7.8, {
+    size: wordmarkSize, color: white, style: 'bold', align: 'center',
   })
   const shownTagline = truncateToWidth(doc, settings?.tagline || 'Sistem Presensi Kepegawaian Terpadu', width - padX * 2, {
     size: em * G.tagline, style: 'normal',

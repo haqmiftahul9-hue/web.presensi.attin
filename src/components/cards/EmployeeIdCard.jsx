@@ -18,7 +18,7 @@ import { useAppearanceOptional } from '../../context/AppearanceContext.jsx'
  *                     NIY/NIP minimalis, serta satu nama sekolah di footer.
  *   - Muka belakang : latar soft-tinted + aksen geometris sudut + pola
  *                     watermark opasitas logo Yayasan, Logo Unit, QR Code
- *                     22.2 mm, pil "SIMPEG · SCAN KIOS", Scan Batang / Barcode
+ *                     22.2 mm, pil "Attin Smartschool System · SCAN KIOS", Scan Batang / Barcode
  *                     Code-128 di panel putih bersih, serta gelombang berlapis
  *                     modern dengan wordmark di bagian bawah.
  *
@@ -216,7 +216,7 @@ function CardFront({ row, settings, unit, palette }) {
   const photo = cardPhotoOf(staff)
   const [photoFailed, setPhotoFailed] = useState(false)
   const initials = row.initials || staff.name
-  const namaUnit = unit?.nama || staff.unit || settings?.namaAplikasi || 'SIMPEG'
+  const namaUnit = unit?.nama || staff.unit || settings?.namaAplikasi || 'Attin Smartschool System'
   const namaYayasan = settings?.namaYayasan || 'Yayasan Islam Attin Indonesia'
 
   return (
@@ -430,9 +430,15 @@ function CardFront({ row, settings, unit, palette }) {
 /** Muka belakang: latar soft-tinted, watermark logo Yayasan, aksen geometris, QR 22.2 mm, Scan Batang, dan Wave berlapis. */
 function CardBack({ row, settings, unit, palette }) {
   const { staff, card, qr, barcode } = row
-  const namaAplikasi = settings?.namaAplikasi || 'SIMPEG'
+  const namaAplikasi = settings?.namaAplikasi || 'Attin Smartschool System'
   const tagline = settings?.tagline || 'Sistem Presensi Kepegawaian Terpadu'
   const namaUnit = unit?.nama || staff.unit || namaAplikasi
+  const wordmarkFontSize =
+    namaAplikasi.length > 18
+      ? 'calc(var(--sp-em) * 1.15)'
+      : namaAplikasi.length > 10
+        ? 'calc(var(--sp-em) * 1.65)'
+        : 'var(--sp-wordmark)'
 
   return (
     <div
@@ -511,11 +517,11 @@ function CardBack({ row, settings, unit, palette }) {
 
         {/* Pil aksen ala tombol "CONNECT" pada gambar referensi */}
         <span
-          className="mt-[var(--sp-qr-label-gap)] inline-flex items-center justify-center rounded-full font-bold uppercase tracking-[0.14em] text-white"
+          className="mt-[var(--sp-qr-label-gap)] inline-flex max-w-[92%] items-center justify-center rounded-full font-bold uppercase tracking-[0.04em] text-white whitespace-nowrap"
           style={{
             minWidth: 'var(--sp-back-pill-w)',
             height: 'var(--sp-back-pill-h)',
-            paddingInline: '0.9em',
+            paddingInline: '0.7em',
             fontSize: 'var(--sp-qr-label)',
             background: 'linear-gradient(90deg, var(--card-primary) 0%, var(--card-accent) 100%)',
             boxShadow: '0 0.2em 0.55em var(--card-accent-soft)',
@@ -560,9 +566,9 @@ function CardBack({ row, settings, unit, palette }) {
         }}
       >
         <h4
-          className="font-black uppercase leading-none tracking-[-0.03em] text-white"
+          className="max-w-[94%] font-black uppercase leading-[1.12] tracking-[-0.02em] text-white [text-wrap:balance]"
           style={{
-            fontSize: 'var(--sp-wordmark)',
+            fontSize: wordmarkFontSize,
             textShadow: '0 0.08em 0.24em rgba(0,0,0,0.28)',
           }}
         >

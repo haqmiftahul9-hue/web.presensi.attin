@@ -1,7 +1,7 @@
 // Palet kartu ID — SATU-SUMBER-KEBENARAN WARNA.
 //
 // Kartu ID tercetak, jadi warnanya harus bisa mengikuti tema aplikasi yang aktif
-// (biru SIMPEG, hijau, ungu, rose, amber, teal) — persis seperti dua gambar
+// (biru Attin Smartschool System, hijau, ungu, rose, amber, teal) — persis seperti dua gambar
 // referensi: contoh "three wise" memakai tema Ungu, contoh "minim care" memakai
 // tema Hijau.
 //

@@ -1,6 +1,6 @@
 /**
  * ANTI-FAKE TIME & SERVER CLOCK AUTHORITY SERVICE
- * SIMPEG ATTIN SUMBAR
+ * ATTIN SMARTSCHOOL SYSTEM
  *
  * Menutup seluruh celah manipulasi waktu presensi dari sisi klien:
  *  1. Mengunci sumber waktu ke jam resmi server (Supabase RPC / /api/server-time / HTTP Date),

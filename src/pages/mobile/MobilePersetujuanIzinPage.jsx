@@ -19,6 +19,7 @@ import {
   canRoleActOnLeave, buildLeaveApprovalPayload,
 } from '../../store/simPresStore.jsx'
 import { EmptyState, LoadingState } from '../../components/mobile/Feedback.jsx'
+import { SwissFilterChip } from '../../components/mobile/KonstaBentoPrimitives.jsx'
 
 const adaLampiran = (leave) => hasAttachment(leave)
 const namaLampiran = (leave) => getAttachmentName(leave) || 'Surat Pengajuan Izin / Cuti'
@@ -192,17 +193,18 @@ function MobilePersetujuanIzinPage() {
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
-            <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
+            <span className="sp-swiss-overline text-slate-400 dark:text-slate-500">Verifikasi Unit</span>
+            <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">
               Persetujuan Izin &amp; Cuti
             </h1>
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
               {counts.total} pengajuan • {counts.pending} menunggu ({isSuperadmin ? 'Superadmin' : 'Kepala Sekolah'})
             </span>
           </div>
           {!isSuperadmin && (
             <Link
               to="/mobile/izin-cuti"
-              className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white text-[11px] font-semibold flex items-center gap-1 shrink-0 active:scale-95 transition-all"
+              className="px-3 py-1.5 rounded-full bg-[var(--sp-min-navy)] text-white text-[11px] font-bold flex items-center gap-1 shrink-0 active:scale-95 transition-all"
             >
               <Icon name="add" className="text-[14px]" />
               <span>Cuti Saya</span>
@@ -215,7 +217,7 @@ function MobilePersetujuanIzinPage() {
             <select
               value={selectedUnit}
               onChange={(e) => setSelectedUnit(e.target.value)}
-              className="w-full h-11 px-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs font-semibold text-sp-ink dark:text-white outline-none"
+              className="w-full min-h-[46px] px-4 rounded-[12px] bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] text-xs font-semibold text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)]"
             >
               <option value="all">Semua Unit ({state.units.length} Unit Sekolah)</option>
               {state.units.map((u) => (
@@ -227,19 +229,19 @@ function MobilePersetujuanIzinPage() {
 
         {/* Search Pill */}
         <div className="relative">
-          <Icon name="search" className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-[17px]" />
+          <Icon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[17px]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nama pegawai, NIY, jenis izin..."
-            className="w-full h-11 pl-11 pr-9 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 outline-none focus:border-[var(--sp-min-navy)]"
+            className="w-full h-11 pl-11 pr-9 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 outline-none focus:border-primary"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="w-7 h-7 rounded-full flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sp-ink"
+              className="w-8 h-8 rounded-full flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-sp-ink"
               aria-label="Hapus pencarian"
             >
               <Icon name="close" className="text-[14px]" />
@@ -247,30 +249,18 @@ function MobilePersetujuanIzinPage() {
           )}
         </div>
 
-        {/* Tab Status Filter Pill */}
-        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 sp-x-scroll">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 shrink-0 transition-all ${
-                  active
-                    ? 'bg-[var(--sp-min-navy)] text-white'
-                    : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
-                  active ? 'bg-white/15 text-white' : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400'
-                }`}>
-                  {tab.count}
-                </span>
-              </button>
-            )
-          })}
+        {/* Konsta Filter Chips */}
+        <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 sp-x-scroll no-scrollbar">
+          {tabs.map((tab) => (
+            <SwissFilterChip
+              key={tab.id}
+              active={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              badge={tab.count}
+            >
+              {tab.label}
+            </SwissFilterChip>
+          ))}
         </div>
       </section>
 
@@ -300,12 +290,12 @@ function MobilePersetujuanIzinPage() {
                 <li key={item.id} className="sp-list-card flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-2.5">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${warnaAvatarJenis(item.jenis)}`}>
+                      <div className={`w-10 h-10 rounded-[12px] flex items-center justify-center font-bold text-xs shrink-0 ${warnaAvatarJenis(item.jenis)}`}>
                         {initials}
                       </div>
                       <div className="min-w-0">
-                        <span className="font-body-sm text-[13.5px] text-sp-ink dark:text-white font-semibold truncate block">{item.name}</span>
-                        <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 block">{item.niy} • {item.unitName}</span>
+                        <span className="font-body-sm text-[13.5px] text-sp-ink dark:text-white font-bold tracking-[-0.01em] truncate block">{item.name}</span>
+                        <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 block tabular-nums">{item.niy} • {item.unitName}</span>
                       </div>
                     </div>
                     <BarisStatus status={item.status} />
@@ -568,7 +558,7 @@ function MobilePersetujuanIzinPage() {
               <button
                 type="button"
                 onClick={() => setConfirmModal({ isOpen: false, leave: null, action: 'approve', note: '' })}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 hover:bg-black/5 cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
                 aria-label="Tutup konfirmasi"
               >
                 <Icon name="close" className="text-[18px]" />
@@ -625,7 +615,7 @@ function MobilePersetujuanIzinPage() {
                   placeholder={confirmModal.action === 'approve'
                     ? 'Tambahkan catatan untuk pemohon atau Superadmin...'
                     : 'Tuliskan alasan penolakan yang jelas untuk pemohon...'}
-                  className="w-full p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] resize-none"
+                  className="w-full p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white outline-none focus:border-primary resize-none"
                 />
               </div>
             </div>

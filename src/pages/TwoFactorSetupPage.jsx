@@ -30,7 +30,7 @@ function TwoFactorSetupPage() {
       // Generate secret (simplified - in production use speakeasy)
       const secret = secureRandomString(32, BASE32)
       const username = state.currentUser?.username || state.currentUser?.niy || 'user'
-      const issuer = 'SIMPEG Attin'
+      const issuer = 'Attin Smartschool System'
 
       // Generate QR code URL (otpauth://)
       const qrUrl = `otpauth://totp/${issuer}:${username}?secret=${secret}&issuer=${issuer}`

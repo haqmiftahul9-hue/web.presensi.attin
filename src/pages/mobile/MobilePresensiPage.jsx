@@ -20,6 +20,7 @@ import SuccessSheet from '../../components/mobile/SuccessSheet.jsx'
 import ValidationSteps from '../../components/mobile/ValidationSteps.jsx'
 import { ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
 import { FaceEnrollmentModal } from '../../components/mobile/FaceEnrollmentModal.jsx'
+import { SwissSegmented } from '../../components/mobile/KonstaBentoPrimitives.jsx'
 import {
   getRegisteredFaceData,
   getRegisteredFaceForVerification,
@@ -999,7 +1000,7 @@ function MobilePresensiPage() {
     event.preventDefault()
     const kode = kodeManual.trim().toUpperCase()
     if (!kode) {
-      setPesanKode('Masukkan kode pada kartu ID, contoh SIMPEG-NIY.')
+      setPesanKode(`Masukkan kode pada kartu ID, contoh ${CARD_QR_PREFIX}NIY.`)
       return
     }
     const kodeLengkap = kode.startsWith(CARD_QR_PREFIX) ? kode : `${CARD_QR_PREFIX}${kode}`
@@ -1042,14 +1043,15 @@ function MobilePresensiPage() {
 
   return (
     <div className="sp-page pb-2">
-      {/* 1. HEADER MINIMALIS */}
+      {/* 1. HEADER SWISS MINIMALIS */}
       <section className="sp-page-container pt-3 pb-3">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-end justify-between gap-2">
           <div className="flex flex-col min-w-0">
-            <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-bold tracking-tight leading-[1.25]">Presensi</h1>
-            <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate">{tanggalPanjang(now, zonaWaktu)}</span>
+            <span className="sp-swiss-overline text-slate-400 dark:text-slate-500">Presensi Pegawai</span>
+            <h1 className="font-headline-md text-[22px] text-sp-ink dark:text-white font-extrabold tracking-[-0.025em] leading-[1.15] mt-0.5">Presensi</h1>
+            <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate mt-0.5">{tanggalPanjang(now, zonaWaktu)}</span>
           </div>
-          <span className="px-3 py-1 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-semibold text-primary tabular-nums shrink-0">
+          <span className="px-3 py-1 rounded-[10px] bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-bold text-primary tabular-nums shrink-0">
             {rules.jamKerja} {zonaWaktu}
           </span>
         </div>
@@ -1061,18 +1063,18 @@ function MobilePresensiPage() {
           <div className="relative z-[1] flex flex-col gap-3">
             <div className="flex items-end justify-between gap-3">
               <div className="flex flex-col">
-                <span className="text-[11.5px] text-white/80 font-medium leading-[1.3] flex items-center gap-1.5">
+                <span className="sp-swiss-overline text-white/75 flex items-center gap-1.5">
                   <span>Waktu server resmi ({zonaWaktu})</span>
                   {trustedClock.isSynced && !trustedClock.isTampered && !trustedClock.isOffline && (
                     <Icon name="verified" className="text-[13px] text-emerald-300" />
                   )}
                 </span>
-                <span className="font-display-lg text-[38px] leading-[1.05] text-white font-bold tracking-tight tabular-nums mt-1">
+                <span className="font-display-lg text-[40px] leading-[1.05] text-white font-extrabold tracking-[-0.03em] tabular-nums mt-1.5">
                   {trustedClock.zoned.jamDetik}
                 </span>
               </div>
               <span
-                className={`px-3 py-1.5 rounded-full text-[11.5px] leading-[1.2] font-semibold flex items-center gap-1.5 shrink-0 ${
+                className={`px-3 py-1.5 rounded-full text-[11.5px] leading-[1.2] font-bold flex items-center gap-1.5 shrink-0 ${
                   presensi.sudahMasuk
                     ? 'bg-status-success-soft text-status-success-text'
                     : 'bg-white/15 text-white border border-white/20'
@@ -1082,12 +1084,12 @@ function MobilePresensiPage() {
                 {presensi.sudahMasuk ? presensi.statusMasuk : `Batas ${presensi.batasMasuk}`}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-2xl bg-white/12 border border-white/15 px-3.5 py-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2 rounded-[14px] bg-white/10 border border-white/15 px-3.5 py-2.5 min-w-0">
               <span className="flex items-center gap-2 text-[12px] leading-[1.3] text-white/90 font-medium truncate">
                 <Icon name="schedule" className="text-[14px] text-white/85 shrink-0" />
                 <span>Jam Kerja {rules.hari}</span>
               </span>
-              <span className="text-[12px] leading-[1.3] font-semibold text-white tabular-nums shrink-0">{rules.jamKerja}</span>
+              <span className="text-[12px] leading-[1.3] font-bold text-white tabular-nums shrink-0">{rules.jamKerja}</span>
             </div>
           </div>
         </section>
@@ -1219,31 +1221,15 @@ function MobilePresensiPage() {
             />
           )}
 
-          {/* Segmented control pil minimalis */}
-          <div className="flex gap-1 p-1 bg-[var(--sp-min-ice)] dark:bg-slate-800/80 border border-[var(--sp-min-ice-border)] rounded-full">
-            <button
-              type="button"
-              onClick={() => setMode('face')}
-              className={`flex-1 py-2 px-3 rounded-full text-xs leading-[1.2] font-semibold transition-all ${
-                mode === 'face'
-                  ? 'bg-white dark:bg-card text-[var(--sp-min-navy)] dark:text-white shadow-[0_2px_8px_rgba(16,31,106,0.12)] font-bold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-sp-ink'
-              }`}
-            >
-              Wajah
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('barcode')}
-              className={`flex-1 py-2 px-3 rounded-full text-xs leading-[1.2] font-semibold transition-all ${
-                mode === 'barcode'
-                  ? 'bg-white dark:bg-card text-[var(--sp-min-navy)] dark:text-white shadow-[0_2px_8px_rgba(16,31,106,0.12)] font-bold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-sp-ink'
-              }`}
-            >
-              QR / Barcode
-            </button>
-          </div>
+          {/* Konsta Segmented Control */}
+          <SwissSegmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'face', label: 'Wajah', icon: 'face_retouch_natural' },
+              { value: 'barcode', label: 'QR / Barcode', icon: 'qr_code_scanner' },
+            ]}
+          />
 
           <div className="w-full">
             <ScanFrame
@@ -1272,11 +1258,11 @@ function MobilePresensiPage() {
         {mode === 'face' && !registeredFace && (
           <div className="sp-card p-4 flex flex-col gap-3 bg-status-warning-soft border-status-warning-border">
             <div className="flex items-start gap-2.5">
-              <span className="w-9 h-9 rounded-full bg-white/80 dark:bg-card text-status-warning-text flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-[12px] bg-[var(--sp-surface,#ffffff)]/90 dark:bg-card text-status-warning-text flex items-center justify-center shrink-0">
                 <Icon name="scan_face" className="text-[18px]" />
               </span>
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="font-headline-sm text-[14px] font-bold text-status-warning-bright">Wajah Belum Terdaftar</span>
+                <span className="font-headline-sm text-[14px] font-extrabold tracking-[-0.015em] text-status-warning-bright">Wajah Belum Terdaftar</span>
                 <span className="font-body-sm text-[12px] text-status-warning-bright/85 leading-relaxed mt-0.5">
                   Daftarkan wajah Anda terlebih dahulu untuk verifikasi biometrik saat presensi.
                 </span>
@@ -1288,8 +1274,8 @@ function MobilePresensiPage() {
               disabled={!isModelLoaded}
               className={`sp-btn w-full py-3 px-4 font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
                 isModelLoaded
-                  ? 'bg-[var(--sp-min-navy)] text-white cursor-pointer'
-                  : 'bg-[var(--sp-min-muted)] text-slate-400 cursor-not-allowed'
+                  ? 'bg-[var(--sp-min-navy)] text-white cursor-pointer border border-transparent dark:border-primary/40'
+                  : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border border-[var(--sp-min-line)] cursor-not-allowed'
               }`}
             >
               <Icon
@@ -1305,9 +1291,9 @@ function MobilePresensiPage() {
           <div className="sp-card p-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               {registeredFace.photo ? (
-                <img src={registeredFace.photo} alt="Wajah" className="w-10 h-10 rounded-full object-cover border border-black/10 shrink-0" />
+                <img src={registeredFace.photo} alt="Wajah" className="w-10 h-10 rounded-[12px] object-cover border border-[var(--sp-min-line)] shrink-0" />
               ) : (
-                <span className="w-10 h-10 rounded-full bg-status-success-soft text-status-success-text flex items-center justify-center shrink-0">
+                <span className="w-10 h-10 rounded-[12px] bg-status-success-soft text-status-success-text flex items-center justify-center shrink-0">
                   <Icon name="face" className="text-[20px]" />
                 </span>
               )}
@@ -1350,7 +1336,7 @@ function MobilePresensiPage() {
                 placeholder="NIY"
                 inputMode="numeric"
                 aria-label="Kode kartu ID"
-                className="sp-field flex-1 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-full font-body-md text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)]"
+                className="sp-field flex-1 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-full font-body-md text-body-md text-sp-ink dark:text-white outline-none focus:border-primary"
               />
               <button
                 type="submit"
@@ -1399,7 +1385,7 @@ function MobilePresensiPage() {
                 />
                 <span className="truncate leading-[1.2]">{labelTombolAksi}</span>
               </span>
-              <span className="w-7 h-7 rounded-full bg-white text-[var(--sp-min-navy)] flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-full bg-white sp-preserve-white text-[var(--primary-solid)] flex items-center justify-center shrink-0">
                 <Icon name="chevron_right" className="text-[16px]" />
               </span>
             </button>

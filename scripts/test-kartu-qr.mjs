@@ -50,7 +50,7 @@ const CONTOH = [
 ]
 
 uji('Prefix QR', CARD_QR_PREFIX, 'SIMPEG-')
-uji('Label prefix QR', CARD_QR_PREFIX_LABEL, 'SIMPEG')
+uji('Label prefix QR', CARD_QR_PREFIX_LABEL, 'Attin Smartschool System')
 uji('Payload pakai NIY', employeeQrPayload(CONTOH[0]), 'SIMPEG-049005069')
 uji('Payload pakai NIY (guru kedua)', employeeQrPayload(CONTOH[1]), 'SIMPEG-049001054')
 uji('Cadangan ke NIP saat NIY kosong', employeeQrPayload(CONTOH[2]), 'SIMPEG-198003032001031003')

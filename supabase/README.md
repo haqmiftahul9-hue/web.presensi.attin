@@ -1,4 +1,4 @@
-# Panduan Instalasi & Eksekusi Skema Supabase SIMPEG Attin
+# Panduan Instalasi & Eksekusi Skema Supabase Attin Smartschool System
 
 Skema database lengkap telah dibuat pada berkas [`supabase/schema.sql`](./schema.sql). Skema ini siap dieksekusi langsung pada **SQL Editor** di dashboard Supabase Anda.
 

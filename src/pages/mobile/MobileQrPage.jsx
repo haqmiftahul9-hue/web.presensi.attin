@@ -56,8 +56,8 @@ function MobileQrPage() {
           </button>
           <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm" ring="ring-1 ring-[var(--sp-min-line)]" />
           <div className="flex flex-col min-w-0">
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">QR Presensi</span>
-            <h1 className="font-headline-sm text-[17px] text-sp-ink dark:text-white font-bold truncate">
+            <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">QR Presensi</span>
+            <h1 className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">
               {getEmployeeGreeting(staff, { unit })}
             </h1>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{unit?.nama}</span>
@@ -67,26 +67,29 @@ function MobileQrPage() {
 
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
         <section className="sp-card p-5 flex flex-col items-center gap-4">
-          <div className="w-full max-w-[268px] aspect-square rounded-[24px] bg-white border border-[var(--sp-min-line)] p-5 flex items-center justify-center">
-            <QRCodeSvg value={employeeQrPayload(staff)} className="h-full w-full text-[var(--sp-min-navy)]" title="QR presensi pegawai" />
+          <div className="w-full max-w-[268px] aspect-square rounded-[24px] bg-white sp-preserve-white border border-[var(--sp-min-line)] p-5 flex items-center justify-center">
+            <QRCodeSvg value={employeeQrPayload(staff)} className="h-full w-full text-[#0f172a]" title="QR presensi pegawai" />
           </div>
 
           <div className="text-center flex flex-col gap-1">
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Kode pegawai ({qr.sumber})</span>
-            <span className="font-mono text-[18px] text-sp-ink dark:text-white font-bold tracking-widest break-all tabular-nums">
+            <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Kode pegawai ({qr.sumber})</span>
+            <span className="font-mono text-[19px] text-sp-ink dark:text-white font-extrabold tracking-widest break-all tabular-nums">
               {qr.identitas}
             </span>
           </div>
 
-          <div className="w-full rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] px-3.5 py-3 text-center">
-            <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 block">Payload QR</span>
-            <span className="font-mono text-[12px] text-sp-ink dark:text-slate-200 font-medium break-all">{qr.value}</span>
+          <div className="w-full rounded-[14px] bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] px-3.5 py-3 text-center">
+            <span className="sp-swiss-overline text-slate-500 dark:text-slate-400 block mb-0.5">Payload QR</span>
+            <span className="font-mono text-[12px] text-sp-ink dark:text-slate-200 font-semibold break-all tabular-nums">{qr.value}</span>
           </div>
         </section>
 
         <section className="sp-card p-4 flex flex-col gap-3.5">
           <div className="sp-card-head">
-            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold">Kegunaan Kode</span>
+            <div className="flex flex-col gap-0.5">
+              <span className="sp-swiss-overline text-slate-400 dark:text-slate-500">Panduan</span>
+              <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em]">Kegunaan Kode</span>
+            </div>
           </div>
           <Penggunaan
             ikon="how_to_reg"
@@ -108,7 +111,7 @@ function MobileQrPage() {
         {barcode && (
           <section className="sp-card p-4 flex flex-col items-center gap-2.5">
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Barcode (cadangan pemindaian 1D)</span>
-            <div className="w-full max-w-[240px] rounded-xl bg-white p-2.5 text-[var(--sp-min-navy)]">
+            <div className="w-full max-w-[240px] rounded-xl bg-white sp-preserve-white p-2.5 text-[#0f172a]">
               <BarcodeSvg value={barcode} className="h-[54px] w-full" />
             </div>
             <span className="font-mono text-[12px] text-sp-ink dark:text-slate-200 font-bold tracking-widest">{barcode}</span>
@@ -120,11 +123,11 @@ function MobileQrPage() {
           onClick={() => navigate('/mobile/kartu-id')}
           className="sp-card sp-btn p-4 flex items-center gap-3 text-left active:scale-[0.99] transition-all cursor-pointer"
         >
-          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-[12px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
             <Icon name="contact_page" className="text-[20px]" />
           </span>
           <span className="flex flex-col min-w-0 flex-1 gap-0.5">
-            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-semibold leading-[1.3]">Lihat Kartu ID</span>
+            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-bold tracking-[-0.01em] leading-[1.3]">Lihat Kartu ID</span>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-[1.35]">Pratinjau kartu PVC lengkap</span>
           </span>
           <Icon name="chevron_right" className="text-[19px] text-slate-400 shrink-0" />
@@ -144,11 +147,11 @@ function MobileQrPage() {
 function Penggunaan({ ikon, judul, detail }) {
   return (
     <div className="flex items-start gap-3">
-      <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+      <span className="w-9 h-9 rounded-[11px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
         <Icon name={ikon} className="text-[17px]" />
       </span>
       <span className="flex flex-col min-w-0 gap-0.5">
-        <span className="font-body-sm-medium text-[13px] text-sp-ink dark:text-white font-semibold">{judul}</span>
+        <span className="font-body-sm-medium text-[13px] text-sp-ink dark:text-white font-bold">{judul}</span>
         <span className="font-body-sm text-[12px] text-slate-500 dark:text-slate-400 leading-snug">{detail}</span>
       </span>
     </div>

@@ -701,12 +701,12 @@ export const AUTH_ERRORS = {
   NOT_FOUND: 'Akun tidak ditemukan. Periksa kembali username, NIY, atau email dinas Anda.',
   WRONG_PASSWORD: 'Kata sandi salah. Silakan ulangi atau hubungi administrator unit.',
   INACTIVE: 'Akun Anda sedang nonaktif. Hubungi administrator unit untuk mengaktifkannya kembali.',
-  NO_PERMISSION: 'Akun Anda belum memiliki hak akses pada modul SIMPEG.',
+  NO_PERMISSION: 'Akun Anda belum memiliki hak akses pada modul Attin Smartschool System.',
   // Penyebab tambahan yang perlu dibedakan agarPegawai tidak bingung.
   ACCOUNT_NOT_LINKED:
     'Data pegawai Anda ditemukan, tetapi akun login belum dibuat. Hubungi administrator unit untuk membuatkannya.',
   ROLE_UNAVAILABLE:
-    'Peran akun ini belum dikenali sistem. Hubungi administrator SIMPEG untuk memeriksa konfigurasi peran.',
+    'Peran akun ini belum dikenali sistem. Hubungi administrator Attin Smartschool System untuk memeriksa konfigurasi peran.',
   UNIT_NOT_FOUND:
     'Unit kerja akun ini tidak ditemukan. Hubungi administrator unit agar penugasan dapat diperbaiki.',
   PASSWORD_TOO_SHORT: 'Kata sandi baru belum memenuhi minimal panjang yang diwajibkan.',
@@ -730,7 +730,7 @@ export const AUTH_ERROR_CODES = {
 // Pesan khusus saat role mencoba mengganti kata sandi lewat jalur yang tidak
 // diberikan haknya (mis. Superadmin, atau aksi yang dikirim langsung ke store).
 export const PASSWORD_CHANGE_FORBIDDEN =
-  'Peran Anda tidak diizinkan mengganti kata sandi dari menu pengguna. Hubungi pengelola sistem SIMPEG.'
+  'Peran Anda tidak diizinkan mengganti kata sandi dari menu pengguna. Hubungi pengelola sistem Attin Smartschool System.'
 
 // Nilai khusus "melihat seluruh unit" (hanya Superadmin).
 export const ALL_UNITS = 'all'
@@ -789,10 +789,30 @@ export function getInitialUnits() {
   }).concat(persisted.filter((p) => !UNITS.some((u) => u.id === p.id)))
 }
 
+export function normalizeBrandSettings(settings) {
+  if (!settings || typeof settings !== 'object') return INITIAL_SETTINGS
+  const rawName = String(settings.namaAplikasi || '').trim()
+  const isLegacyBrand = !rawName || /^simpeg(\s+attin)?$/i.test(rawName)
+  const rawPrefix = String(settings.rekap?.prefixDokumen || '').trim()
+  const isLegacyPrefix = /^simpeg$/i.test(rawPrefix)
+  return {
+    ...settings,
+    namaAplikasi: isLegacyBrand ? INITIAL_SETTINGS.namaAplikasi : rawName,
+    ...(settings.rekap
+      ? {
+          rekap: {
+            ...settings.rekap,
+            prefixDokumen: isLegacyPrefix ? INITIAL_SETTINGS.rekap.prefixDokumen : settings.rekap.prefixDokumen,
+          },
+        }
+      : {}),
+  }
+}
+
 export function getInitialSettings() {
   const persisted = readPersistedItem(PERSISTED_SETTINGS_KEY, null)
   if (!persisted || typeof persisted !== 'object') return INITIAL_SETTINGS
-  return {
+  return normalizeBrandSettings({
     ...INITIAL_SETTINGS,
     ...persisted,
     logoPerUnit: {
@@ -807,7 +827,7 @@ export function getInitialSettings() {
         ...(persisted.presensi?.radiusGeofencePerUnit || {}),
       },
     },
-  }
+  })
 }
 
 export function getInitialStaff(zonaWaktu = 'WIB') {
@@ -2085,7 +2105,7 @@ logs: [
     case 'SYNC_STORAGE_LEAVES':
       return { ...state, leaves: action.payload }
     case 'SYNC_STORAGE_SETTINGS':
-      return { ...state, settings: action.payload }
+      return { ...state, settings: normalizeBrandSettings(action.payload) }
     case 'SYNC_STORAGE_USER_ACCOUNTS': {
       const nextAccounts = Array.isArray(action.payload) ? action.payload : state.userAccounts
       if (nextAccounts.length === 0) return state

@@ -201,7 +201,8 @@ export default function MobileAdminScanPage() {
             <Icon name="arrow_back" className="text-[18px]" />
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
-            <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
+            <span className="sp-swiss-overline text-slate-400 dark:text-slate-500">Kiosk Admin Unit</span>
+            <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">
               Scan QR Presensi Pegawai
             </h1>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
@@ -221,7 +222,7 @@ export default function MobileAdminScanPage() {
       </section>
 
       <div className="px-4 flex flex-col gap-4">
-        <div className="relative aspect-4/3 w-full bg-[#0f172a] rounded-[24px] overflow-hidden border border-[var(--sp-min-line)] flex items-center justify-center">
+        <div className="relative aspect-4/3 w-full bg-[#0f172a] rounded-[20px] overflow-hidden border border-[var(--sp-min-line)] flex items-center justify-center">
           <video
             ref={kamera.videoRef}
             playsInline
@@ -230,12 +231,12 @@ export default function MobileAdminScanPage() {
           />
 
           <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
-            <div className="w-48 h-48 border-2 border-dashed border-white/75 rounded-2xl relative flex items-center justify-center">
+            <div className="w-48 h-48 border-2 border-dashed border-white/75 rounded-[16px] relative flex items-center justify-center">
               <span className="w-full h-0.5 bg-white/80 absolute animate-pulse" />
             </div>
           </div>
 
-          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[var(--sp-min-navy)]/85 backdrop-blur-xs text-white text-[11px] font-medium pointer-events-none">
+          <span className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-[var(--sp-min-navy)]/85 backdrop-blur-xs text-white text-[11px] font-semibold pointer-events-none">
             {facing === 'environment' ? 'Kamera Belakang' : 'Kamera Depan'}
           </span>
         </div>
@@ -246,11 +247,11 @@ export default function MobileAdminScanPage() {
             placeholder="Atau ketik NIY pegawai…"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="flex-1 h-11 px-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[var(--sp-min-navy)]"
+            className="flex-1 h-11 px-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-primary"
           />
           <button
             type="submit"
-            className="sp-btn h-11 px-5 py-2 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-xs font-semibold active:scale-95 transition-all"
+            className="sp-btn h-[46px] px-5 py-2 rounded-[12px] bg-[var(--sp-min-navy)] text-white font-label-md text-xs font-bold active:scale-95 transition-all"
           >
             Cari
           </button>
@@ -296,14 +297,14 @@ export default function MobileAdminScanPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[var(--sp-min-line)] text-xs">
-              <div className="sp-subtle-tile p-2.5 flex flex-col">
-                <span className="text-[10.5px] text-slate-500 dark:text-slate-400">Jam Masuk</span>
-                <span className="font-bold text-sp-ink dark:text-white tabular-nums mt-0.5">{staff.masuk || '--:--'}</span>
+            <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-[var(--sp-min-line)] text-xs">
+              <div className="sp-subtle-tile p-3 flex flex-col gap-1">
+                <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Jam Masuk</span>
+                <span className="text-[17px] font-extrabold tracking-[-0.02em] text-sp-ink dark:text-white tabular-nums">{staff.masuk || '--:--'}</span>
               </div>
-              <div className="sp-subtle-tile p-2.5 flex flex-col">
-                <span className="text-[10.5px] text-slate-500 dark:text-slate-400">Jam Pulang</span>
-                <span className="font-bold text-sp-ink dark:text-white tabular-nums mt-0.5">{staff.pulang || '--:--'}</span>
+              <div className="sp-subtle-tile p-3 flex flex-col gap-1">
+                <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Jam Pulang</span>
+                <span className="text-[17px] font-extrabold tracking-[-0.02em] text-sp-ink dark:text-white tabular-nums">{staff.pulang || '--:--'}</span>
               </div>
             </div>
 

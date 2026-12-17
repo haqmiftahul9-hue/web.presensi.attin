@@ -38,7 +38,7 @@ export async function readSpreadsheet(file) {
     headerIndex = aoa.findIndex((r) => r.filter((c) => normalizeHeader(c)).length >= 2)
   }
   if (headerIndex === -1) {
-    throw new Error('Header kolom tidak dikenali. Gunakan template resmi SIMPEG.')
+    throw new Error('Header kolom tidak dikenali. Gunakan template resmi Attin Smartschool System.')
   }
 
   const headerRow = aoa[headerIndex].map((h) => String(h ?? '').trim())

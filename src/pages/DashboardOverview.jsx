@@ -76,13 +76,13 @@ function TopBar({ onBukaMenu }) {
           <div className="w-7 h-7 rounded-lg bg-white dark:bg-slate-200/95 p-1 shadow-2xs flex items-center justify-center border border-border/40 shrink-0">
             <img
               src={settings?.logo || '/icons/logo-simpeg.png'}
-              alt={settings?.namaAplikasi || 'SIMPEG'}
+              alt={settings?.namaAplikasi || 'Attin Smartschool System'}
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="hidden lg:flex flex-col text-left">
-            <span className="text-xs font-semibold text-foreground leading-tight">{settings?.namaAplikasi || 'SIMPEG'}</span>
-            <span className="text-[11px] font-medium text-muted-foreground leading-tight">
+          <div className="hidden lg:flex flex-col text-left max-w-[180px]">
+            <span className="text-[11.5px] font-semibold text-foreground leading-tight truncate">{settings?.namaAplikasi || 'Attin Smartschool System'}</span>
+            <span className="text-[11px] font-medium text-muted-foreground leading-tight truncate">
               {selectIsAllUnits(state) ? (settings?.namaYayasan || 'Yayasan Pendidikan') : selectActiveUnitLabel(state)}
             </span>
           </div>
@@ -129,16 +129,16 @@ function DashboardOverview() {
 <div className="w-11 h-11 rounded-xl bg-white dark:bg-slate-200/95 p-1.5 border border-border shadow-2xs flex items-center justify-center shrink-0">
   <img
     src={settings?.logo || '/icons/logo-simpeg.png'}
-    alt={settings?.namaAplikasi || 'SIMPEG'}
+    alt={settings?.namaAplikasi || 'Attin Smartschool System'}
     className="w-full h-full object-contain"
   />
 </div>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-2">
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground leading-tight">
-                      {settings.namaAplikasi || 'SIMPEG'}
+                <div className="flex flex-col min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground leading-tight">
+                      {settings.namaAplikasi || 'Attin Smartschool System'}
                     </h1>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20 shrink-0">
                       Overview
                     </span>
                   </div>

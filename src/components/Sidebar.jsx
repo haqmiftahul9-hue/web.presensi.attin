@@ -187,7 +187,7 @@ function UserMenu() {
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
 
   const displayName = currentUser?.name || selfStaff?.name || (currentRole === ROLE_SUPERADMIN ? 'Superadmin' : currentRole)
-  const displayIdentifier = currentUser?.username || currentUser?.niy || currentUser?.email || selfStaff?.niy || selfStaff?.email || (currentRole === ROLE_SUPERADMIN ? 'superadmin@simpeg.sch.id' : '-')
+  const displayIdentifier = currentUser?.username || currentUser?.niy || currentUser?.email || selfStaff?.niy || selfStaff?.email || (currentRole === ROLE_SUPERADMIN ? 'superadmin@attinsumbar.sch.id' : '-')
 
   const [open, setOpen] = useState(false)
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
@@ -379,7 +379,7 @@ function SidebarNav({ open = false, onTutup } = {}) {
   }
   const r = roleMap[currentRole] || roleMap['Kepala Sekolah'] || roleMap.Guru
   const displayName = currentUser?.name || selfStaff?.name || (currentRole === ROLE_SUPERADMIN ? 'Superadmin' : currentRole)
-  const displayIdentifier = currentUser?.username || currentUser?.niy || currentUser?.email || selfStaff?.niy || selfStaff?.email || (currentRole === ROLE_SUPERADMIN ? 'superadmin@simpeg.sch.id' : '-')
+  const displayIdentifier = currentUser?.username || currentUser?.niy || currentUser?.email || selfStaff?.niy || selfStaff?.email || (currentRole === ROLE_SUPERADMIN ? 'superadmin@attinsumbar.sch.id' : '-')
 
   return (
     <>
@@ -391,13 +391,15 @@ function SidebarNav({ open = false, onTutup } = {}) {
       >
         <div className="flex flex-col">
           {/* Brand header */}
-          <div className="h-16 px-4 flex items-center justify-between border-b border-sidebar-border/80 sticky top-0 z-10 bg-sidebar">
-            <div className="flex items-center gap-2.5">
+          <div className="min-h-16 py-2 px-4 flex items-center justify-between gap-2 border-b border-sidebar-border/80 sticky top-0 z-10 bg-sidebar">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-9 h-9 rounded-xl bg-white dark:bg-slate-200/95 p-1.5 shadow-2xs border border-sidebar-border/40 flex items-center justify-center shrink-0">
-                <img src={state?.settings?.logo || '/icons/logo-simpeg.png'} alt="SIMPEG" className="w-full h-full object-contain" />
+                <img src={state?.settings?.logo || '/icons/logo-simpeg.png'} alt={state?.settings?.namaAplikasi || 'Attin Smartschool System'} className="w-full h-full object-contain" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-headline-sm text-sm font-bold text-sidebar-foreground tracking-tight leading-tight">SIMPEG</span>
+              <div className="flex flex-col min-w-0">
+                <span className="font-headline-sm text-[12.5px] font-bold text-sidebar-foreground tracking-tight leading-[1.15] [text-wrap:balance]">
+                  {state?.settings?.namaAplikasi || 'Attin Smartschool System'}
+                </span>
                 <span className="text-[10px] font-medium text-sidebar-foreground/60 leading-tight mt-0.5">Multi-Unit System</span>
               </div>
             </div>

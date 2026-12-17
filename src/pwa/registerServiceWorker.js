@@ -39,7 +39,7 @@ async function checkServerVersion(reg) {
     if (!res.ok) return
     const data = await res.json()
     if (data?.version && CURRENT_VERSION !== 'dev' && data.version !== CURRENT_VERSION) {
-      console.log(`[SIMPEG PWA] Versi baru server terdeteksi (${data.version} vs running ${CURRENT_VERSION}). Memperbarui aplikasi...`)
+      console.log(`[Attin Smartschool System PWA] Versi baru server terdeteksi (${data.version} vs running ${CURRENT_VERSION}). Memperbarui aplikasi...`)
       isReloading = true
       allowControllerReload = true
       markSkipBootSplashOnce()
@@ -153,7 +153,7 @@ export function registerServiceWorker() {
           if (!newWorker) return
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              console.log('[SIMPEG PWA] Service Worker versi baru telah diinstal, mengaktifkan...')
+              console.log('[Attin Smartschool System PWA] Service Worker versi baru telah diinstal, mengaktifkan...')
               newWorker.postMessage('skipWaiting')
             }
           })
@@ -164,7 +164,7 @@ export function registerServiceWorker() {
         }
       })
       .catch((salah) => {
-        console.warn('[SIMPEG] service worker tidak terdaftar:', salah?.message || salah)
+        console.warn('[Attin Smartschool System] service worker tidak terdaftar:', salah?.message || salah)
       })
   })
 }

@@ -76,15 +76,15 @@ function Header({ onBukaMenu } = {}) {
           <div className="w-7 h-7 rounded-lg bg-white p-1 shadow-2xs flex items-center justify-center border border-border/40 shrink-0">
             <img
               src={settings?.logo || '/icons/logo-simpeg.png'}
-              alt={settings?.namaAplikasi || 'SIMPEG'}
+              alt={settings?.namaAplikasi || 'Attin Smartschool System'}
               className="w-full h-full object-contain"
             />
           </div>
-          <div className="hidden lg:flex flex-col text-left">
-            <span className="text-xs font-semibold text-foreground leading-tight">
-              {settings?.namaAplikasi || 'SIMPEG'}
+          <div className="hidden lg:flex flex-col text-left max-w-[180px]">
+            <span className="text-[11.5px] font-semibold text-foreground leading-tight truncate">
+              {settings?.namaAplikasi || 'Attin Smartschool System'}
             </span>
-            <span className="text-[11px] font-medium text-muted-foreground leading-tight">
+            <span className="text-[11px] font-medium text-muted-foreground leading-tight truncate">
               {selectIsAllUnits(state) ? (settings?.namaYayasan || 'Yayasan Pendidikan') : selectActiveUnitLabel(state)}
             </span>
           </div>

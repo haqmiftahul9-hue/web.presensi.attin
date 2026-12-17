@@ -95,7 +95,7 @@ function MobileLayout() {
                       </span>
                       <span
                         className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight ${
-                          isActive ? 'text-primary font-bold' : 'text-slate-500 dark:text-slate-400 font-medium'
+                          isActive ? 'text-primary font-bold' : 'text-slate-500 dark:text-slate-300 font-medium'
                         }`}
                       >
                         {item.label}
@@ -106,7 +106,7 @@ function MobileLayout() {
                       <span className="relative flex items-center justify-center">
                         <Icon
                           name={item.icon}
-                          className={`text-[20px] ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`}
+                          className={`text-[20px] ${isActive ? 'text-white' : 'text-slate-500 dark:text-slate-300'}`}
                         />
                         {Boolean(item.badge && item.badge > 0) && (
                           <span className="absolute -top-1.5 -right-2 bg-status-danger text-white text-[9px] font-bold min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center">
@@ -116,7 +116,7 @@ function MobileLayout() {
                       </span>
                       <span
                         className={`font-label-sm text-[10.5px] sm:text-[11px] leading-[1.25] tracking-tight truncate max-w-full px-0.5 ${
-                          isActive ? 'text-white font-semibold' : 'text-slate-500 dark:text-slate-400 font-medium'
+                          isActive ? 'text-white font-semibold' : 'text-slate-500 dark:text-slate-300 font-medium'
                         }`}
                       >
                         {item.label}

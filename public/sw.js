@@ -1,5 +1,5 @@
 const SW_VERSION = "5.1.0";
-const CACHE_NAME = "simpeg-attin-v" + SW_VERSION;
+const CACHE_NAME = "attin-smartschool-v" + SW_VERSION;
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -110,12 +110,12 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
-  const title = data.title || "SIMPEG Attin";
+  const title = data.title || "Attin Smartschool System";
   const options = {
     body: data.body || "Ada notifikasi baru dari sistem presensi.",
     icon: "/icons/pwa-icon.png",
     badge: "/icons/favicon-32.png",
-    tag: data.tag || "simpeg-notification",
+    tag: data.tag || "attin-smartschool-notification",
     data: data.data || {},
     actions: data.actions || [
       { action: "open", title: "Buka Aplikasi" },

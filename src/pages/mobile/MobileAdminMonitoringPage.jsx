@@ -161,7 +161,7 @@ export default function MobileAdminMonitoringPage() {
               placeholder="Cari nama guru / NIY…"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full h-11 pl-11 pr-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[var(--sp-min-navy)] transition-all"
+              className="w-full h-11 pl-11 pr-4 rounded-full bg-white dark:bg-card border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-primary transition-all"
             />
           </div>
 

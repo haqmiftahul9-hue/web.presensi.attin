@@ -1,5 +1,5 @@
 -- ==============================================================================
--- SIMPEG ATTIN - SKEMA DATABASE SUPABASE LENGKAP & IDEMPOTENT (POSTGRESQL)
+-- ATTIN SMARTSCHOOL SYSTEM - SKEMA DATABASE SUPABASE LENGKAP & IDEMPOTENT (POSTGRESQL)
 -- ==============================================================================
 -- Skema ini dirancang khusus agar aman dijalankan berkali-kali (Re-run Safe /
 -- Idempotent) di Supabase SQL Editor tanpa error "already exists".
@@ -387,7 +387,7 @@ CREATE INDEX IF NOT EXISTS idx_logs_user_id ON public.activity_logs(user_id);
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.global_settings (
   id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  nama_aplikasi VARCHAR(100) NOT NULL DEFAULT 'SIMPEG',
+  nama_aplikasi VARCHAR(100) NOT NULL DEFAULT 'Attin Smartschool System',
   tagline VARCHAR(200) NOT NULL DEFAULT 'Sistem Presensi Kepegawaian Terpadu',
   nama_yayasan VARCHAR(150) NOT NULL DEFAULT 'Yayasan Islam Attin Indonesia',
   alamat_yayasan TEXT NOT NULL DEFAULT 'Jl. Raya Cendekia No. 45, Jakarta Selatan',
@@ -405,7 +405,7 @@ CREATE TABLE IF NOT EXISTS public.global_settings (
   }'::jsonb,
   rekap_settings JSONB NOT NULL DEFAULT '{
     "formatNomorLaporan": "LPR/{UNIT}/{TAHUN}/{BULAN}/{URUT:04d}",
-    "prefixDokumen": "SIMPEG",
+    "prefixDokumen": "Attin Smartschool System",
     "defaultPeriodeLaporan": "Bulanan"
   }'::jsonb,
   notifikasi_settings JSONB NOT NULL DEFAULT '{
@@ -884,7 +884,7 @@ ON CONFLICT (hari_index) DO UPDATE SET
 INSERT INTO public.global_settings (id, nama_aplikasi, tagline, nama_yayasan, alamat_yayasan, no_whatsapp, email_sekretariat, zona_waktu)
 VALUES (
   1,
-  'SIMPEG',
+  'Attin Smartschool System',
   'Sistem Presensi Kepegawaian Terpadu',
   'Yayasan Islam Attin Indonesia',
   'Jl. Raya Cendekia No. 45, Jakarta Selatan',
@@ -1128,7 +1128,7 @@ FOR ALL USING (public.get_current_user_role() = 'Superadmin');
 --   - Skema tetap idempotent: aman dijalankan berkali-kali di SQL Editor.
 --
 -- CATATAN KEAMANAN
---   Aplikasi SIMPEG berjalan memakai anon key (kios/mobile tidak login ke
+--   Aplikasi Attin Smartschool System berjalan memakai anon key (kios/mobile tidak login ke
 --   Supabase Auth), jadi peran aplikasi tidak bisa dipetakan ke auth.uid().
 --   Karena itu policy di bawah mengizinkan aplikasi membaca/menulis baris
 --   pengajuan. Pembatasan unit & peran tetap ditegakkan di sisi aplikasi

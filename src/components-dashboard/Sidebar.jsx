@@ -15,13 +15,13 @@ function SidebarNav() {
   return (
     <aside className="fixed left-0 top-0 h-full w-[260px] bg-primary-container z-50 flex flex-col justify-between overflow-y-auto">
       <div className="flex flex-col">
-        <div className="h-16 px-space-md flex items-center justify-between bg-primary-container">
-          <div className="flex items-center gap-space-xs">
+        <div className="min-h-16 py-2 px-space-md flex items-center justify-between bg-primary-container">
+          <div className="flex items-center gap-space-xs min-w-0">
             <div className="w-9 h-9 rounded-xl bg-white p-1.5 shadow-2xs border border-white/20 flex items-center justify-center shrink-0">
-              <img src="/icons/logo-simpeg.png" alt="SIMPEG" className="w-full h-full object-contain" />
+              <img src="/icons/logo-simpeg.png" alt="Attin Smartschool System" className="w-full h-full object-contain" />
             </div>
-            <div className="flex flex-col">
-              <span className="font-headline-sm text-headline-sm text-on-primary tracking-tight leading-tight">SIMPEG</span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-headline-sm text-[12.5px] text-on-primary font-bold tracking-tight leading-[1.15] [text-wrap:balance]">Attin Smartschool System</span>
               <span className="font-label-sm text-label-sm text-on-primary-container leading-tight mt-1">Multi-Unit System</span>
             </div>
           </div>
@@ -67,7 +67,7 @@ function SidebarNav() {
           </div>
           <div className="flex flex-col min-w-0 flex-1">
             <span className="font-body-sm-medium text-body-sm-medium text-on-primary truncate">Superadmin Pusat</span>
-            <span className="font-label-sm text-label-sm text-on-primary-container truncate">superadmin@simpeg.sch.id</span>
+            <span className="font-label-sm text-label-sm text-on-primary-container truncate">superadmin@attinsumbar.sch.id</span>
           </div>
           <button className="text-on-primary-container hover:text-on-primary transition-colors p-1">
             <span className="material-symbols-outlined text-[18px]">logout</span>

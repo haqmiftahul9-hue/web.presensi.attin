@@ -15,14 +15,14 @@ import {
 } from '../store/simPresStore.jsx'
 
 /* ============================================================================
-   SIMPEG Login — Desktop 2-Panel & Mobile Reference 2 Architecture
+   Attin Smartschool System Login — Desktop 2-Panel & Mobile Reference 2 Architecture
    ============================================================================
    1. Desktop (lg+): Tetap mempertahankan desain dua panel kurva organik,
       showcase terminal biometrik presisi di sisi kiri putih, dan form login
       navy di sisi kanan tanpa ada garis yang bertabrakan.
    2. Mobile (< lg): Mengadaptasi penuh UI/UX kartu "referensi halaman login 2.jpg":
-      - Header banner atas dengan lengkungan organik bernuansa warna SIMPEG
-        (Royal Navy var(--primary)) memuat logo resmi SIMPEG dan judul.
+      - Header banner atas dengan lengkungan organik bernuansa warna Attin Smartschool System
+        (Royal Navy var(--primary)) memuat logo resmi dan judul.
       - Kartu putih rounded-t-[32px] yang bertumpuk (-mt-4) memuat kolom input
         bergaya soft pill (#F3F5FC), tombol pill rounded-full solid var(--primary),
         serta atribusi developer di bagian bawah.
@@ -239,22 +239,22 @@ function Spinner({ className = 'h-4 w-4' }) {
 /* -------------------------------------------------------------------------- */
 function DesktopVisualShowcase() {
   return (
-    <div className="relative w-full h-full flex flex-col justify-between p-8 xl:p-10 select-none">
-      {/* 1. Header Identitas: Logo Diperbesar & Teks SIMPEG Murni */}
-      <div className="relative z-20 flex items-center gap-3.5">
-        <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-200/95 border border-primary-border dark:border-white/15 p-2 shadow-md flex items-center justify-center shrink-0">
+    <div className="relative w-full h-full flex flex-col justify-between p-8 xl:p-9 select-none">
+      {/* 1. Header Identitas: Logo & Teks Attin Smartschool System (aman di dalam bidang putih) */}
+      <div className="relative z-20 flex items-center gap-3 max-w-[270px] xl:max-w-[285px]">
+        <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-200/95 border border-primary-border dark:border-white/15 p-2 shadow-md flex items-center justify-center shrink-0">
           <img
             src="/icons/logo-simpeg.png"
-            alt="Logo SIMPEG"
+            alt="Logo Attin Smartschool System"
             className="w-full h-full object-contain"
           />
         </div>
-        <div className="min-w-0">
-          <h2 className="text-2xl sm:text-[28px] font-black tracking-tight text-primary dark:text-white leading-none">
-            SIMPEG
+        <div className="min-w-0 flex-1">
+          <h2 className="text-[15px] xl:text-[16px] font-black tracking-tight text-primary dark:text-white leading-[1.2] [text-wrap:balance]">
+            Attin Smartschool System
           </h2>
-          <p className="text-[10.5px] sm:text-[11px] font-medium text-primary-muted dark:text-slate-400 leading-snug mt-1 max-w-[170px]">
-            Sistem Informasi<br />Kepegawaian &amp; Presensi
+          <p className="text-[10.5px] font-medium text-primary-muted dark:text-slate-400 leading-snug mt-1 [text-wrap:balance]">
+            Selamat datang di portal Sistem Manajemen Sekolah Terintegrasi
           </p>
         </div>
       </div>
@@ -334,7 +334,7 @@ function DesktopVisualShowcase() {
         <div className="absolute -bottom-2 left-6 z-20 bg-white dark:bg-[#1b2232] border border-primary-border dark:border-slate-700/80 shadow-md rounded-xl px-3 py-1.5 flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-primary" />
           <span className="text-[10px] font-bold text-primary dark:text-slate-200">
-            Portal Terintegrasi Presensi Pegawai
+            Portal Cerdas Terintegrasi
           </span>
         </div>
       </div>
@@ -542,8 +542,8 @@ function DesktopLoginForm({
               </>
             ) : (
               <>
-                <span>Masuk ke SIMPEG</span>
-                <span className="material-symbols-outlined text-[17px]">arrow_forward</span>
+                <span className="text-[12.5px] sm:text-[13px] leading-tight">Masuk</span>
+                <span className="material-symbols-outlined text-[17px] shrink-0">arrow_forward</span>
               </>
             )}
           </button>
@@ -735,7 +735,7 @@ function MobileLoginForm({
             type="submit"
             disabled={isAuthenticating || isNavigating || lockRemaining > 0}
             className={[
-              'w-full h-12 rounded-full font-bold text-sm text-white',
+              'w-full min-h-12 py-2.5 px-4 rounded-full font-bold text-[12.5px] sm:text-[13.5px] leading-tight text-center text-white',
               'bg-primary dark:bg-[var(--primary-solid)] hover:bg-primary-strong dark:hover:brightness-110 active:scale-[0.98]',
               'shadow-lg shadow-black/15 dark:shadow-black/45 transition-all duration-200',
               'flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed',
@@ -753,8 +753,8 @@ function MobileLoginForm({
               </>
             ) : (
               <>
-                <span>Masuk ke SIMPEG</span>
-                <span className="material-symbols-outlined text-[17px]">arrow_forward</span>
+                <span>Masuk</span>
+                <span className="material-symbols-outlined text-[17px] shrink-0">arrow_forward</span>
               </>
             )}
           </button>
@@ -803,9 +803,9 @@ function LoginPage() {
           >
             <path
               d="M 0,0
-                 L 360,0
-                 C 360,0 385,60 410,120
-                 C 435,180 460,230 465,300
+                 L 395,0
+                 C 395,0 415,60 432,120
+                 C 448,180 462,230 465,300
                  C 470,370 440,430 415,490
                  C 390,550 365,600 365,600
                  L 0,600 Z"
@@ -832,7 +832,7 @@ function LoginPage() {
       <div className="flex lg:hidden flex-col items-center justify-center w-full max-w-[380px] sm:max-w-[400px] mx-auto anim-simpeg-appear my-auto">
         {/* Card Container Sesuai Referensi 2 */}
         <div className="w-full rounded-[36px] overflow-hidden shadow-2xl dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.8)] bg-white dark:bg-[#11151f] border border-slate-100 dark:border-slate-800 flex flex-col transition-colors">
-          {/* Header Banner Atas dengan Lengkungan Organik & Warna SIMPEG */}
+          {/* Header Banner Atas dengan Lengkungan Organik & Warna Utama */}
           <div className="relative sp-login-mobile-hero pt-7 pb-9 px-6 text-center overflow-hidden transition-colors">
             {/* Latar Belakang Lengkungan Organik Abstrak Sesuai Referensi 2 */}
             <div className="absolute -top-10 -left-10 w-36 h-36 rounded-full bg-white/10 dark:bg-primary/10 blur-xl pointer-events-none" />
@@ -840,20 +840,20 @@ function LoginPage() {
             <div className="absolute top-2 right-4 w-20 h-20 rounded-full bg-white/5 pointer-events-none" />
             <div className="absolute -bottom-6 left-1/4 w-24 h-24 rounded-full bg-primary-soft/10 pointer-events-none" />
 
-            {/* Logo Resmi SIMPEG & Judul Utama */}
+            {/* Logo Resmi & Judul Utama */}
             <div className="relative z-10 flex flex-col items-center">
               <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-200/95 p-2 shadow-lg mb-2.5 flex items-center justify-center transition-colors">
                 <img
                   src="/icons/logo-simpeg.png"
-                  alt="Logo SIMPEG"
+                  alt="Logo Attin Smartschool System"
                   className="w-full h-full object-contain"
                 />
               </div>
-              <h1 className="text-2xl font-black text-white tracking-tight leading-none">
-                SIMPEG
+              <h1 className="text-[18px] sm:text-[20px] font-black text-white tracking-tight leading-[1.2] [text-wrap:balance] max-w-[260px]">
+                Attin Smartschool System
               </h1>
-              <p className="text-[11px] font-medium text-white/80 dark:text-slate-400 mt-1 max-w-[220px]">
-                Sistem Informasi Kepegawaian &amp; Presensi
+              <p className="text-[11px] font-medium text-white/85 dark:text-slate-400 mt-1.5 max-w-[260px] leading-snug [text-wrap:balance]">
+                Selamat datang di Sistem Manajemen Sekolah Terintegrasi
               </p>
             </div>
           </div>

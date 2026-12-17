@@ -513,7 +513,7 @@ function MobileKehadiranSiswaPage() {
                   onClick={() => setMode('homeroom_daily')}
                   className={`py-2 px-2.5 rounded-xl text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] ${
                     mode === 'homeroom_daily'
-                      ? 'bg-[#323d8f] text-white shadow-xs'
+                      ? 'bg-[var(--sp-min-navy)] text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -525,7 +525,7 @@ function MobileKehadiranSiswaPage() {
                   onClick={() => setMode('subject')}
                   className={`py-2 px-2.5 rounded-xl text-[11.5px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] ${
                     mode === 'subject'
-                      ? 'bg-[#323d8f] text-white shadow-xs'
+                      ? 'bg-[var(--sp-min-navy)] text-white shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -663,7 +663,7 @@ function MobileKehadiranSiswaPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <Card className="p-3.5">
                     <span className="text-[11px] font-medium text-muted-foreground">Kehadiran Rata-rata Unit</span>
-                    <p className="text-2xl font-bold text-[#323d8f] dark:text-blue-300 tabular-nums mt-0.5">
+                    <p className="text-2xl font-bold text-primary tabular-nums mt-0.5">
                       {monitoringSummary.totals.unitAttendancePct}%
                     </p>
                     <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -676,19 +676,19 @@ function MobileKehadiranSiswaPage() {
                     </span>
                     <div className="grid grid-cols-4 gap-1 mt-1.5 text-center tabular-nums">
                       <div>
-                        <p className="text-[10px] text-emerald-700 font-semibold">H</p>
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">H</p>
                         <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Hadir}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-amber-700 font-semibold">S</p>
+                        <p className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">S</p>
                         <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Sakit}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-blue-700 font-semibold">I</p>
+                        <p className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold">I</p>
                         <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Izin}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-rose-700 font-semibold">A</p>
+                        <p className="text-[10px] text-rose-700 dark:text-rose-300 font-semibold">A</p>
                         <p className="text-sm font-bold text-foreground">{monitoringSummary.totals.Alpa}</p>
                       </div>
                     </div>
@@ -729,7 +729,7 @@ function MobileKehadiranSiswaPage() {
                                 : 'Belum Ada Absensi'}
                             </span>
                             {clsSum.totalRecorded > 0 && (
-                              <span className="text-[11px] font-bold text-[#323d8f] dark:text-blue-300 tabular-nums">
+                              <span className="text-[11px] font-bold text-primary tabular-nums">
                                 Hadir {clsSum.attendancePct}%
                               </span>
                             )}
@@ -1234,7 +1234,7 @@ function MobileKehadiranSiswaPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <Card className="p-3.5">
                     <span className="text-[11px] font-medium text-muted-foreground">Rata-rata Kehadiran</span>
-                    <p className="text-2xl font-bold text-[#323d8f] dark:text-blue-300 tabular-nums mt-0.5">
+                    <p className="text-2xl font-bold text-primary tabular-nums mt-0.5">
                       {recap.totals.classAttendancePct}%
                     </p>
                     <span className="text-[11px] text-muted-foreground tabular-nums">
@@ -1245,19 +1245,19 @@ function MobileKehadiranSiswaPage() {
                     <span className="text-[11px] font-medium text-muted-foreground">Akumulasi Kelas</span>
                     <div className="grid grid-cols-4 gap-1 mt-1.5 text-center tabular-nums">
                       <div>
-                        <p className="text-[10px] text-emerald-700 font-semibold">H</p>
+                        <p className="text-[10px] text-emerald-700 dark:text-emerald-300 font-semibold">H</p>
                         <p className="text-sm font-bold text-foreground">{recap.totals.Hadir}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-amber-700 font-semibold">S</p>
+                        <p className="text-[10px] text-amber-700 dark:text-amber-300 font-semibold">S</p>
                         <p className="text-sm font-bold text-foreground">{recap.totals.Sakit}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-blue-700 font-semibold">I</p>
+                        <p className="text-[10px] text-blue-700 dark:text-blue-300 font-semibold">I</p>
                         <p className="text-sm font-bold text-foreground">{recap.totals.Izin}</p>
                       </div>
                       <div>
-                        <p className="text-[10px] text-rose-700 font-semibold">A</p>
+                        <p className="text-[10px] text-rose-700 dark:text-rose-300 font-semibold">A</p>
                         <p className="text-sm font-bold text-foreground">{recap.totals.Alpa}</p>
                       </div>
                     </div>
@@ -1284,7 +1284,7 @@ function MobileKehadiranSiswaPage() {
                   >
                     <Icon
                       name="description"
-                      className={`text-[15px] ${previewFormat === 'word' ? 'text-white' : 'text-[#323d8f] dark:text-blue-300'}`}
+                      className={`text-[15px] ${previewFormat === 'word' ? 'text-white' : 'text-primary'}`}
                     />
                     <span>Word</span>
                   </Button>

@@ -1,5 +1,5 @@
 /**
- * Helper tata letak resmi Dokumen SIMPEG (PDF & Word):
+ * Helper tata letak resmi Dokumen Attin Smartschool System (PDF & Word):
  * - Kop Surat resmi berlogo/insignia + garis ganda hitam
  * - Kotak metadata informasi netral
  * - Gaya tabel formal (abu-abu lembut & teks hitam tegas, bebas blok biru pekat)

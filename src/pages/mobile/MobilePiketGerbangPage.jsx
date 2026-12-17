@@ -503,7 +503,7 @@ function MobilePiketGerbangPage() {
     <div className="sp-page pb-6">
       <div className="px-4 pt-3 flex flex-col gap-3.5">
         {/* Header Ringkas */}
-        <section className="rounded-3xl bg-[#323d8f] text-white p-4 shadow-md flex items-center justify-between gap-2">
+        <section className="rounded-3xl bg-[var(--primary-solid)] dark:border dark:border-white/15 text-white p-4 shadow-md flex items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[11px] text-white/80 font-medium">Piket Gerbang Sekolah</span>
@@ -537,7 +537,7 @@ function MobilePiketGerbangPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={`min-h-[42px] py-1.5 px-1.5 rounded-xl text-[11px] font-semibold flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                tab === t.id ? 'bg-[#323d8f] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                tab === t.id ? 'bg-[var(--sp-min-navy)] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Icon name={t.icon} className="text-[16px]" />
@@ -562,7 +562,7 @@ function MobilePiketGerbangPage() {
                       : 'Tidak Ada Jadwal Piket Hari Ini'}
                   </h2>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-mono text-[11.5px] font-bold shrink-0 tabular-nums">
+                <span className="px-2.5 py-1 rounded-full bg-primary/10 dark:bg-primary/15 text-primary font-mono text-[11.5px] font-bold shrink-0 tabular-nums">
                   {zonedNow.jamPendek} WIB
                 </span>
               </div>
@@ -687,7 +687,7 @@ function MobilePiketGerbangPage() {
                         onClick={handleGateCheckIn}
                         className={`min-h-[48px] w-full rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
                           isGeoReady && !submittingPresence
-                            ? 'bg-[#323d8f] hover:bg-[#273075] text-white shadow-md cursor-pointer active:scale-[0.99]'
+                            ? 'bg-[var(--sp-min-navy)] hover:bg-primary-hover text-white shadow-md cursor-pointer active:scale-[0.99]'
                             : 'bg-muted text-muted-foreground border border-border cursor-not-allowed'
                         }`}
                       >
@@ -727,7 +727,7 @@ function MobilePiketGerbangPage() {
                   <h3 className="text-xs font-bold text-foreground">
                     Pantauan Kehadiran Piket Hari Ini ({todayPeers.length})
                   </h3>
-                  <span className="text-[11px] font-semibold text-[#323d8f] dark:text-primary">
+                  <span className="text-[11px] font-semibold text-primary">
                     Batas {GATE_DUTY_CUTOFF_TIME} WIB
                   </span>
                 </div>
@@ -879,7 +879,7 @@ function MobilePiketGerbangPage() {
                   />
                 </div>
 
-                <button type="submit" className="min-h-[46px] rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
+                <button type="submit" className="min-h-[46px] rounded-xl bg-[var(--sp-min-navy)] text-white font-bold cursor-pointer">
                   Simpan Catatan Kejadian (Opsional)
                 </button>
               </form>
@@ -933,7 +933,7 @@ function MobilePiketGerbangPage() {
                   type="button"
                   onClick={() => setRecapScope('unit')}
                   className={`min-h-[40px] rounded-xl text-xs font-bold cursor-pointer ${
-                    recapScope === 'unit' ? 'bg-[#323d8f] text-white' : 'text-muted-foreground'
+                    recapScope === 'unit' ? 'bg-[var(--sp-min-navy)] text-white' : 'text-muted-foreground'
                   }`}
                 >
                   Rekap Unit (Kepsek/Wakasek)
@@ -942,7 +942,7 @@ function MobilePiketGerbangPage() {
                   type="button"
                   onClick={() => setRecapScope('saya')}
                   className={`min-h-[40px] rounded-xl text-xs font-bold cursor-pointer ${
-                    recapScope === 'saya' ? 'bg-[#323d8f] text-white' : 'text-muted-foreground'
+                    recapScope === 'saya' ? 'bg-[var(--sp-min-navy)] text-white' : 'text-muted-foreground'
                   }`}
                 >
                   Rekap Piket Saya
@@ -960,7 +960,7 @@ function MobilePiketGerbangPage() {
                     onClick={() => setPeriodType(p.value)}
                     className={`min-h-[38px] rounded-xl border text-[11px] font-bold cursor-pointer ${
                       periodType === p.value
-                        ? 'bg-[#323d8f] border-[#323d8f] text-white'
+                        ? 'bg-[var(--sp-min-navy)] border-[var(--sp-min-navy)] dark:border-primary/60 text-white'
                         : 'bg-background border-input text-foreground'
                     }`}
                   >
@@ -1041,7 +1041,7 @@ function MobilePiketGerbangPage() {
                       type="checkbox"
                       checked={includeIncidentLogsPdf}
                       onChange={(e) => setIncludeIncidentLogsPdf(e.target.checked)}
-                      className="w-4 h-4 accent-[#323d8f]"
+                      className="w-4 h-4 accent-primary"
                     />
                     <span>Sertakan lampiran catatan kejadian gerbang (opsional) di PDF</span>
                   </label>
@@ -1058,23 +1058,23 @@ function MobilePiketGerbangPage() {
                     <strong className="text-base font-bold text-foreground tabular-nums">{personalRecap.totals.totalRequired}</strong>
                   </div>
                   <div className="sp-card p-2.5 text-center">
-                    <span className="text-[10px] text-emerald-600 block">Hadir</span>
-                    <strong className="text-base font-bold text-emerald-600 tabular-nums">{personalRecap.totals.totalHadir}</strong>
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">Hadir</span>
+                    <strong className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{personalRecap.totals.totalHadir}</strong>
                   </div>
                   <div className="sp-card p-2.5 text-center">
-                    <span className="text-[10px] text-rose-600 block">Tdk Hadir</span>
-                    <strong className="text-base font-bold text-rose-600 tabular-nums">{personalRecap.totals.totalAbsent}</strong>
+                    <span className="text-[10px] text-rose-600 dark:text-rose-400 block">Tdk Hadir</span>
+                    <strong className="text-base font-bold text-rose-600 dark:text-rose-400 tabular-nums">{personalRecap.totals.totalAbsent}</strong>
                   </div>
                   <div className="sp-card p-2.5 text-center">
-                    <span className="text-[10px] text-[#323d8f] block">Capaian</span>
-                    <strong className="text-base font-bold text-[#323d8f] dark:text-primary tabular-nums">{personalRecap.totals.compliancePct}%</strong>
+                    <span className="text-[10px] text-primary block">Capaian</span>
+                    <strong className="text-base font-bold text-primary tabular-nums">{personalRecap.totals.compliancePct}%</strong>
                   </div>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleDownloadPersonalPdf}
-                  className="min-h-[48px] w-full rounded-2xl bg-[#323d8f] hover:bg-[#273075] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                  className="min-h-[48px] w-full rounded-2xl bg-[var(--sp-min-navy)] hover:bg-primary-hover text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                 >
                   <Icon name="picture_as_pdf" className="text-[18px]" />
                   <span>Unduh PDF Rekap Piket Saya</span>
@@ -1122,16 +1122,16 @@ function MobilePiketGerbangPage() {
                       <strong className="text-base font-bold text-foreground tabular-nums">{unitRecap.totals.totalRequired}</strong>
                     </div>
                     <div className="sp-card p-2.5 text-center">
-                      <span className="text-[10px] text-emerald-600 block">Hadir</span>
-                      <strong className="text-base font-bold text-emerald-600 tabular-nums">{unitRecap.totals.totalHadir}</strong>
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block">Hadir</span>
+                      <strong className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">{unitRecap.totals.totalHadir}</strong>
                     </div>
                     <div className="sp-card p-2.5 text-center">
-                      <span className="text-[10px] text-rose-600 block">Tdk Hadir</span>
-                      <strong className="text-base font-bold text-rose-600 tabular-nums">{unitRecap.totals.totalAbsent}</strong>
+                      <span className="text-[10px] text-rose-600 dark:text-rose-400 block">Tdk Hadir</span>
+                      <strong className="text-base font-bold text-rose-600 dark:text-rose-400 tabular-nums">{unitRecap.totals.totalAbsent}</strong>
                     </div>
                     <div className="sp-card p-2.5 text-center">
-                      <span className="text-[10px] text-[#323d8f] block">Kepatuhan</span>
-                      <strong className="text-base font-bold text-[#323d8f] dark:text-primary tabular-nums">{unitRecap.totals.compliancePct}%</strong>
+                      <span className="text-[10px] text-primary block">Kepatuhan</span>
+                      <strong className="text-base font-bold text-primary tabular-nums">{unitRecap.totals.compliancePct}%</strong>
                     </div>
                   </div>
 
@@ -1139,7 +1139,7 @@ function MobilePiketGerbangPage() {
                     <button
                       type="button"
                       onClick={handleDownloadUnitPdf}
-                      className="min-h-[46px] rounded-2xl bg-[#323d8f] hover:bg-[#273075] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                      className="min-h-[46px] rounded-2xl bg-[var(--sp-min-navy)] hover:bg-primary-hover text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                     >
                       <Icon name="picture_as_pdf" className="text-[18px]" />
                       <span>Unduh PDF Resmi</span>
@@ -1245,7 +1245,7 @@ function MobilePiketGerbangPage() {
                     <button
                       type="button"
                       onClick={() => setShowScheduleForm((v) => !v)}
-                      className="min-h-[38px] px-3 rounded-xl bg-[#323d8f] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                      className="min-h-[38px] px-3 rounded-xl bg-[var(--sp-min-navy)] text-white text-[11px] font-bold shrink-0 cursor-pointer"
                     >
                       {showScheduleForm ? 'Tutup' : '+ Bagi Jadwal'}
                     </button>
@@ -1274,7 +1274,7 @@ function MobilePiketGerbangPage() {
                           <label className="font-semibold text-foreground">Pilih Hari ({schDays.length} hari/minggu)</label>
                           <div className="flex gap-1">
                             <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5])} className="px-2 py-0.5 rounded bg-muted text-[10px] font-semibold cursor-pointer">Sen–Jum</button>
-                            <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5, 6])} className="px-2 py-0.5 rounded bg-[#323d8f]/10 text-[#323d8f] text-[10px] font-semibold cursor-pointer">Sen–Sab</button>
+                            <button type="button" onClick={() => setSchDays([1, 2, 3, 4, 5, 6])} className="px-2 py-0.5 rounded bg-primary/10 dark:bg-primary/15 text-primary text-[10px] font-semibold cursor-pointer">Sen–Sab</button>
                           </div>
                         </div>
                         <div className="grid grid-cols-3 gap-1.5">
@@ -1286,7 +1286,7 @@ function MobilePiketGerbangPage() {
                                 type="button"
                                 onClick={() => toggleDay(d.value)}
                                 className={`min-h-[38px] rounded-xl border text-[11px] font-semibold cursor-pointer ${
-                                  active ? 'bg-[#323d8f] border-[#323d8f] text-white' : 'bg-background border-input text-foreground'
+                                  active ? 'bg-[var(--sp-min-navy)] border-[var(--sp-min-navy)] dark:border-primary/60 text-white' : 'bg-background border-input text-foreground'
                                 }`}
                               >
                                 {d.label}
@@ -1321,7 +1321,7 @@ function MobilePiketGerbangPage() {
                         className="w-full min-h-[40px] px-3 rounded-xl border border-input bg-background"
                       />
 
-                      <button type="submit" className="min-h-[44px] rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
+                      <button type="submit" className="min-h-[44px] rounded-xl bg-[var(--sp-min-navy)] text-white font-bold cursor-pointer">
                         Simpan Jadwal ({schDays.length} Hari/Minggu)
                       </button>
                     </form>
@@ -1353,7 +1353,7 @@ function MobilePiketGerbangPage() {
                           type="checkbox"
                           checked={cfgUseCustomLoc}
                           onChange={(e) => setCfgUseCustomLoc(e.target.checked)}
-                          className="w-4 h-4 accent-[#323d8f]"
+                          className="w-4 h-4 accent-primary"
                         />
                         <span>Gunakan titik koordinat khusus Pos Gerbang</span>
                       </label>
@@ -1388,7 +1388,7 @@ function MobilePiketGerbangPage() {
                             <button
                               type="button"
                               onClick={handleUseCurrentGpsForGate}
-                              className="min-h-[40px] px-2.5 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-bold text-[11px] cursor-pointer"
+                              className="min-h-[40px] px-2.5 rounded-xl bg-primary/10 dark:bg-primary/15 text-primary font-bold text-[11px] cursor-pointer"
                             >
                               Ambil GPS Saat Ini
                             </button>
@@ -1423,7 +1423,7 @@ function MobilePiketGerbangPage() {
                                       checked ? prev.filter((id) => id !== Number(s.id)) : [...prev, Number(s.id)],
                                     )
                                   }
-                                  className="w-4 h-4 accent-[#323d8f]"
+                                  className="w-4 h-4 accent-primary"
                                 />
                                 <span className="truncate">{s.name} — <span className="text-muted-foreground">{s.role}</span></span>
                               </label>
@@ -1432,7 +1432,7 @@ function MobilePiketGerbangPage() {
                         </div>
                       </div>
 
-                      <button type="submit" className="min-h-[44px] rounded-xl bg-[#323d8f] text-white font-bold cursor-pointer">
+                      <button type="submit" className="min-h-[44px] rounded-xl bg-[var(--sp-min-navy)] text-white font-bold cursor-pointer">
                         Simpan Pengaturan Piket
                       </button>
                     </form>
@@ -1454,7 +1454,7 @@ function MobilePiketGerbangPage() {
                           {entry.items.map((i) => i.dayName).join(', ')}
                         </p>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full bg-[#323d8f]/10 text-[#323d8f] dark:text-primary text-[10.5px] font-bold shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-primary/10 dark:bg-primary/15 text-primary text-[10.5px] font-bold shrink-0">
                         {entry.items.length}x / mgg
                       </span>
                     </div>
@@ -1475,12 +1475,12 @@ function MobilePiketGerbangPage() {
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground">{g.dayName} • Shift {g.shiftName}</p>
                       {canManage && (
-                        <p className="text-[11px] font-semibold text-[#323d8f] dark:text-primary truncate">{g.staffName}</p>
+                        <p className="text-[11px] font-semibold text-primary truncate">{g.staffName}</p>
                       )}
                       <p className="text-[11px] text-muted-foreground">{g.notes || 'Penjagaan gerbang sekolah'}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="px-2.5 py-1 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-mono text-[11px] font-bold">
+                      <span className="px-2.5 py-1 rounded-xl bg-primary/10 dark:bg-primary/15 text-primary font-mono text-[11px] font-bold">
                         {String(g.startTime).slice(0, 5)}–{String(g.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)}
                       </span>
                       {canManage && (

@@ -19,7 +19,7 @@ class MobileErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error('[SIMPEG Mobile] render gagal:', error, info?.componentStack)
+    console.error('[Attin Smartschool System Mobile] render gagal:', error, info?.componentStack)
   }
 
   render() {

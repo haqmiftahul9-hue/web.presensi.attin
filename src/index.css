@@ -103,15 +103,15 @@
 
   .dark {
     color-scheme: dark;
-    --background: #090c12;
-    --background-rgb: 9 12 18;
+    --background: #080b11;
+    --background-rgb: 8 11 17;
     --foreground: #f1f5f9;
     --foreground-rgb: 241 245 249;
-    --card: #11151f;
-    --card-rgb: 17 21 31;
+    --card: #141925;
+    --card-rgb: 20 25 37;
     --card-foreground: #f1f5f9;
-    --popover: #171c28;
-    --popover-rgb: 23 28 40;
+    --popover: #1b2234;
+    --popover-rgb: 27 34 52;
     --popover-foreground: #f1f5f9;
     --primary: #7e92f2;
     --primary-rgb: 126 146 242;
@@ -119,34 +119,34 @@
     --primary-solid-rgb: 16 31 106;
     --primary-foreground: #ffffff;
     --primary-foreground-rgb: 255 255 255;
-    --primary-soft: #141c3d;
-    --primary-soft-rgb: 20 28 61;
-    --primary-border: #243166;
-    --primary-border-rgb: 36 49 102;
+    --primary-soft: #162148;
+    --primary-soft-rgb: 22 33 72;
+    --primary-border: #33478a;
+    --primary-border-rgb: 51 71 138;
     --primary-muted: #a5b4fc;
     --primary-muted-rgb: 165 180 252;
     --primary-strong: #0b164d;
     --primary-strong-rgb: 11 22 77;
-    --secondary: #171c28;
-    --secondary-rgb: 23 28 40;
+    --secondary: #1b2234;
+    --secondary-rgb: 27 34 52;
     --secondary-foreground: #e2e8f0;
     --secondary-foreground-rgb: 226 232 240;
-    --muted: #151b28;
-    --muted-rgb: 21 27 40;
+    --muted: #1a2132;
+    --muted-rgb: 26 33 50;
     --muted-foreground: #94a3b8;
     --muted-foreground-rgb: 148 163 184;
-    --accent: #1a2234;
-    --accent-rgb: 26 34 52;
+    --accent: #1e273d;
+    --accent-rgb: 30 39 61;
     --accent-foreground: #f1f5f9;
     --accent-foreground-rgb: 241 245 249;
     --destructive: #ef4444;
     --destructive-rgb: 239 68 68;
     --destructive-foreground: #ffffff;
     --destructive-foreground-rgb: 255 255 255;
-    --border: #1f2636;
-    --border-rgb: 31 38 54;
-    --input: #2a3346;
-    --input-rgb: 42 51 70;
+    --border: #2d3852;
+    --border-rgb: 45 56 82;
+    --input: #3a4869;
+    --input-rgb: 58 72 105;
     --ring: #818cf8;
     --ring-rgb: 129 140 248;
     --chart-1: #818cf8;
@@ -166,14 +166,14 @@
     --sidebar-accent-rgb: 23 31 51;
     --sidebar-accent-foreground: #f8fafc;
     --sidebar-accent-foreground-rgb: 248 250 252;
-    --sidebar-border: #1f2636;
-    --sidebar-border-rgb: 31 38 54;
+    --sidebar-border: #29334d;
+    --sidebar-border-rgb: 41 51 77;
     --sidebar-ring: #818cf8;
     --sidebar-ring-rgb: 129 140 248;
-    --sp-surface-rgb: 17 21 31;
-    --sp-surface-sunken-rgb: 13 17 26;
-    --sp-surface-container-rgb: 23 28 40;
-    --sp-surface-container-high-rgb: 29 36 51;
+    --sp-surface-rgb: 20 25 37;
+    --sp-surface-sunken-rgb: 15 20 30;
+    --sp-surface-container-rgb: 25 32 48;
+    --sp-surface-container-high-rgb: 32 41 61;
     --sp-ink-rgb: 241 245 249;
     --font-sans: Inter, sans-serif;
     --font-serif: Source Serif 4, serif;
@@ -770,15 +770,16 @@ main > :last-child {
   width: 100%;
   box-sizing: border-box;
   background: var(--sp-surface, #ffffff);
-  border-radius: 24px;
-  box-shadow: 0 4px 20px -6px rgba(16, 31, 106, 0.05), 0 1px 2px 0 rgba(16, 31, 106, 0.03);
+  border-radius: 20px;
+  box-shadow: 0 2px 10px -4px rgba(16, 31, 106, 0.035), 0 1px 2px 0 rgba(16, 31, 106, 0.02);
   border: 1px solid var(--sp-min-line, #e4e8f4);
   padding-inline: var(--mobile-card-pad-inline);
 }
 
 .dark .sp-card {
-  background: var(--sp-surface, #111622);
-  border-color: var(--sp-min-line, #1e2738);
+  background: var(--sp-surface, #141925);
+  border-color: var(--sp-min-line, #2d3852);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 20px -10px rgba(0, 0, 0, 0.6);
 }
 
 /* Permukaan Bento Soft Royal Ice (harmonisasi #101f6a) */
@@ -799,25 +800,26 @@ main > :last-child {
 /* Sub-kotak putih bersih di dalam Bento Ice */
 .sp-bento-tile {
   background: var(--sp-min-ice-tile, #ffffff);
-  border-radius: 18px;
-  border: 1px solid rgba(206, 215, 243, 0.7);
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--sp-min-ice-border, #ced7f3) 75%, transparent);
 }
 
 .dark .sp-bento-tile {
-  background: var(--sp-min-ice-tile, rgba(17, 21, 31, 0.92));
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--sp-min-ice-tile, rgba(20, 25, 37, 0.94));
+  border-color: color-mix(in srgb, var(--primary) 26%, rgba(255, 255, 255, 0.14));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 /* Sub-kotak netral halus di dalam kartu putih */
 .sp-subtle-tile {
   background: var(--sp-min-muted, #f1f3fa);
-  border-radius: 16px;
+  border-radius: 12px;
   border: 1px solid var(--sp-min-line, #e4e8f4);
 }
 
 .dark .sp-subtle-tile {
-  background: var(--sp-min-muted, #151b28);
-  border-color: var(--sp-min-line, #1f2636);
+  background: var(--sp-min-muted, #1a2132);
+  border-color: var(--sp-min-line, #2d3852);
 }
 
 /* Tombol ikon bulat bersih (acuan lonceng, back, & filter pada referensi) */
@@ -842,9 +844,10 @@ main > :last-child {
 }
 
 .dark .sp-icon-btn {
-  background: var(--card, #111622);
-  border-color: var(--sp-min-line, #1e2738);
+  background: var(--card, #141925);
+  border-color: var(--sp-min-line, #2d3852);
   color: var(--foreground, #f1f5f9);
+  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.55);
 }
 
 /* Kartu yang isinya menempel penuh (baris menu, accordion): padding kartu
@@ -942,7 +945,7 @@ main > :last-child {
 /* ============================================================================
    DESAIN APLIKASI MOBILE (GURU/PEGAWAI)
    ----------------------------------------------------------------------------
-   Prinsipnya: navy SIMPEG sebagai warna identitas, putih dan abu soft sebagai
+   Prinsipnya: navy Attin Smartschool System sebagai warna identitas, putih dan abu soft sebagai
    latar baca, dan bentuk-bentuk dekoratif yang tidak pernah mengurangi
    keterbacaan teks.
 
@@ -1060,42 +1063,42 @@ main > :last-child {
  */
 html.dark,
 html.dark[data-color-theme] {
-  --sp-surface: var(--card, #11151f);
-  --sp-surface-sunken: #151b28;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
-  --sp-min-bg: var(--background, #090c12);
+  --sp-surface: var(--card, #141925);
+  --sp-surface-sunken: #0f141e;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
+  --sp-min-bg: var(--background, #080b11);
   --sp-min-navy: var(--primary-solid, #101f6a);
-  --sp-min-ice: var(--primary-soft, #141c3d);
-  --sp-min-ice-border: var(--primary-border, #243166);
-  --sp-min-ice-tile: color-mix(in srgb, var(--card, #11151f) 92%, #000000);
-  --sp-min-muted: #151b28;
-  --sp-min-line: var(--border, #1f2636);
-  --sp-role-badge: var(--primary-soft, #141c3d);
+  --sp-min-ice: var(--primary-soft, #162148);
+  --sp-min-ice-border: var(--primary-border, #33478a);
+  --sp-min-ice-tile: color-mix(in srgb, var(--card, #141925) 92%, #000000);
+  --sp-min-muted: #1a2132;
+  --sp-min-line: var(--border, #2d3852);
+  --sp-role-badge: var(--primary-soft, #162148);
   --sp-role-badge-text: var(--primary-muted, #a5b4fc);
-  --sp-role-badge-border: var(--primary-border, #243166);
+  --sp-role-badge-border: var(--primary-border, #33478a);
 
   --status-success-rgb: 110 231 183;
   --status-success-solid-rgb: 4 120 87;
-  --status-success-soft-rgb: 16 40 32;
-  --status-success-border-rgb: 30 74 58;
+  --status-success-soft-rgb: 16 42 33;
+  --status-success-border-rgb: 45 112 86;
   --status-success-bright-rgb: 167 243 208;
 
   --status-warning-rgb: 252 211 77;
   --status-warning-solid-rgb: 180 83 9;
-  --status-warning-soft-rgb: 44 33 16;
-  --status-warning-border-rgb: 84 62 26;
+  --status-warning-soft-rgb: 46 34 16;
+  --status-warning-border-rgb: 122 89 35;
   --status-warning-bright-rgb: 253 230 138;
 
   --status-danger-rgb: 253 164 175;
   --status-danger-solid-rgb: 190 18 60;
-  --status-danger-soft-rgb: 48 22 30;
-  --status-danger-border-rgb: 92 40 56;
+  --status-danger-soft-rgb: 50 22 31;
+  --status-danger-border-rgb: 132 54 76;
   --status-danger-bright-rgb: 254 205 211;
 
   --status-info-rgb: 165 180 252;
   --status-info-solid-rgb: 16 31 106;
-  --status-info-soft-rgb: 20 28 61;
-  --status-info-border-rgb: 38 52 108;
+  --status-info-soft-rgb: 22 33 72;
+  --status-info-border-rgb: 55 76 148;
   --status-info-bright-rgb: 199 210 254;
 }
 
@@ -1159,6 +1162,69 @@ html.dark[data-color-theme] {
   -webkit-touch-callout: none;
 }
 
+/* --- Swiss Typography & Framework7/Konsta Scoped Micro-Styles ------------ */
+.sp-swiss-overline {
+  font-size: 10.5px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sp-swiss-metric {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.sp-swiss-kpi {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+
+.sp-swiss-segmented .k-segmented-strong-button-active {
+  background-color: var(--sp-surface, #ffffff);
+  box-shadow: 0 1px 3px rgba(16, 31, 106, 0.08);
+}
+
+.dark .sp-swiss-segmented .k-segmented-strong-button-active {
+  background-color: rgba(15, 23, 42, 0.95);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes sp-f7-skeleton-wave {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.sp-f7-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--sp-min-muted, #f1f3fa) 25%,
+    color-mix(in srgb, var(--sp-min-muted, #f1f3fa) 50%, #ffffff) 50%,
+    var(--sp-min-muted, #f1f3fa) 75%
+  );
+  background-size: 200% 100%;
+  animation: sp-f7-skeleton-wave 1.5s ease-in-out infinite;
+  border-radius: 10px;
+}
+
+.dark .sp-f7-skeleton {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.7) 25%,
+    rgba(51, 65, 85, 0.75) 50%,
+    rgba(30, 41, 59, 0.7) 75%
+  );
+  background-size: 200% 100%;
+}
+
+.sp-mobile-root .hairline-b,
+.sp-mobile-root .hairline-t {
+  position: relative;
+}
+
 @media (pointer: coarse) {
   .sp-mobile-root input,
   .sp-mobile-root select,
@@ -1201,8 +1267,8 @@ html.dark[data-color-theme] {
 }
 
 .dark .sp-glass-bar {
-  background: color-mix(in srgb, var(--sp-min-bg, #090d16) 88%, transparent);
-  border-bottom: 1px solid var(--sp-min-line, #1e2738);
+  background: color-mix(in srgb, var(--sp-min-bg, #080b11) 90%, transparent);
+  border-bottom: 1px solid var(--sp-min-line, #2d3852);
 }
 
 /* --- 3. HERO (Light & Clean Minimalist) -------------------------------- */
@@ -1234,8 +1300,8 @@ html.dark[data-color-theme] {
 }
 
 .dark .sp-float-card {
-  background: var(--sp-surface, #111622);
-  border: 1px solid var(--sp-min-line, #1e2738);
+  background: var(--sp-surface, #141925);
+  border: 1px solid var(--sp-min-line, #2d3852);
 }
 
 /* --- 4. KARTU UTAMA PRESENSI (#101f6a Focal Card) ----------------------- */
@@ -1245,23 +1311,20 @@ html.dark[data-color-theme] {
   isolation: isolate;
   width: 100%;
   box-sizing: border-box;
-  border-radius: 24px;
+  border-radius: 20px;
   color: #ffffff;
   background: var(--sp-min-navy, #101f6a);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 14px 32px -10px rgba(16, 31, 106, 0.36), 0 4px 12px -4px rgba(16, 31, 106, 0.18);
+  box-shadow: 0 12px 26px -10px rgba(16, 31, 106, 0.30), 0 2px 8px -2px rgba(16, 31, 106, 0.14);
   padding: clamp(18px, 4.5vw, 22px);
 }
 
 .sp-hero-card::after {
   content: '';
   position: absolute;
-  right: -40px;
-  top: -50px;
-  width: 190px;
-  height: 190px;
-  border-radius: 9999px;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+  inset: 0;
+  border-radius: inherit;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
   pointer-events: none;
 }
 
@@ -1269,23 +1332,25 @@ html.dark[data-color-theme] {
 .sp-shortcut {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  padding: clamp(14px, 3.5vw, 18px) clamp(12px, 3.5vw, 16px);
-  min-height: 104px;
-  border-radius: 22px;
+  padding: clamp(13px, 3.2vw, 16px);
+  min-height: 102px;
+  border-radius: 16px;
   background: var(--sp-surface, #ffffff);
   border: 1px solid var(--sp-min-line, #e4e8f4);
-  box-shadow: 0 2px 12px -4px rgba(16, 31, 106, 0.04);
+  box-shadow: 0 1px 3px 0 rgba(16, 31, 106, 0.03);
   transition: transform 0.14s cubic-bezier(0.2, 0, 0, 1), border-color 0.14s ease-out, background-color 0.14s ease-out;
 }
 
 .dark .sp-shortcut {
-  background: var(--sp-surface, #111622);
-  border: 1px solid var(--sp-min-line, #1e2738);
+  background: var(--sp-surface, #141925);
+  border: 1px solid var(--sp-min-line, #2d3852);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1300,12 +1365,13 @@ html.dark[data-color-theme] {
 }
 
 .sp-shortcut-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 9999px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 /* Shortcut Grid 3 Kolom Kompak (untuk Card Manajemen Kepsek & Admin Unit) */
@@ -1319,7 +1385,7 @@ html.dark[data-color-theme] {
   box-sizing: border-box;
   padding: 12px 6px;
   min-height: 88px;
-  border-radius: 18px;
+  border-radius: 14px;
   background: var(--sp-min-muted, #f1f3fa);
   border: 1px solid var(--sp-min-line, #e4e8f4);
   box-shadow: none;
@@ -1327,8 +1393,8 @@ html.dark[data-color-theme] {
 }
 
 .dark .sp-shortcut-compact {
-  background: var(--sp-min-muted, #161e2e);
-  border: 1px solid var(--sp-min-line, #1e2738);
+  background: var(--sp-min-muted, #1a2132);
+  border: 1px solid var(--sp-min-line, #2d3852);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1342,9 +1408,9 @@ html.dark[data-color-theme] {
 }
 
 .sp-shortcut-compact-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 9999px;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1372,12 +1438,12 @@ html.dark[data-color-theme] {
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   height: 76px;
   z-index: 50;
-  border-radius: 28px;
-  background: color-mix(in srgb, var(--sp-surface, #ffffff) 98%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--sp-surface, #ffffff) 96%, transparent);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid var(--sp-min-line, #e4e8f4);
-  box-shadow: 0 10px 30px -8px rgba(16, 31, 106, 0.12), 0 2px 6px -2px rgba(16, 31, 106, 0.04);
+  box-shadow: 0 8px 24px -8px rgba(16, 31, 106, 0.14), 0 1px 3px rgba(16, 31, 106, 0.04);
   padding: 6px 8px;
   box-sizing: border-box;
   transform: translateZ(0);
@@ -1386,8 +1452,8 @@ html.dark[data-color-theme] {
 }
 
 .dark .sp-nav-float {
-  background: color-mix(in srgb, var(--sp-surface, #111622) 96%, transparent);
-  border: 1px solid var(--sp-min-line, #1e2738);
+  background: color-mix(in srgb, var(--sp-surface, #141925) 95%, transparent);
+  border: 1px solid var(--sp-min-line, #2d3852);
 }
 
 /* Banner pasang aplikasi. */
@@ -1479,11 +1545,17 @@ html.dark[data-color-theme] {
 .sp-list-card {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 22px;
+  border-radius: 18px;
   background: var(--sp-surface, #ffffff);
   border: 1px solid var(--sp-min-line, #e4e8f4);
-  box-shadow: 0 3px 14px -6px rgba(16, 31, 106, 0.05);
+  box-shadow: 0 2px 8px -4px rgba(16, 31, 106, 0.035);
   padding: var(--mobile-card-pad-block) var(--mobile-card-pad-inline);
+}
+
+.dark .sp-list-card {
+  background: var(--sp-surface, #141925);
+  border-color: var(--sp-min-line, #2d3852);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 6px 20px -10px rgba(0, 0, 0, 0.55);
 }
 
 /* --- 8. ANIMASI HALUS ---------------------------------------------------- */
@@ -1527,14 +1599,14 @@ html.dark[data-color-theme] {
  * lebar, supaya baris menu selalu selebar dan setinggi di 320px maupun 430px. */
 @media (max-width: 374px) {
   .sp-shortcut {
-    min-height: 88px;
-    padding: 12px 10px;
-    gap: 6px;
+    min-height: 92px;
+    padding: 12px;
+    gap: 8px;
   }
 
   .sp-shortcut-icon {
-    width: 42px;
-    height: 42px;
+    width: 34px;
+    height: 34px;
   }
 }
 
@@ -1545,6 +1617,7 @@ html.dark[data-color-theme] {
   .sp-rise,
   .sp-fade,
   .sp-fill,
+  .sp-f7-skeleton,
   .sp-shortcut:active,
   .sp-nav-float-item:active,
   .sp-press:active {
@@ -1775,10 +1848,10 @@ html.dark[data-color-theme] {
   --sp-back-logo: calc(var(--sp-em) * 2.15);
   --sp-back-title: calc(var(--sp-em) * 0.86);
   --sp-qr: calc(var(--sp-em) * 10.2);
-  --sp-qr-label: calc(var(--sp-em) * 0.52);
+  --sp-qr-label: calc(var(--sp-em) * 0.43);
   --sp-qr-label-gap: calc(var(--sp-em) * 0.45);
   --sp-qr-panel-pad: calc(var(--sp-em) * 0.55);
-  --sp-back-pill-w: calc(var(--sp-em) * 11.4);
+  --sp-back-pill-w: calc(var(--sp-em) * 16.5);
   --sp-back-pill-h: calc(var(--sp-em) * 1.28);
   --sp-barcode-w: calc(var(--sp-em) * 18);
   --sp-barcode-h: calc(var(--sp-em) * 3.3);
@@ -1999,29 +2072,37 @@ html.dark[data-color-theme] {
 .dark .sp-list-card,
 .dark .sp-list-card.bg-white {
   background-color: var(--card) !important;
-  border-color: var(--sp-min-line, #1f2636) !important;
-  box-shadow: 0 4px 20px -10px rgba(0, 0, 0, 0.45);
+  border-color: var(--sp-min-line, #2d3852) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+}
+
+.dark .sp-card-head {
+  border-bottom-color: var(--sp-min-line, #2d3852) !important;
+}
+
+.dark .sp-divider {
+  background: var(--sp-min-line, #2d3852) !important;
 }
 
 .dark .sp-card.sp-bento-ice,
 .dark .sp-bento-ice {
   background-color: var(--sp-min-ice) !important;
   border-color: var(--sp-min-ice-border) !important;
-  box-shadow: none !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
 }
 
 .dark .sp-shortcut,
 .dark .sp-shortcut.bg-white {
   background-color: var(--card) !important;
-  border-color: var(--sp-min-line, #1f2636) !important;
-  box-shadow: none;
+  border-color: var(--sp-min-line, #2d3852) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .dark .sp-shortcut-compact,
 .dark .sp-shortcut-compact.bg-white {
-  background-color: var(--sp-min-muted, #151b28) !important;
-  border-color: var(--sp-min-line, #1f2636) !important;
-  box-shadow: none;
+  background-color: var(--sp-min-muted, #1a2132) !important;
+  border-color: var(--sp-min-line, #2d3852) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2035,8 +2116,8 @@ html.dark[data-color-theme] {
   background: color-mix(in srgb, var(--card) 94%, transparent);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--sp-min-line, #1f2636);
-  box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.7);
+  border: 1px solid color-mix(in srgb, var(--sp-min-line, #2d3852) 85%, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .dark .sp-nav-center-btn {
@@ -2066,7 +2147,7 @@ html.dark[data-color-theme] {
 }
 
 .dark .sp-data-row {
-  border-bottom-color: var(--border);
+  border-bottom-color: var(--sp-min-line, var(--border));
 }
 
 /* Universal text & background bridge for elements with static color classes in dark mode */
@@ -2085,6 +2166,7 @@ html.dark[data-color-theme] {
 
 .dark .text-\[\#323d8f\],
 .dark .text-\[\#323D8F\],
+.dark .text-\[\#273075\],
 .dark .text-\[\#101f6a\],
 .dark .text-\[\#101F6A\],
 .dark .text-\[\#283273\] {
@@ -2108,15 +2190,25 @@ html.dark[data-color-theme] {
   border-color: var(--border) !important;
 }
 
-/* Ensure mobile header buttons and inputs cleanly adapt to dark card surfaces */
+/* Ensure mobile elements and inputs cleanly adapt to dark card surfaces */
 .dark .sp-mobile-column a.bg-white:not(.sp-preserve-white),
-.dark .sp-mobile-column button.bg-white:not(.sp-preserve-white) {
+.dark .sp-mobile-column button.bg-white:not(.sp-preserve-white),
+.dark .sp-mobile-column input.bg-white:not(.sp-preserve-white),
+.dark .sp-mobile-column select.bg-white:not(.sp-preserve-white),
+.dark .sp-mobile-column textarea.bg-white:not(.sp-preserve-white) {
   background-color: var(--card) !important;
-  border-color: var(--border) !important;
+  border-color: var(--sp-min-line, var(--border)) !important;
+}
+
+.dark .sp-mobile-column input,
+.dark .sp-mobile-column select,
+.dark .sp-mobile-column textarea {
+  color-scheme: dark;
 }
 
 /* Preserve original logo colors in both light and dark mode */
 .dark img[src*="logo-simpeg.png"],
+.dark img[alt*="Attin Smartschool System" i],
 .dark img[alt*="SIMPEG" i],
 .dark img[alt*="Logo" i] {
   filter: none !important;
@@ -2125,7 +2217,7 @@ html.dark[data-color-theme] {
 /* ============================================================
    SISTEM TEMA WARNA & FONT LENGKAP (AppearanceContext)
    ------------------------------------------------------------
-   - Biru (#101f6a): Warna utama SIMPEG (default).
+   - Biru (#101f6a): Warna utama Attin Smartschool System (default).
    - Hijau (#15803d): Emerald Islami profesional & segar.
    - Rose (#be123c): Merah delima berwibawa & elegan.
    - Amber (#b45309): Emas/bronze hangat & berkelas.
@@ -2135,7 +2227,7 @@ html.dark[data-color-theme] {
    kontras tinggi, teks muted terbaca, dan token mobile/desktop.
    ============================================================ */
 
-/* --- 1. DEFAULT & TEMA BIRU (SIMPEG #101f6a) --- */
+/* --- 1. DEFAULT & TEMA BIRU (Attin Smartschool System #101f6a) --- */
 :root,
 :root[data-color-theme='blue'] {
   --primary: #101f6a;
@@ -2192,15 +2284,15 @@ html.dark[data-color-theme] {
 
 html.dark,
 html.dark[data-color-theme='blue'] {
-  --background: #090c12;
-  --background-rgb: 9 12 18;
+  --background: #080b11;
+  --background-rgb: 8 11 17;
   --foreground: #f1f5f9;
   --foreground-rgb: 241 245 249;
-  --card: #11151f;
-  --card-rgb: 17 21 31;
+  --card: #141925;
+  --card-rgb: 20 25 37;
   --card-foreground: #f1f5f9;
-  --popover: #171c28;
-  --popover-rgb: 23 28 40;
+  --popover: #1b2234;
+  --popover-rgb: 27 34 52;
   --popover-foreground: #f1f5f9;
 
   --primary: #7e92f2;
@@ -2209,23 +2301,23 @@ html.dark[data-color-theme='blue'] {
   --primary-solid-rgb: 16 31 106;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #141c3d;
-  --primary-soft-rgb: 20 28 61;
-  --primary-border: #243166;
-  --primary-border-rgb: 36 49 102;
+  --primary-soft: #162148;
+  --primary-soft-rgb: 22 33 72;
+  --primary-border: #33478a;
+  --primary-border-rgb: 51 71 138;
   --primary-muted: #a5b4fc;
   --primary-muted-rgb: 165 180 252;
   --primary-strong: #0b164d;
   --primary-strong-rgb: 11 22 77;
 
-  --border: #1f2636;
-  --border-rgb: 31 38 54;
-  --input: #2a3346;
-  --input-rgb: 42 51 70;
+  --border: #2d3852;
+  --border-rgb: 45 56 82;
+  --input: #3a4869;
+  --input-rgb: 58 72 105;
   --ring: #7e92f2;
   --ring-rgb: 126 146 242;
-  --accent: #1a2234;
-  --accent-rgb: 26 34 52;
+  --accent: #1e273d;
+  --accent-rgb: 30 39 61;
   --accent-foreground: #f1f5f9;
   --accent-foreground-rgb: 241 245 249;
 
@@ -2243,21 +2335,21 @@ html.dark[data-color-theme='blue'] {
   --sidebar-accent-foreground-rgb: 248 250 252;
   --sidebar-ring: #7e92f2;
   --sidebar-ring-rgb: 126 146 242;
-  --sidebar-border: #1f2636;
-  --sidebar-border-rgb: 31 38 54;
+  --sidebar-border: #29334d;
+  --sidebar-border-rgb: 41 51 77;
 
   --sp-navy: #7e92f2;
   --sp-navy-2: #5b72e6;
   --sp-navy-3: #101f6a;
   --sp-navy-light: #a5b4fc;
   --sp-accent: #7e92f2;
-  --sp-primary-soft: #141c3d;
-  --sp-bg-main: #090c12;
+  --sp-primary-soft: #162148;
+  --sp-bg-main: #080b11;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;
-  --sp-line: #1f2636;
-  --mobile-line: #1f2636;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-line: #2d3852;
+  --mobile-line: #2d3852;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
 }
 
 /* --- 2. TEMA HIJAU (EMERALD ISLAMI) --- */
@@ -2315,15 +2407,15 @@ html.dark[data-color-theme='blue'] {
 }
 
 html.dark[data-color-theme='green'] {
-  --background: #090c12;
-  --background-rgb: 9 12 18;
+  --background: #080b11;
+  --background-rgb: 8 11 17;
   --foreground: #f1f5f9;
   --foreground-rgb: 241 245 249;
-  --card: #11151f;
-  --card-rgb: 17 21 31;
+  --card: #141925;
+  --card-rgb: 20 25 37;
   --card-foreground: #f1f5f9;
-  --popover: #171c28;
-  --popover-rgb: 23 28 40;
+  --popover: #1b2234;
+  --popover-rgb: 27 34 52;
   --popover-foreground: #f1f5f9;
 
   --primary: #34d399;
@@ -2332,23 +2424,23 @@ html.dark[data-color-theme='green'] {
   --primary-solid-rgb: 4 120 87;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #10261e;
-  --primary-soft-rgb: 16 38 30;
-  --primary-border: #1f3f33;
-  --primary-border-rgb: 31 63 51;
+  --primary-soft: #112a21;
+  --primary-soft-rgb: 17 42 33;
+  --primary-border: #2a5946;
+  --primary-border-rgb: 42 89 70;
   --primary-muted: #6ee7b7;
   --primary-muted-rgb: 110 231 183;
   --primary-strong: #064e3b;
   --primary-strong-rgb: 6 78 59;
 
-  --border: #1e2824;
-  --border-rgb: 30 40 36;
-  --input: #273630;
-  --input-rgb: 39 54 48;
+  --border: #283f36;
+  --border-rgb: 40 63 54;
+  --input: #345247;
+  --input-rgb: 52 82 71;
   --ring: #34d399;
   --ring-rgb: 52 211 153;
-  --accent: #142720;
-  --accent-rgb: 20 39 32;
+  --accent: #172d25;
+  --accent-rgb: 23 45 37;
   --accent-foreground: #ecfdf5;
   --accent-foreground-rgb: 236 253 245;
 
@@ -2366,21 +2458,21 @@ html.dark[data-color-theme='green'] {
   --sidebar-accent-foreground-rgb: 236 253 245;
   --sidebar-ring: #34d399;
   --sidebar-ring-rgb: 52 211 153;
-  --sidebar-border: #1e2824;
-  --sidebar-border-rgb: 30 40 36;
+  --sidebar-border: #283f36;
+  --sidebar-border-rgb: 40 63 54;
 
   --sp-navy: #34d399;
   --sp-navy-2: #10b981;
   --sp-navy-3: #059669;
   --sp-navy-light: #6ee7b7;
   --sp-accent: #34d399;
-  --sp-primary-soft: #10261e;
-  --sp-bg-main: #090c12;
+  --sp-primary-soft: #112a21;
+  --sp-bg-main: #080b11;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;
-  --sp-line: #1e2824;
-  --mobile-line: #1e2824;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-line: #283f36;
+  --mobile-line: #283f36;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
 }
 
 /* --- 3. TEMA ROSE (MERAH DELIMA) --- */
@@ -2438,15 +2530,15 @@ html.dark[data-color-theme='green'] {
 }
 
 html.dark[data-color-theme='rose'] {
-  --background: #090c12;
-  --background-rgb: 9 12 18;
+  --background: #080b11;
+  --background-rgb: 8 11 17;
   --foreground: #f1f5f9;
   --foreground-rgb: 241 245 249;
-  --card: #11151f;
-  --card-rgb: 17 21 31;
+  --card: #141925;
+  --card-rgb: 20 25 37;
   --card-foreground: #f1f5f9;
-  --popover: #171c28;
-  --popover-rgb: 23 28 40;
+  --popover: #1b2234;
+  --popover-rgb: 27 34 52;
   --popover-foreground: #f1f5f9;
 
   --primary: #fb7185;
@@ -2455,23 +2547,23 @@ html.dark[data-color-theme='rose'] {
   --primary-solid-rgb: 190 18 60;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #2a131c;
-  --primary-soft-rgb: 42 19 28;
-  --primary-border: #44202e;
-  --primary-border-rgb: 68 32 46;
+  --primary-soft: #2e1520;
+  --primary-soft-rgb: 46 21 32;
+  --primary-border: #632b42;
+  --primary-border-rgb: 99 43 66;
   --primary-muted: #fda4af;
   --primary-muted-rgb: 253 164 175;
   --primary-strong: #881337;
   --primary-strong-rgb: 136 19 55;
 
-  --border: #2a1d24;
-  --border-rgb: 42 29 36;
-  --input: #3b2631;
-  --input-rgb: 59 38 49;
+  --border: #462a37;
+  --border-rgb: 70 42 55;
+  --input: #5a3747;
+  --input-rgb: 90 55 71;
   --ring: #fb7185;
   --ring-rgb: 251 113 133;
-  --accent: #2a151e;
-  --accent-rgb: 42 21 30;
+  --accent: #311923;
+  --accent-rgb: 49 25 35;
   --accent-foreground: #fff1f2;
   --accent-foreground-rgb: 255 241 242;
 
@@ -2489,21 +2581,21 @@ html.dark[data-color-theme='rose'] {
   --sidebar-accent-foreground-rgb: 255 241 242;
   --sidebar-ring: #fb7185;
   --sidebar-ring-rgb: 251 113 133;
-  --sidebar-border: #2a1d24;
-  --sidebar-border-rgb: 42 29 36;
+  --sidebar-border: #462a37;
+  --sidebar-border-rgb: 70 42 55;
 
   --sp-navy: #fb7185;
   --sp-navy-2: #f43f5e;
   --sp-navy-3: #be123c;
   --sp-navy-light: #fda4af;
   --sp-accent: #fb7185;
-  --sp-primary-soft: #2a131c;
-  --sp-bg-main: #090c12;
+  --sp-primary-soft: #2e1520;
+  --sp-bg-main: #080b11;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;
-  --sp-line: #2a1d24;
-  --mobile-line: #2a1d24;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-line: #462a37;
+  --mobile-line: #462a37;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
 }
 
 /* --- 4. TEMA AMBER (EMAS / BRONZE) --- */
@@ -2561,15 +2653,15 @@ html.dark[data-color-theme='rose'] {
 }
 
 html.dark[data-color-theme='amber'] {
-  --background: #090c12;
-  --background-rgb: 9 12 18;
+  --background: #080b11;
+  --background-rgb: 8 11 17;
   --foreground: #f1f5f9;
   --foreground-rgb: 241 245 249;
-  --card: #11151f;
-  --card-rgb: 17 21 31;
+  --card: #141925;
+  --card-rgb: 20 25 37;
   --card-foreground: #f1f5f9;
-  --popover: #171c28;
-  --popover-rgb: 23 28 40;
+  --popover: #1b2234;
+  --popover-rgb: 27 34 52;
   --popover-foreground: #f1f5f9;
 
   --primary: #fbbf24;
@@ -2578,23 +2670,23 @@ html.dark[data-color-theme='amber'] {
   --primary-solid-rgb: 180 83 9;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #261c0f;
-  --primary-soft-rgb: 38 28 15;
-  --primary-border: #3f2f19;
-  --primary-border-rgb: 63 47 25;
+  --primary-soft: #2c2010;
+  --primary-soft-rgb: 44 32 16;
+  --primary-border: #634822;
+  --primary-border-rgb: 99 72 34;
   --primary-muted: #fcd34d;
   --primary-muted-rgb: 252 211 77;
   --primary-strong: #78350f;
   --primary-strong-rgb: 120 53 15;
 
-  --border: #2a241b;
-  --border-rgb: 42 36 27;
-  --input: #3b3224;
-  --input-rgb: 59 50 36;
+  --border: #453824;
+  --border-rgb: 69 56 36;
+  --input: #59492f;
+  --input-rgb: 89 73 47;
   --ring: #fbbf24;
   --ring-rgb: 251 191 36;
-  --accent: #281e10;
-  --accent-rgb: 40 30 16;
+  --accent: #2e2212;
+  --accent-rgb: 46 34 18;
   --accent-foreground: #fffbeb;
   --accent-foreground-rgb: 255 251 235;
 
@@ -2612,21 +2704,21 @@ html.dark[data-color-theme='amber'] {
   --sidebar-accent-foreground-rgb: 255 251 235;
   --sidebar-ring: #fbbf24;
   --sidebar-ring-rgb: 251 191 36;
-  --sidebar-border: #2a241b;
-  --sidebar-border-rgb: 42 36 27;
+  --sidebar-border: #453824;
+  --sidebar-border-rgb: 69 56 36;
 
   --sp-navy: #fbbf24;
   --sp-navy-2: #f59e0b;
   --sp-navy-3: #b45309;
   --sp-navy-light: #fcd34d;
   --sp-accent: #fbbf24;
-  --sp-primary-soft: #261c0f;
-  --sp-bg-main: #090c12;
+  --sp-primary-soft: #2c2010;
+  --sp-bg-main: #080b11;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;
-  --sp-line: #2a241b;
-  --mobile-line: #2a241b;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-line: #453824;
+  --mobile-line: #453824;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
 }
 
 /* --- 5. TEMA UNGU (ROYAL PURPLE) --- */
@@ -2684,15 +2776,15 @@ html.dark[data-color-theme='amber'] {
 }
 
 html.dark[data-color-theme='purple'] {
-  --background: #090c12;
-  --background-rgb: 9 12 18;
+  --background: #080b11;
+  --background-rgb: 8 11 17;
   --foreground: #f1f5f9;
   --foreground-rgb: 241 245 249;
-  --card: #11151f;
-  --card-rgb: 17 21 31;
+  --card: #141925;
+  --card-rgb: 20 25 37;
   --card-foreground: #f1f5f9;
-  --popover: #171c28;
-  --popover-rgb: 23 28 40;
+  --popover: #1b2234;
+  --popover-rgb: 27 34 52;
   --popover-foreground: #f1f5f9;
 
   --primary: #a78bfa;
@@ -2701,23 +2793,23 @@ html.dark[data-color-theme='purple'] {
   --primary-solid-rgb: 109 40 217;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #1d1533;
-  --primary-soft-rgb: 29 21 51;
-  --primary-border: #322554;
-  --primary-border-rgb: 50 37 84;
+  --primary-soft: #21183b;
+  --primary-soft-rgb: 33 24 59;
+  --primary-border: #4b3782;
+  --primary-border-rgb: 75 55 130;
   --primary-muted: #c4b5fd;
   --primary-muted-rgb: 196 181 253;
   --primary-strong: #4c1d95;
   --primary-strong-rgb: 76 29 149;
 
-  --border: #252038;
-  --border-rgb: 37 32 56;
-  --input: #342c4f;
-  --input-rgb: 52 44 79;
+  --border: #372e54;
+  --border-rgb: 55 46 84;
+  --input: #473c6b;
+  --input-rgb: 71 60 107;
   --ring: #a78bfa;
   --ring-rgb: 167 139 250;
-  --accent: #211938;
-  --accent-rgb: 33 25 56;
+  --accent: #251c42;
+  --accent-rgb: 37 28 66;
   --accent-foreground: #f5f3ff;
   --accent-foreground-rgb: 245 243 255;
 
@@ -2735,21 +2827,21 @@ html.dark[data-color-theme='purple'] {
   --sidebar-accent-foreground-rgb: 245 243 255;
   --sidebar-ring: #a78bfa;
   --sidebar-ring-rgb: 167 139 250;
-  --sidebar-border: #252038;
-  --sidebar-border-rgb: 37 32 56;
+  --sidebar-border: #372e54;
+  --sidebar-border-rgb: 55 46 84;
 
   --sp-navy: #a78bfa;
   --sp-navy-2: #8b5cf6;
   --sp-navy-3: #6d28d9;
   --sp-navy-light: #c4b5fd;
   --sp-accent: #a78bfa;
-  --sp-primary-soft: #1d1533;
-  --sp-bg-main: #090c12;
+  --sp-primary-soft: #21183b;
+  --sp-bg-main: #080b11;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;
-  --sp-line: #252038;
-  --mobile-line: #252038;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-line: #372e54;
+  --mobile-line: #372e54;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
 }
 
 /* --- 6. TEMA TEAL (SAMUDRA MODERN) --- */
@@ -2807,15 +2899,15 @@ html.dark[data-color-theme='purple'] {
 }
 
 html.dark[data-color-theme='teal'] {
-  --background: #090c12;
-  --background-rgb: 9 12 18;
+  --background: #080b11;
+  --background-rgb: 8 11 17;
   --foreground: #f1f5f9;
   --foreground-rgb: 241 245 249;
-  --card: #11151f;
-  --card-rgb: 17 21 31;
+  --card: #141925;
+  --card-rgb: 20 25 37;
   --card-foreground: #f1f5f9;
-  --popover: #171c28;
-  --popover-rgb: 23 28 40;
+  --popover: #1b2234;
+  --popover-rgb: 27 34 52;
   --popover-foreground: #f1f5f9;
 
   --primary: #2dd4bf;
@@ -2824,23 +2916,23 @@ html.dark[data-color-theme='teal'] {
   --primary-solid-rgb: 15 118 110;
   --primary-foreground: #ffffff;
   --primary-foreground-rgb: 255 255 255;
-  --primary-soft: #0f2526;
-  --primary-soft-rgb: 15 37 38;
-  --primary-border: #1d3f41;
-  --primary-border-rgb: 29 63 65;
+  --primary-soft: #102b2d;
+  --primary-soft-rgb: 16 43 45;
+  --primary-border: #29595c;
+  --primary-border-rgb: 41 89 92;
   --primary-muted: #5eead4;
   --primary-muted-rgb: 94 234 212;
   --primary-strong: #115e59;
   --primary-strong-rgb: 17 94 89;
 
-  --border: #1b2829;
-  --border-rgb: 27 40 41;
-  --input: #243638;
-  --input-rgb: 36 54 56;
+  --border: #263f42;
+  --border-rgb: 38 63 66;
+  --input: #325357;
+  --input-rgb: 50 83 87;
   --ring: #2dd4bf;
   --ring-rgb: 45 212 191;
-  --accent: #122829;
-  --accent-rgb: 18 40 41;
+  --accent: #142d2f;
+  --accent-rgb: 20 45 47;
   --accent-foreground: #f0fdfa;
   --accent-foreground-rgb: 240 253 250;
 
@@ -2858,21 +2950,21 @@ html.dark[data-color-theme='teal'] {
   --sidebar-accent-foreground-rgb: 240 253 250;
   --sidebar-ring: #2dd4bf;
   --sidebar-ring-rgb: 45 212 191;
-  --sidebar-border: #1b2829;
-  --sidebar-border-rgb: 27 40 41;
+  --sidebar-border: #263f42;
+  --sidebar-border-rgb: 38 63 66;
 
   --sp-navy: #2dd4bf;
   --sp-navy-2: #14b8a6;
   --sp-navy-3: #0f766e;
   --sp-navy-light: #5eead4;
   --sp-accent: #2dd4bf;
-  --sp-primary-soft: #0f2526;
-  --sp-bg-main: #090c12;
+  --sp-primary-soft: #102b2d;
+  --sp-bg-main: #080b11;
   --sp-ink: #f1f5f9;
   --sp-muted: #94a3b8;
-  --sp-line: #1b2829;
-  --mobile-line: #1b2829;
-  --sp-shadow: rgba(0, 0, 0, 0.55);
+  --sp-line: #263f42;
+  --mobile-line: #263f42;
+  --sp-shadow: rgba(0, 0, 0, 0.6);
 }
 
 /* --- FONT THEMES --- */

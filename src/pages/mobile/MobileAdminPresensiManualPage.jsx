@@ -158,7 +158,7 @@ export default function MobileAdminPresensiManualPage() {
     }
   }
 
-  const FIELD = 'w-full min-h-[48px] px-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-[var(--sp-min-navy)] transition-all'
+  const FIELD = 'w-full min-h-[48px] px-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-primary transition-all'
 
   return (
     <div className="sp-page pb-12">
@@ -268,7 +268,7 @@ export default function MobileAdminPresensiManualPage() {
               placeholder="Contoh: Terkendala sinyal GPS / handphone rusak"
               value={keterangan}
               onChange={(e) => setKeterangan(e.target.value)}
-              className="w-full p-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-[var(--sp-min-navy)] resize-none"
+              className="w-full p-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-primary resize-none"
             />
           </div>
 

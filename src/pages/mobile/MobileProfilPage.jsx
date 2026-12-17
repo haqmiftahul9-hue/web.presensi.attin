@@ -235,10 +235,10 @@ function MobileProfilPage() {
   const isLeaderOrAdmin = isSuperadmin || isAdminUnit || isKepsek || isPetugas
 
   const roleBadgeStyle = (() => {
-    if (isSuperadmin) return { label: 'Superadmin', ikon: 'shield_person', kelas: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] border-[var(--sp-min-ice-border)]' }
-    if (isKepsek) return { label: 'Kepala Sekolah', ikon: 'person', kelas: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] border-[var(--sp-min-ice-border)]' }
-    if (isAdminUnit) return { label: 'Admin Unit', ikon: 'admin_panel_settings', kelas: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] border-[var(--sp-min-ice-border)]' }
-    if (isPetugas) return { label: 'Petugas Presensi', ikon: 'qr_code_scanner', kelas: 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] border-[var(--sp-min-ice-border)]' }
+    if (isSuperadmin) return { label: 'Superadmin', ikon: 'shield_person', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
+    if (isKepsek) return { label: 'Kepala Sekolah', ikon: 'person', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
+    if (isAdminUnit) return { label: 'Admin Unit', ikon: 'admin_panel_settings', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
+    if (isPetugas) return { label: 'Petugas Presensi', ikon: 'qr_code_scanner', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
     return { label: staff?.role || 'Guru / Pegawai', ikon: 'school', kelas: 'bg-[var(--sp-min-muted)] text-slate-600 dark:text-slate-300 border-[var(--sp-min-line)]' }
   })()
 
@@ -257,7 +257,7 @@ function MobileProfilPage() {
         <div className="relative z-[1] flex items-center justify-between gap-2">
           <div className="flex flex-col">
             <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-bold tracking-tight">Profil Pegawai</h1>
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">SIMPEG Attin Sumbar</span>
+            <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 truncate">Attin Smartschool System</span>
           </div>
           <span className="px-3 py-1 rounded-full bg-status-success-soft border border-status-success-border font-label-sm text-[11px] text-status-success-text font-semibold flex items-center gap-1">
             <Icon name="verified_user" className="text-[13px]" />
@@ -305,7 +305,7 @@ function MobileProfilPage() {
           </div>
 
           <div className="flex flex-col items-center min-w-0 max-w-full gap-1">
-            <span className="font-headline-sm text-[17px] text-sp-ink dark:text-white font-bold tracking-tight truncate max-w-full">
+            <span className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate max-w-full">
               {isKepsek || isAdminUnit ? leaderDisplayName : getEmployeeGreeting(staff, { unit })}
             </span>
             {roleSalutation && (
@@ -314,7 +314,7 @@ function MobileProfilPage() {
               </span>
             )}
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] leading-[1.2] font-semibold border ${roleBadgeStyle.kelas}`}>
+              <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[8px] text-[10.5px] leading-[1.2] font-bold border ${roleBadgeStyle.kelas}`}>
                 <Icon name={roleBadgeStyle.ikon} className="text-[12px]" />
                 <span>{roleBadgeStyle.label}</span>
               </span>
@@ -323,7 +323,7 @@ function MobileProfilPage() {
               <Icon name="domain" className="text-[13px] text-primary shrink-0" />
               <span className="truncate">{staff.role} • {unit?.nama || '-'}</span>
             </span>
-            <span className="font-mono text-[11.5px] text-slate-600 dark:text-slate-300 font-semibold truncate max-w-full flex items-center justify-center gap-1 leading-[1.35]">
+            <span className="font-mono text-[11.5px] text-slate-600 dark:text-slate-300 font-semibold truncate max-w-full flex items-center justify-center gap-1 leading-[1.35] tabular-nums">
               <Icon name="badge" className="text-[13px] text-primary shrink-0" />
               <span className="truncate">NIY {staff.niy}</span>
             </span>
@@ -363,42 +363,42 @@ function MobileProfilPage() {
         {/* Metadata kelompok — Soft Ice-Blue Bento */}
         <section className="sp-card sp-bento-ice p-4 flex flex-col gap-3">
           <div className="sp-card-head-plain">
-            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold">Metadata Pegawai</span>
+            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em]">Metadata Pegawai</span>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-status-success-soft text-status-success-text flex items-center justify-center shrink-0">
+            <div className="sp-bento-tile flex items-center gap-2.5 p-3 min-w-0">
+              <span className="w-8 h-8 rounded-[10px] bg-status-success-soft text-status-success-text flex items-center justify-center shrink-0">
                 <span className={`w-2 h-2 rounded-full bg-status-success ${staff.status === 'Aktif' ? 'animate-pulse' : ''}`} />
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Status Akun</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400">Status Akun</span>
                 <span className="font-label-sm text-[12px] font-bold text-status-success-bright truncate">{staff.status}</span>
               </div>
             </div>
-            <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+            <div className="sp-bento-tile flex items-center gap-2.5 p-3 min-w-0">
+              <span className="w-8 h-8 rounded-[10px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="assignment_ind" className="text-[15px]" />
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-[1.2]">Kepegawaian</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-[1.2]">Kepegawaian</span>
                 <span className="font-label-sm text-[12px] font-bold text-sp-ink dark:text-white leading-[1.3] truncate">{staff.statusPegawai || 'Pegawai'}</span>
               </div>
             </div>
-            <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+            <div className="sp-bento-tile flex items-center gap-2.5 p-3 min-w-0">
+              <span className="w-8 h-8 rounded-[10px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="today" className="text-[15px]" />
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-[1.2]">Hari Kerja</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-[1.2]">Hari Kerja</span>
                 <span className="font-label-sm text-[12px] font-bold text-sp-ink dark:text-white leading-[1.3] truncate">{rules.hari}</span>
               </div>
             </div>
-            <div className="sp-bento-tile flex items-center gap-2.5 p-2.5 min-w-0">
-              <span className="w-8 h-8 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+            <div className="sp-bento-tile flex items-center gap-2.5 p-3 min-w-0">
+              <span className="w-8 h-8 rounded-[10px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="schedule" className="text-[15px]" />
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 leading-[1.2]">Jam Kerja</span>
+                <span className="text-[10px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-[1.2]">Jam Kerja</span>
                 <span className="font-label-sm text-[12px] font-bold text-sp-ink dark:text-white leading-[1.3] truncate tabular-nums">{rules.jamKerja}</span>
               </div>
             </div>
@@ -408,7 +408,7 @@ function MobileProfilPage() {
         {/* Informasi Kepegawaian */}
         <section className="sp-card p-4 flex flex-col gap-3">
           <div className="sp-card-head">
-            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold truncate">Informasi Kepegawaian</span>
+            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em] truncate">Informasi Kepegawaian</span>
           </div>
           <div>
             <Baris label="Sapaan" nilai={roleSalutation || getEmployeeGreeting(staff, { unit })} />
@@ -425,7 +425,7 @@ function MobileProfilPage() {
         {/* Jadwal jam kerja global */}
         <section className="sp-card p-4 flex flex-col gap-3">
           <div className="sp-card-head">
-            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold truncate">Jam Kerja Global</span>
+            <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em] truncate">Jam Kerja Global</span>
           </div>
           <div>
             {daftarJamKerja().map((h) => (
@@ -599,9 +599,9 @@ function MobileProfilPage() {
 
         {konfirmasiKeluar && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-safe bg-[#0f172a]/55 backdrop-blur-sm animate-fade-in">
-            <div className="w-full max-w-sm rounded-[24px] bg-white dark:bg-card p-5 shadow-2xl border border-[var(--sp-min-line)] flex flex-col gap-4 animate-sp-rise">
+            <div className="w-full max-w-sm rounded-[20px] bg-[var(--sp-surface,#ffffff)] dark:bg-card p-5 shadow-2xl border border-[var(--sp-min-line)] flex flex-col gap-4 animate-sp-rise">
               <div className="flex items-start gap-3">
-                <span className="w-10 h-10 rounded-full bg-status-danger-soft text-status-danger-text flex items-center justify-center shrink-0">
+                <span className="w-10 h-10 rounded-[12px] bg-status-danger-soft text-status-danger-text flex items-center justify-center shrink-0">
                   <Icon name="logout" className="text-[20px]" />
                 </span>
                 <div className="flex flex-col min-w-0">
@@ -633,8 +633,8 @@ function MobileProfilPage() {
           </div>
         )}
 
-        <p className="text-center font-label-sm text-[11px] text-slate-400 leading-snug">
-          SIMPEG Kepegawaian • {unit?.kode || '-'} • versi 1.0.0
+        <p className="text-center font-label-sm text-[10.5px] sm:text-[11px] text-slate-400 leading-snug">
+          Attin Smartschool System • {unit?.kode || '-'} • versi 1.0.0
         </p>
       </div>
     </div>

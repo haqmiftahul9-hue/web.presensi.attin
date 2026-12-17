@@ -1,0 +1,51 @@
+import Icon from '../Icon.jsx'
+
+/**
+ * Komponen kontrol ringan untuk tampilan mobile Swiss Bento.
+ */
+export function SwissSegmented({ value, onChange, options = [], className = '' }) {
+  return (
+    <div
+      role="tablist"
+      className={`sp-swiss-segmented flex gap-1 p-1 rounded-[14px] bg-[var(--sp-min-ice)] dark:bg-slate-900/90 border border-[var(--sp-min-ice-border)] ${className}`}
+    >
+      {options.map((opt) => {
+        const active = opt.value === value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange?.(opt.value)}
+            className={`flex-1 min-h-[38px] py-2 px-3 rounded-[10px] text-xs leading-[1.2] flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              active
+                ? 'bg-[var(--sp-surface,#ffffff)] dark:bg-card dark:border dark:border-[var(--sp-min-line)] text-[var(--sp-min-navy)] dark:text-white shadow-xs font-bold'
+                : 'text-slate-600 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white font-semibold'
+            }`}
+          >
+            {opt.icon && <Icon name={opt.icon} className="text-[16px] shrink-0" />}
+            <span className="truncate">{opt.label}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function SwissFilterChip({ active = false, onClick, children, className = '' }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`shrink-0 px-3.5 py-2 rounded-[11px] text-[11.5px] leading-[1.2] font-bold transition-all cursor-pointer border ${
+        active
+          ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)] dark:border-primary/60 shadow-xs'
+          : 'bg-[var(--sp-surface,#ffffff)] dark:bg-card text-slate-600 dark:text-slate-300 border-[var(--sp-min-line)] hover:border-primary/50 dark:hover:border-primary/60'
+      } ${className}`}
+    >
+      {children}
+    </button>
+  )
+}

@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <!-- Viewport dikunci agar pas dengan layar smartphone tanpa zoom cubit/double-tap yang membuat layout berantakan -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="description" content="SIMPEG — sistem presensi dan kepegawaian digital sekolah. Modul Kepegawaian untuk Guru dan Pegawai dapat dipasang sebagai aplikasi." />
+  <meta name="description" content="Attin Smartschool System — sistem presensi dan kepegawaian digital sekolah. Modul Kepegawaian untuk Guru dan Pegawai dapat dipasang sebagai aplikasi." />
 
-  <!-- PWA: manifest + warna tema biru SIMPEG (#101f6a) -->
+  <!-- PWA: manifest + warna tema biru Attin Smartschool System (#101f6a) -->
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#101f6a" />
@@ -63,9 +63,9 @@
   <!-- Mode standalone untuk iOS -->
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="application-name" content="SIMPEG" />
+  <meta name="application-name" content="Attin Smartschool System" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="SIMPEG" />
+  <meta name="apple-mobile-web-app-title" content="Attin Smartschool System" />
 <link rel="icon" type="image/png" href="/icons/pwa-icon.png" />
 <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
@@ -73,7 +73,7 @@
   <!-- Font (Inter, Plus Jakarta Sans, Material Symbols) dilayani sendiri dari
        /fonts: tidak ada permintaan ke CDN font eksternal, sehingga ikon dan
        teks tetap tampil pada perangkat yang sedang offline. -->
-  <title>SIMPEG - Sistem Informasi Kepegawaian</title>
+  <title>Attin Smartschool System - Sistem Informasi Kepegawaian</title>
 
   <style id="sp-splash-styles">
     :root {
@@ -188,11 +188,18 @@
       text-align: center;
       gap: 4px;
       margin-top: 2px;
+      padding: 0 24px;
+      max-width: 100%;
     }
     .sp-splash-title {
       color: #ffffff;
-      font: 800 21px/1.15 Inter, system-ui, -apple-system, sans-serif;
-      letter-spacing: 0.08em;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.0625rem, 4.4vw, 1.375rem);
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+      text-wrap: balance;
+      max-width: 28ch;
       animation: sp-splash-text-up 280ms var(--sp-splash-ease) 60ms both;
       will-change: opacity, transform;
     }
@@ -269,17 +276,17 @@
 </head>
 <body>
   <!-- Pre-React Boot Splash: satu animasi masuk estetik & singkat pada frame pertama -->
-  <div id="sp-boot-splash" class="sp-app-splash" role="status" aria-label="Memuat SIMPEG">
+  <div id="sp-boot-splash" class="sp-app-splash" role="status" aria-label="Memuat Attin Smartschool System">
     <div class="sp-splash-logo-wrap">
       <div class="sp-splash-aura" aria-hidden="true"></div>
       <div class="sp-splash-ring" aria-hidden="true"></div>
       <div class="sp-splash-logo-card">
-        <img src="/icons/icon-192.png" alt="SIMPEG" width="84" height="84" decoding="sync" fetchpriority="high" class="sp-splash-logo" />
+        <img src="/icons/icon-192.png" alt="Attin Smartschool System" width="84" height="84" decoding="sync" fetchpriority="high" class="sp-splash-logo" />
         <div class="sp-splash-sheen" aria-hidden="true"></div>
       </div>
     </div>
     <div class="sp-splash-text">
-      <div class="sp-splash-title">SIMPEG</div>
+      <div class="sp-splash-title">Attin Smartschool System</div>
       <div class="sp-splash-sub">Sistem Informasi Kepegawaian &amp; Presensi</div>
     </div>
   </div>

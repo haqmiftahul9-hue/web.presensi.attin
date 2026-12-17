@@ -208,7 +208,7 @@ function SekolahAmanPage({ compactMobile = false } = {}) {
 
   // URL Publik Portal Sekolah Aman
   const publicPortalUrl = useMemo(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://simpeg.attin.sch.id'
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://attinsmart.attin.sch.id'
     const unitParam =
       currentRole === ROLE_KEPALA_SEKOLAH
         ? currentUser?.unitId

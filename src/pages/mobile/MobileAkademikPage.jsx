@@ -97,7 +97,7 @@ function MobileAkademikPage() {
     <div className="sp-page pb-6">
       <div className="px-4 pt-3 flex flex-col gap-4">
         {/* Hero Card */}
-        <section className="rounded-3xl bg-[#323d8f] text-white p-4 shadow-md flex flex-col gap-3">
+        <section className="rounded-3xl bg-[var(--primary-solid)] dark:border dark:border-white/15 text-white p-4 shadow-md flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="text-[11px] text-white/75 font-medium">
@@ -113,13 +113,13 @@ function MobileAkademikPage() {
 
           <div className="flex flex-wrap gap-1.5">
             {isUnitManager && (
-              <span className="px-2.5 py-1 rounded-full bg-white text-[#323d8f] text-[11px] font-bold inline-flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-full bg-white sp-preserve-white text-[var(--primary-solid)] text-[11px] font-bold inline-flex items-center gap-1">
                 <Icon name="domain" className="text-[13px]" />
                 {assignedClasses.length} Kelas • {myStudents.length} Siswa Unit
               </span>
             )}
             {homeroomClasses.length > 0 && (
-              <span className="px-2.5 py-1 rounded-full bg-white text-[#323d8f] text-[11px] font-bold inline-flex items-center gap-1">
+              <span className="px-2.5 py-1 rounded-full bg-white sp-preserve-white text-[var(--primary-solid)] text-[11px] font-bold inline-flex items-center gap-1">
                 <Icon name="verified_user" className="text-[13px]" />
                 Wali Kelas: {homeroomClasses.map((c) => c.name).join(', ')}
               </span>
@@ -134,7 +134,7 @@ function MobileAkademikPage() {
 
           <Link
             to="/mobile/kehadiran-siswa"
-            className="mt-1 py-2.5 px-4 rounded-full bg-white text-[#323d8f] font-bold text-xs flex items-center justify-between shadow-sm active:scale-[0.98] transition-transform"
+            className="mt-1 py-2.5 px-4 rounded-full bg-white sp-preserve-white text-[var(--primary-solid)] font-bold text-xs flex items-center justify-between shadow-sm active:scale-[0.98] transition-transform"
           >
             <span className="flex items-center gap-2">
               <Icon name={isPrincipal ? 'monitoring' : 'fact_check'} className="text-[18px]" />
@@ -160,7 +160,7 @@ function MobileAkademikPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={`py-2 px-2 rounded-xl text-[11.5px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer ${
-                tab === t.id ? 'bg-[#323d8f] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                tab === t.id ? 'bg-[var(--sp-min-navy)] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <Icon name={t.icon} className="text-[15px]" />
@@ -181,7 +181,7 @@ function MobileAkademikPage() {
                 <div key={group.value} className="sp-card p-3.5 flex flex-col gap-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#323d8f]" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--sp-min-navy)] dark:bg-primary" />
                       {group.label}
                     </span>
                     {group.isToday && (
@@ -203,7 +203,7 @@ function MobileAkademikPage() {
                               {isUnitManager && sch.teacherName ? ` • ${sch.teacherName}` : ''}
                             </p>
                           </div>
-                          <span className="shrink-0 px-2.5 py-1 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-primary font-mono text-[11px] font-bold tabular-nums">
+                          <span className="shrink-0 px-2.5 py-1 rounded-xl bg-primary/10 dark:bg-primary/15 text-primary font-mono text-[11px] font-bold tabular-nums">
                             {String(sch.startTime).slice(0, 5)} - {String(sch.endTime).slice(0, 5)}
                           </span>
                         </div>
@@ -234,7 +234,7 @@ function MobileAkademikPage() {
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold text-foreground">{cls.name}</span>
                           {cls.isHomeroom && (
-                            <span className="px-2 py-0.5 rounded-full bg-[#323d8f] text-white text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-[var(--sp-min-navy)] text-white text-[10px] font-bold">
                               Wali Kelas
                             </span>
                           )}
@@ -252,7 +252,7 @@ function MobileAkademikPage() {
                         {isUnitManager && (
                           <Link
                             to={`/mobile/kehadiran-siswa?classId=${cls.id}&section=recap`}
-                            className="px-2.5 py-1.5 rounded-xl bg-[#323d8f]/10 text-[#323d8f] dark:text-blue-300 text-[11px] font-semibold"
+                            className="px-2.5 py-1.5 rounded-xl bg-primary/10 dark:bg-primary/15 text-primary text-[11px] font-semibold"
                           >
                             Presensi
                           </Link>
@@ -301,12 +301,12 @@ function MobileAkademikPage() {
                 value={studentQuery}
                 onChange={(e) => setStudentQuery(e.target.value)}
                 placeholder="Cari nama siswa atau NIS..."
-                className="w-full h-9 px-3 rounded-xl border border-input bg-background text-xs outline-none focus:border-[#323d8f]"
+                className="w-full h-9 px-3 rounded-xl border border-input bg-background text-xs outline-none focus:border-primary"
               />
               <select
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl border border-input bg-background text-xs outline-none focus:border-[#323d8f]"
+                className="w-full h-9 px-3 rounded-xl border border-input bg-background text-xs outline-none focus:border-primary"
               >
                 <option value="all">
                   {isUnitManager ? `Semua Kelas Unit (${assignedClasses.length})` : `Semua Kelas Ampuhan (${assignedClasses.length})`}

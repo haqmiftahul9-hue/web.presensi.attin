@@ -915,7 +915,7 @@ function MobileJurnalMengajarPage() {
                             checked={checked}
                             disabled={homeroomLocked}
                             onChange={() => toggleHabituation(item)}
-                            className="h-4 w-4 accent-[#323d8f]"
+                            className="h-4 w-4 accent-primary"
                           />
                           <span>{item}</span>
                         </label>
@@ -1102,7 +1102,7 @@ function MobileJurnalMengajarPage() {
                   >
                     <Icon
                       name="description"
-                      className={`text-[15px] ${previewFormat === 'word' ? 'text-white' : 'text-[#323d8f] dark:text-blue-300'}`}
+                      className={`text-[15px] ${previewFormat === 'word' ? 'text-white' : 'text-primary'}`}
                     />
                     Word
                   </Button>
@@ -1127,7 +1127,7 @@ function MobileJurnalMengajarPage() {
                     onClick={() => setHistoryPeriodType(p.value)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer ${
                       historyPeriodType === p.value
-                        ? 'bg-[#323d8f] text-white border-[#323d8f]'
+                        ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)] dark:border-primary/60'
                         : 'bg-background text-muted-foreground border-border'
                     }`}
                   >
@@ -1387,7 +1387,7 @@ function MobileJurnalMengajarPage() {
                       disabled={subjectLocked}
                       checked={Boolean(subjectForm.isSubstitute)}
                       onChange={(e) => setSubjectForm((p) => ({ ...p, isSubstitute: e.target.checked }))}
-                      className="h-4 w-4 accent-[#323d8f]"
+                      className="h-4 w-4 accent-primary"
                     />
                     <span>Sebagai Guru Pengganti (Inval)</span>
                   </label>

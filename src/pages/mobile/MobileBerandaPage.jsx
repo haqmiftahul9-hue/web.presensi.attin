@@ -452,10 +452,10 @@ function MobileBerandaPage() {
             {/* CTA Utama — Pil Putih (#FFFFFF) kontras tinggi dengan teks & panah Biru (#101F6A) */}
             <Link
               to="/mobile/presensi"
-              className="sp-btn sp-preserve-white w-full mt-0.5 py-2.5 pl-4 pr-2.5 bg-white hover:bg-white/95 text-[var(--sp-min-navy)] font-headline-sm text-[13.5px] font-bold flex items-center justify-between gap-2 rounded-full transition-all active:scale-[0.98]"
+              className="sp-btn sp-preserve-white w-full mt-0.5 py-2.5 pl-4 pr-2.5 bg-white hover:bg-white/95 text-[var(--primary-solid)] font-headline-sm text-[13.5px] font-bold flex items-center justify-between gap-2 rounded-full transition-all active:scale-[0.98]"
             >
               <span className="flex items-center gap-2 min-w-0">
-                <Icon name="face_retouch_natural" className="text-[18px] text-[var(--sp-min-navy)] shrink-0" />
+                <Icon name="face_retouch_natural" className="text-[18px] text-[var(--primary-solid)] shrink-0" />
                 <span className="truncate leading-[1.2]">
                   {presensi.sudahMasuk
                     ? (presensi.sudahPulang ? 'Lihat Presensi Hari Ini' : 'Ambil Presensi Pulang')
@@ -586,7 +586,7 @@ function MobileBerandaPage() {
               <div key={a.id} className="sp-card p-4">
                 <p className="font-headline-sm text-[14px] font-bold leading-[1.35] text-sp-ink dark:text-white">{a.title}</p>
                 <p className="text-[12.5px] text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-wrap leading-[1.55]">{a.body}</p>
-                <p className="text-[11px] text-slate-400 mt-2 leading-[1.3]">{new Date(a.createdAt).toLocaleDateString('id-ID')} • {a.author}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 leading-[1.3]">{new Date(a.createdAt).toLocaleDateString('id-ID')} • {a.author}</p>
               </div>
             ))}
           </section>

@@ -1,8 +1,8 @@
 {
   "id": "/mobile/home",
-  "name": "SIMPEG",
-  "short_name": "SIMPEG",
-  "description": "Presensi digital Guru dan Pegawai SIMPEG: ambil presensi wajah/barcode, riwayat kehadiran, dan pengajuan izin.",
+  "name": "Attin Smartschool System",
+  "short_name": "Attin Smartschool System",
+  "description": "Presensi digital Guru dan Pegawai Attin Smartschool System: ambil presensi wajah/barcode, riwayat kehadiran, dan pengajuan izin.",
   "lang": "id",
   "dir": "ltr",
   "start_url": "/mobile/home",

@@ -54,7 +54,7 @@ export default function AppSplash({ show, onDone, duration = 680 }) {
     <div
       className={`sp-app-splash ${leaving ? 'sp-app-splash-leave' : ''}`}
       role="status"
-      aria-label="Memuat SIMPEG"
+      aria-label="Memuat Attin Smartschool System"
     >
       <div className="sp-splash-logo-wrap">
         <div className="sp-splash-aura" aria-hidden="true" />
@@ -62,7 +62,7 @@ export default function AppSplash({ show, onDone, duration = 680 }) {
         <div className="sp-splash-logo-card">
           <img
             src="/icons/icon-192.png"
-            alt="SIMPEG"
+            alt="Attin Smartschool System"
             width={84}
             height={84}
             decoding="sync"
@@ -72,7 +72,7 @@ export default function AppSplash({ show, onDone, duration = 680 }) {
         </div>
       </div>
       <div className="sp-splash-text">
-        <div className="sp-splash-title">SIMPEG</div>
+        <div className="sp-splash-title">Attin Smartschool System</div>
         <div className="sp-splash-sub">Sistem Informasi Kepegawaian &amp; Presensi</div>
       </div>
     </div>

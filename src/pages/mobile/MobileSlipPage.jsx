@@ -12,6 +12,7 @@ import {
 import { daftarJamKerja } from '../../data/jamKerja.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { EmptyState, ErrorState } from '../../components/mobile/Feedback.jsx'
+import { SwissFilterChip } from '../../components/mobile/KonstaBentoPrimitives.jsx'
 
 function daftarBulan(jumlah = 6) {
   const hasil = []
@@ -90,32 +91,26 @@ function MobileSlipPage() {
               <Icon name="arrow_back" className="text-[18px]" />
             </button>
             <div className="flex flex-col min-w-0">
-              <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Dokumen Kehadiran</span>
-              <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">Slip Kehadiran</h1>
+              <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Dokumen Kehadiran</span>
+              <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">Slip Kehadiran</h1>
             </div>
           </div>
-          <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-primary shrink-0">
+          <span className="w-10 h-10 rounded-[12px] bg-[var(--sp-min-ice)] flex items-center justify-center text-primary shrink-0">
             <Icon name="receipt_long" className="text-[19px]" />
           </span>
         </div>
       </section>
 
       <div className="px-4 relative z-[2] flex flex-col gap-4 pb-2">
-        <div className="sp-hide-print sp-x-scroll flex gap-2 pb-1">
+        <div className="sp-hide-print sp-x-scroll no-scrollbar flex gap-2 pb-1">
           {bulanTersedia.map((key) => (
-            <button
+            <SwissFilterChip
               key={key}
-              type="button"
+              active={key === bulan}
               onClick={() => setBulan(key)}
-              aria-pressed={key === bulan}
-              className={`shrink-0 px-4 py-2 rounded-full font-label-md text-[12px] transition-all cursor-pointer ${
-                key === bulan
-                  ? 'bg-[var(--sp-min-navy)] text-white font-semibold'
-                  : 'bg-white dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-slate-200'
-              }`}
             >
               {BULAN_PENDEK[Number(key.split('-')[1]) - 1]} {key.split('-')[0].slice(2)}
-            </button>
+            </SwissFilterChip>
           ))}
         </div>
 
@@ -123,27 +118,27 @@ function MobileSlipPage() {
         <section className="sp-card p-4 sp-print-slip flex flex-col gap-4">
           <div className="sp-card-head">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
+              <span className="w-9 h-9 rounded-[11px] bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0">
                 <Icon name="fingerprint" className="text-[18px]" />
               </span>
               <div className="flex flex-col min-w-0">
-                <span className="font-headline-sm text-[14.5px] text-sp-ink dark:text-white font-bold leading-[1.3] truncate">SIMPEG Kepegawaian</span>
+                <span className="font-headline-sm text-[12.5px] sm:text-[13.5px] text-sp-ink dark:text-white font-bold leading-[1.2] [text-wrap:balance]">{state.settings?.namaAplikasi || 'Attin Smartschool System'}</span>
                 <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-[1.3] truncate">
                   {unit?.nama || '-'}
                 </span>
               </div>
             </div>
-            <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 shrink-0 font-semibold">
+            <span className="sp-swiss-overline text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
               {namaBulan} {bulan.split('-')[0]}
             </span>
           </div>
 
-          <div className="sp-bento-ice flex items-center gap-3 p-3.5 rounded-[20px]">
+          <div className="sp-bento-ice flex items-center gap-3 p-3.5 rounded-[16px]">
             <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm" ring="ring-2 ring-white/80" />
             <div className="flex flex-col min-w-0 flex-1">
               <span className="font-headline-sm text-[14px] text-sp-ink dark:text-white font-bold leading-[1.3] truncate">{staff.name}</span>
               <div className="flex items-center gap-2 mt-0.5">
-                <span className="px-2 py-0.5 rounded-full bg-white dark:bg-card text-primary font-label-sm text-[10.5px] leading-[1.2] font-semibold tabular-nums shrink-0">
+                <span className="px-2 py-0.5 rounded-[7px] bg-[var(--sp-surface,#ffffff)] dark:bg-card text-primary font-mono text-[10.5px] leading-[1.2] font-bold tabular-nums shrink-0">
                   NIY {staff.niy}
                 </span>
                 <span className="font-label-sm text-[11px] text-slate-600 dark:text-slate-300 font-medium leading-[1.3] truncate">
@@ -160,11 +155,11 @@ function MobileSlipPage() {
               { label: 'Telat', nilai: rekap.terlambat, tone: 'text-status-warning-text' },
               { label: 'Izin', nilai: disetujui.length, tone: 'text-primary' },
             ].map((item) => (
-              <div key={item.label} className="sp-subtle-tile flex flex-col items-center gap-0.5 px-1 py-2.5">
-                <span className={`font-display-lg-mobile text-[18px] font-bold leading-[1.1] tabular-nums ${item.tone}`}>
+              <div key={item.label} className="sp-subtle-tile flex flex-col justify-between gap-1 px-2.5 py-2.5">
+                <span className="text-[9.5px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-none truncate">{item.label}</span>
+                <span className={`font-display-lg-mobile text-[20px] font-extrabold tracking-[-0.02em] leading-none tabular-nums mt-1 ${item.tone}`}>
                   {item.nilai}
                 </span>
-                <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium leading-[1.25] mt-0.5">{item.label}</span>
               </div>
             ))}
           </div>
@@ -210,7 +205,7 @@ function MobileSlipPage() {
           )}
 
           <p className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            Jam kerja global {zonaWaktu}: {ringkasanJamKerja} Slip ini dihasilkan langsung dari data presensi SIMPEG.
+            Jam kerja global {zonaWaktu}: {ringkasanJamKerja} Slip ini dihasilkan langsung dari data presensi Attin Smartschool System.
           </p>
 
           <div className="grid grid-cols-2 gap-4 text-center pt-2 border-t border-[var(--sp-min-line)]">
@@ -243,7 +238,7 @@ function MobileSlipPage() {
           <button
             type="button"
             onClick={() => navigate('/mobile/riwayat')}
-            className="sp-btn flex-1 py-3.5 bg-white dark:bg-card text-sp-ink dark:text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-[var(--sp-min-line)] cursor-pointer"
+            className="sp-btn flex-1 py-3.5 bg-[var(--sp-surface,#ffffff)] dark:bg-card text-sp-ink dark:text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-[var(--sp-min-line)] cursor-pointer"
           >
             <Icon name="calendar_month" className="text-[17px] shrink-0" />
             Riwayat

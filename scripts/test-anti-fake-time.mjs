@@ -1,6 +1,6 @@
 /**
  * AUTOMATED TEST SUITE: ANTI-FAKE TIME, ZONA WAKTU & OTORITAS WAKTU SERVER
- * SIMPEG ATTIN SUMBAR
+ * ATTIN SMARTSCHOOL SYSTEM
  *
  * Jalankan: node scripts/test-anti-fake-time.mjs
  */

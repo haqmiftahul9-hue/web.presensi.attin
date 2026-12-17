@@ -29,7 +29,7 @@ function ChipFilter({ label, aktif, onClick }) {
       aria-pressed={aktif}
       className={`shrink-0 px-3.5 py-2 rounded-full font-label-md text-[12px] transition-all ${
         aktif
-          ? 'bg-[var(--sp-min-navy)] text-white font-semibold'
+          ? 'bg-[var(--sp-min-navy)] text-white font-semibold border border-transparent dark:border-primary/50'
           : 'bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-sp-ink dark:text-slate-200'
       }`}
     >
@@ -49,12 +49,12 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-11 h-11 rounded-2xl bg-[var(--sp-min-ice)] flex flex-col items-center justify-center shrink-0">
               <span className="font-label-sm text-[10px] text-slate-600 dark:text-slate-300 font-medium">{hariPendekISO(tanggal)}</span>
-              <span className="font-headline-sm text-[15px] font-bold text-[var(--sp-min-navy)] dark:text-white leading-none tabular-nums">
+              <span className="font-headline-sm text-[15px] font-bold text-primary dark:text-white leading-none tabular-nums">
                 {tanggal.split('-')[2]}
               </span>
             </span>
             <div className="flex flex-col min-w-0">
-              <span className="font-body-md-medium text-[13.5px] font-semibold text-sp-ink dark:text-white truncate">
+              <span className="font-body-md-medium text-[13.5px] font-bold tracking-[-0.01em] text-sp-ink dark:text-white truncate">
                 {tanggalLengkapISO(tanggal)}
               </span>
               <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
@@ -147,9 +147,12 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
   return (
     <section className="sp-card p-4 flex flex-col gap-3.5">
       <div className="sp-card-head">
-        <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
-          Periode Presensi
-        </span>
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <span className="sp-swiss-overline text-slate-600 dark:text-slate-300">Filter Waktu</span>
+          <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em] truncate">
+            Periode Presensi
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[var(--sp-min-ice)] dark:bg-slate-800/80 border border-[var(--sp-min-ice-border)]">
@@ -164,8 +167,8 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
             aria-pressed={mode === opsi.nilai}
             className={`flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-full font-label-md text-[12px] leading-[1.2] transition-all ${
               mode === opsi.nilai
-                ? 'bg-white dark:bg-card text-[var(--sp-min-navy)] dark:text-white font-bold shadow-[0_2px_8px_rgba(16,31,106,0.12)]'
-                : 'text-slate-600 dark:text-slate-400 hover:text-sp-ink'
+                ? 'bg-white dark:bg-card dark:border dark:border-[var(--sp-min-line)] text-[var(--primary-solid)] dark:text-white font-bold shadow-[0_2px_8px_rgba(16,31,106,0.12)]'
+                : 'text-slate-600 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white'
             }`}
           >
             <Icon name={opsi.ikon} className="text-[15px] shrink-0" />
@@ -258,7 +261,7 @@ function InputTanggal({ label, nilai, onUbah }) {
           maxLength={10}
           value={nilai}
           onChange={(e) => onUbah(e.target.value)}
-          className="w-full max-w-full min-h-[48px] box-border pl-11 pr-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] font-body-md text-body-md text-sp-ink dark:text-white tabular-nums placeholder:text-slate-400 focus:outline-none focus:border-[var(--sp-min-navy)] transition"
+          className="w-full max-w-full min-h-[48px] box-border pl-11 pr-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] font-body-md text-body-md text-sp-ink dark:text-white tabular-nums placeholder:text-slate-400 focus:outline-none focus:border-primary transition"
         />
       </div>
     </div>
@@ -389,8 +392,8 @@ function MobileRiwayatPage() {
           <div className="flex items-center gap-3">
             <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm font-bold text-white" ring="ring-2 ring-white/70" />
             <div className="flex flex-col min-w-0">
-              <span className="font-label-sm text-[11.5px] text-slate-600 dark:text-slate-300 font-medium">Riwayat Kehadiran</span>
-              <h1 className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-bold tracking-tight truncate">{labelPeriodeAktif}</h1>
+              <span className="sp-swiss-overline text-slate-600 dark:text-slate-300">Riwayat Kehadiran</span>
+              <h1 className="font-headline-sm text-[19px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">{labelPeriodeAktif}</h1>
             </div>
           </div>
 
@@ -401,9 +404,9 @@ function MobileRiwayatPage() {
               { label: 'Terlambat', nilai: rekap.terlambat, tone: 'text-status-warning-text' },
               { label: 'Izin/Cuti', nilai: rekap.izin + rekap.cuti, tone: 'text-primary' },
             ].map((item) => (
-              <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col items-center gap-0.5 min-w-0">
-                <span className={`font-display-lg-mobile text-[20px] font-bold leading-[1.1] tabular-nums ${item.tone}`}>{item.nilai}</span>
-                <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 text-center font-medium leading-[1.25] mt-1">{item.label}</span>
+              <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col justify-between gap-1 min-w-0">
+                <span className="text-[9.5px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-none truncate">{item.label}</span>
+                <span className={`font-display-lg-mobile text-[21px] font-extrabold tracking-[-0.025em] leading-none tabular-nums mt-1 ${item.tone}`}>{item.nilai}</span>
               </div>
             ))}
           </div>
@@ -425,15 +428,15 @@ function MobileRiwayatPage() {
 
         <section className="sp-card p-4 flex flex-col gap-2.5">
           <div className="sp-card-head-plain">
-            <span className="font-body-md-medium text-[13.5px] font-semibold text-sp-ink dark:text-white leading-[1.3]">Periode aktif</span>
-            <span className="font-label-sm text-[11.5px] text-primary font-semibold shrink-0">
+            <span className="font-body-md-medium text-[13.5px] font-bold text-sp-ink dark:text-white leading-[1.3]">Periode aktif</span>
+            <span className="font-label-sm text-[11px] uppercase tracking-[0.04em] text-primary font-bold shrink-0">
               {periode.mode === MODE_BULANAN ? 'Bulanan' : 'Rentang tanggal'}
             </span>
           </div>
 
           <div className="h-2 w-full rounded-full bg-[var(--sp-min-ice)] overflow-hidden">
             <div
-              className="h-full rounded-full bg-[var(--sp-min-navy)] transition-all duration-500"
+              className="h-full rounded-full bg-[var(--sp-min-navy)] dark:bg-primary transition-all duration-500"
               style={{ width: `${Math.min(100, rekap.persen)}%` }}
             />
           </div>

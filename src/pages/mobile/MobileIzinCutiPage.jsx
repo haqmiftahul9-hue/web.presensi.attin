@@ -20,10 +20,11 @@ import {
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { SectionTitle } from '../../components/mobile/AppShell.jsx'
 import { EmptyState, ErrorState, LoadingState, Spinner } from '../../components/mobile/Feedback.jsx'
+import { SwissFilterChip } from '../../components/mobile/KonstaBentoPrimitives.jsx'
 
 const FIELD =
-  'sp-field px-3.5 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-2xl text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] transition-all'
-const LABEL = 'font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 block'
+  'sp-field px-3.5 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-[12px] text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] transition-all'
+const LABEL = 'sp-swiss-overline text-slate-500 dark:text-slate-400 mb-1.5 block'
 
 const JENIS_TERGROUP = [
   { kelompok: 'Cuti', nama: 'Cuti' },
@@ -96,7 +97,7 @@ export function FormPengajuan({
                       aria-pressed={aktif}
                       className={`px-3.5 py-2.5 rounded-2xl border text-left transition-all active:scale-[0.98] ${
                         aktif
-                          ? 'border-[var(--sp-min-navy)] bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-white font-semibold'
+                          ? 'border-[var(--sp-min-navy)] dark:border-primary bg-[var(--sp-min-ice)] text-[var(--primary-solid)] dark:text-white font-semibold'
                           : 'border-[var(--sp-min-line)] bg-[var(--sp-min-muted)] text-sp-ink dark:text-slate-200'
                       }`}
                     >
@@ -131,12 +132,12 @@ export function FormPengajuan({
                   onClick={() => onUbahSubJenisDispensasi(disp.label)}
                   className={`flex items-center justify-between px-3 py-2 rounded-xl text-left text-xs transition-all border ${
                     aktif
-                      ? 'bg-[var(--sp-min-ice)] text-[var(--sp-min-navy)] dark:text-white font-semibold border-[var(--sp-min-ice-border)]'
+                      ? 'bg-[var(--sp-min-ice)] text-[var(--primary-solid)] dark:text-white font-semibold border-[var(--sp-min-ice-border)]'
                       : 'bg-white dark:bg-card text-sp-ink dark:text-slate-200 border-[var(--sp-min-line)]'
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] ${aktif ? 'border-[var(--sp-min-navy)] bg-[var(--sp-min-navy)] text-white font-bold' : 'border-slate-300'}`}>
+                    <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[10px] ${aktif ? 'border-[var(--sp-min-navy)] dark:border-primary bg-[var(--sp-min-navy)] text-white font-bold' : 'border-slate-300 dark:border-slate-500'}`}>
                       {aktif ? '✓' : ''}
                     </span>
                     <span>{disp.label}</span>
@@ -275,7 +276,7 @@ export function FormPengajuan({
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
               onChange={onUbahBerkas}
-              className="w-full text-[12px] text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-full file:border-0 file:bg-[var(--sp-min-muted)] file:px-3.5 file:py-2 file:font-label-md file:text-[12px] file:font-semibold file:text-sp-ink"
+              className="w-full text-[12px] text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-full file:border file:border-[var(--sp-min-line)] file:bg-[var(--sp-min-muted)] file:px-3.5 file:py-2 file:font-label-md file:text-[12px] file:font-semibold file:text-sp-ink dark:file:text-white"
             />
             {lampiran && (
               <p className="flex items-center gap-1.5 font-label-sm text-[11.5px] text-slate-600 dark:text-slate-300">
@@ -562,9 +563,9 @@ function MobileIzinCutiPage() {
           <div className="flex items-center gap-3">
             <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm font-bold text-white" ring="ring-2 ring-white/70" />
             <div className="flex flex-col min-w-0">
-              <span className="font-label-sm text-[11.5px] text-slate-600 dark:text-slate-300 font-medium">Pengajuan Saya</span>
-              <h1 className="font-headline-sm text-[18px] text-sp-ink dark:text-white font-bold tracking-tight">Izin &amp; Cuti</h1>
-              <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">{unit?.nama}</span>
+              <span className="sp-swiss-overline text-slate-600 dark:text-slate-300">Pengajuan Saya</span>
+              <h1 className="font-headline-sm text-[19px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] mt-0.5">Izin &amp; Cuti</h1>
+              <span className="font-label-sm text-[11.5px] text-slate-600 dark:text-slate-300 truncate">{unit?.nama}</span>
             </div>
           </div>
 
@@ -578,7 +579,7 @@ function MobileIzinCutiPage() {
                 >
                   {jumlah(status)}
                 </span>
-                <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 text-center font-medium mt-1">
+                <span className="font-label-sm text-[10.5px] text-slate-600 dark:text-slate-300 text-center font-medium mt-1">
                   {LABEL_STATUS_PANJANG[status]}
                 </span>
               </div>
@@ -594,11 +595,11 @@ function MobileIzinCutiPage() {
             className="sp-card p-3.5 flex items-center justify-between gap-2.5 transition-all"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-[var(--sp-min-navy)] shrink-0">
+              <div className="w-9 h-9 rounded-full bg-[var(--sp-min-ice)] flex items-center justify-center text-primary shrink-0">
                 <Icon name="task_alt" className="text-[18px]" />
               </div>
               <div className="min-w-0">
-                <span className="font-semibold text-[13px] text-sp-ink dark:text-white block truncate">
+                <span className="font-bold text-[13px] tracking-[-0.01em] text-sp-ink dark:text-white block truncate">
                   Persetujuan Izin &amp; Cuti Pegawai
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 block truncate">
@@ -618,14 +619,14 @@ function MobileIzinCutiPage() {
               setPesan('')
               setGalat('')
             }}
-            className="sp-btn w-full min-h-[60px] py-3.5 px-5 bg-[#323d8f] text-white border-[3px] border-[var(--sp-min-navy)] shadow-[0_12px_26px_-8px_rgba(16,31,106,0.42)] font-headline-sm text-[14.5px] flex items-center justify-between gap-2 rounded-full active:scale-[0.98] transition-all"
+            className="sp-btn w-full min-h-[60px] py-3.5 px-5 bg-[#323d8f] text-white border-[3px] border-[var(--sp-min-navy)] shadow-[0_10px_24px_-8px_rgba(16,31,106,0.36)] font-headline-sm text-[14.5px] flex items-center justify-between gap-2 rounded-full active:scale-[0.98] transition-all cursor-pointer"
             style={{ backgroundColor: 'var(--sp-min-navy)', borderColor: 'var(--sp-min-navy)' }}
           >
             <span className="flex items-center gap-2.5">
               <Icon name="add" className="text-[20px] shrink-0 text-white" />
-              <span className="text-white font-semibold tracking-tight leading-[1.2]">Buat Pengajuan</span>
+              <span className="text-white font-bold tracking-[-0.01em] leading-[1.2]">Buat Pengajuan</span>
             </span>
-            <span className="w-8 h-8 rounded-full bg-white text-[var(--sp-min-navy)] flex items-center justify-center shrink-0">
+            <span className="w-8 h-8 rounded-full bg-white sp-preserve-white text-[var(--primary-solid)] flex items-center justify-center shrink-0">
               <Icon name="chevron_right" className="text-[17px]" />
             </span>
           </button>
@@ -717,12 +718,12 @@ function MobileIzinCutiPage() {
           <SectionTitle ikon="event_available" judul="Sisa Kuota Cuti" />
           <div className="grid grid-cols-3 gap-2">
             {['Cuti Tahunan', 'Cuti Menikah', 'Cuti Melahirkan'].map((j) => (
-              <div key={j} className="sp-subtle-tile flex flex-col items-center p-2.5">
-                <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">{j.replace('Cuti ', '')}</span>
-                <span className="font-headline-md text-[20px] font-bold text-primary tabular-nums mt-0.5">
+              <div key={j} className="sp-subtle-tile flex flex-col justify-between gap-1 p-3">
+                <span className="sp-swiss-overline text-slate-600 dark:text-slate-300 truncate">{j.replace('Cuti ', '')}</span>
+                <span className="font-headline-md text-[22px] font-extrabold tracking-[-0.025em] leading-none text-primary tabular-nums mt-1">
                   {hitungSisaKuota(staff?.id, j, daftar)}
                 </span>
-                <span className="font-label-sm text-[10.5px] text-slate-400">dari {kuotaJenis(j)} hari</span>
+                <span className="font-label-sm text-[10.5px] text-slate-600 dark:text-slate-400 tabular-nums">dari {kuotaJenis(j)} hari</span>
               </div>
             ))}
           </div>
@@ -736,25 +737,20 @@ function MobileIzinCutiPage() {
           />
           {daftar.length > 0 && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sp-x-scroll">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sp-x-scroll no-scrollbar">
                 {[
                   { id: 'semua', label: 'Semua' },
                   { id: 'menunggu', label: 'Menunggu' },
                   { id: 'disetujui', label: 'Disetujui' },
                   { id: 'ditolak', label: 'Ditolak' },
                 ].map((opt) => (
-                  <button
+                  <SwissFilterChip
                     key={opt.id}
-                    type="button"
+                    active={filterRiwayatStatus === opt.id}
                     onClick={() => setFilterRiwayatStatus(opt.id)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-all cursor-pointer ${
-                      filterRiwayatStatus === opt.id
-                        ? 'bg-[var(--sp-min-navy)] text-white'
-                        : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
-                    }`}
                   >
                     {opt.label}
-                  </button>
+                  </SwissFilterChip>
                 ))}
                 <span className="text-slate-300 dark:text-slate-600 px-0.5">|</span>
                 {[
@@ -762,18 +758,13 @@ function MobileIzinCutiPage() {
                   { id: 'Cuti', label: 'Cuti' },
                   { id: 'Izin', label: 'Izin' },
                 ].map((opt) => (
-                  <button
+                  <SwissFilterChip
                     key={`grp-${opt.id}`}
-                    type="button"
+                    active={filterRiwayatKelompok === opt.id}
                     onClick={() => setFilterRiwayatKelompok(opt.id)}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-semibold shrink-0 transition-all cursor-pointer ${
-                      filterRiwayatKelompok === opt.id
-                        ? 'bg-[var(--sp-min-ice)] text-primary border border-[var(--sp-min-ice-border)]'
-                        : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border border-[var(--sp-min-line)]'
-                    }`}
                   >
                     {opt.label}
-                  </button>
+                  </SwissFilterChip>
                 ))}
               </div>
             </div>

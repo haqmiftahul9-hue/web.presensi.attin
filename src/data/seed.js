@@ -1,4 +1,4 @@
-// Single source of truth SIMPEG.
+// Single source of truth Attin Smartschool System.
 // Empat unit terdaftar: TK 1 + SD 6 + SMP 1 + SMA 0 = 10 pegawai (data uji coba sekolah).
 // Data sintetis (buildFullStaff) tidak lagi dihasilkan; hanya STAFF di atas yang digunakan.
 //
@@ -221,7 +221,7 @@ export const INITIAL_LOGS = [
 ]
 
 export const INITIAL_SETTINGS = {
-  namaAplikasi: 'SIMPEG',
+  namaAplikasi: 'Attin Smartschool System',
   tagline: 'Sistem Presensi Kepegawaian Terpadu',
   logo: '/icons/logo-simpeg.png',
   logoPerUnit: {
@@ -270,7 +270,7 @@ export const INITIAL_SETTINGS = {
     // Format nomor laporan
     formatNomorLaporan: 'LPR/{UNIT}/{TAHUN}/{BULAN}/{URUT:04d}',
     // Prefix dokumen
-    prefixDokumen: 'SIMPEG',
+    prefixDokumen: 'Attin Smartschool System',
     // Default periode laporan
     defaultPeriodeLaporan: 'Bulanan',
   },
@@ -427,6 +427,6 @@ export function buildAttendance(staff, tanggal = new Date()) {
   })
 }
 
-// Catatan arsitektur: seed.js adalah SATU-SATUNYA sumber data kanonis SIMPEG.
+// Catatan arsitektur: seed.js adalah SATU-SATUNYA sumber data kanonis Attin Smartschool System.
 // Pegawai (STAFF), Unit (UNITS), Izin/Cuti (LEAVES), Log (INITIAL_LOGS), dan
 // Libur (HOLIDAYS) hanya hidup di sini. Tidak ada alias ekspor lain.

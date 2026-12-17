@@ -20,7 +20,7 @@
 import { getEmployeeGreeting } from './sapaanPegawai.js'
 
 export const CARD_QR_PREFIX = 'SIMPEG-'
-export const CARD_QR_PREFIX_LABEL = 'SIMPEG'
+export const CARD_QR_PREFIX_LABEL = 'Attin Smartschool System'
 
 // Ukuran kartu PVC CR80 (ID-1) dalam orientasi POTRAIT.
 //
@@ -128,11 +128,11 @@ export const CARD_GEOMETRY = {
     // QR 22.2 mm dengan quiet zone 4 modul (dibiarkan oleh QRCodeSvg)
     qrTop: 4.55,
     qr: 10.2,
-    qrLabel: 0.52,
+    qrLabel: 0.43,
     qrLabelGap: 0.45,
     qrPanelPad: 0.55,
     pillTop: 15.2,
-    pillW: 11.4,
+    pillW: 16.5,
     pillH: 1.28,
 
     // Barcode 39.2 x 7.2 mm

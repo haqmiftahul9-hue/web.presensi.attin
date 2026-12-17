@@ -820,7 +820,7 @@ export function buildFormCutiPreviewHtml({
     </div>
     <div class="ttd-cell">
       <div class="ttd-title">Bagian Presensi</div>
-      <div class="stamp stamp-wait">ARSIP UNIT<br/><span>Terintegrasi SIMPEG</span></div>
+      <div class="stamp stamp-wait">ARSIP UNIT<br/><span>Terintegrasi Attin Smartschool System</span></div>
       <div class="ttd-name">( ${escapeHtml(namaPresensi)} )</div>
     </div>
     <div class="ttd-cell">
