@@ -47,6 +47,8 @@ import {
   INITIAL_TEACHING_JOURNALS,
   INITIAL_HOMEROOM_JOURNALS,
 } from '../data/academicStudentSeed.js'
+import { resolveClassAttendanceRows, countsFromRows } from '../services/attendanceSyncService.js'
+import { validateGateDutySameDaySubmission } from '../services/gateDutyRecapService.js'
 import {
   syncTeachingJournalToSupabase,
   deleteTeachingJournalFromSupabase,
@@ -2573,6 +2575,46 @@ logs: [
         }
       })
       writePersistedItem(PERSISTED_STUDENT_ATTENDANCES_KEY, current)
+      // Sinkron dua arah: jurnal pada kelas & tanggal yang sama ikut mengikuti hasil presensi terbaru.
+      const touchedKeys = new Set(records.map((r) => `${r.classId}|${r.attendanceDate}`))
+      const sameCounts = (a, b) =>
+        ['hadir', 'sakit', 'izin', 'alpa'].every((k) => Number(a?.[k] || 0) === Number(b?.[k] || 0))
+      let journalsChanged = false
+      const nextTeachingJ = (state.teachingJournals || []).map((j) => {
+        if (!touchedKeys.has(`${j.classId}|${j.journalDate}`)) return j
+        const res = resolveClassAttendanceRows(current, {
+          mode: 'subject', classId: j.classId, scheduleId: j.scheduleId, subjectId: j.subjectId, date: j.journalDate,
+        })
+        if (res.kind === 'none') return j
+        const counts = countsFromRows(res.rows)
+        if (sameCounts(j.attendanceSummary, counts) && j.attendanceSummary?.isAttendanceComplete) return j
+        const updated = {
+          ...j,
+          attendanceSummary: { ...(j.attendanceSummary || {}), ...counts, source: 'auto', isAttendanceComplete: true },
+          updatedAt: nowIso,
+        }
+        journalsChanged = true
+        syncTeachingJournalToSupabase(updated)
+        return updated
+      })
+      let homeroomChanged = false
+      const nextHomeroomJ = (state.homeroomJournals || []).map((h) => {
+        if (!touchedKeys.has(`${h.classId}|${h.journalDate}`)) return h
+        const res = resolveClassAttendanceRows(current, { mode: 'homeroom_daily', classId: h.classId, date: h.journalDate })
+        if (res.kind === 'none') return h
+        const counts = countsFromRows(res.rows)
+        if (sameCounts(h.attendanceSummary, counts) && h.attendanceSummary?.isAttendanceComplete) return h
+        const updated = {
+          ...h,
+          attendanceSummary: { ...(h.attendanceSummary || {}), ...counts, source: 'auto', isAttendanceComplete: true },
+          updatedAt: nowIso,
+        }
+        homeroomChanged = true
+        syncHomeroomJournalToSupabase(updated)
+        return updated
+      })
+      if (journalsChanged) writePersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, nextTeachingJ)
+      if (homeroomChanged) writePersistedItem(PERSISTED_HOMEROOM_JOURNALS_KEY, nextHomeroomJ)
       const studentIdSet = new Set(records.map((r) => r.studentId).filter(Boolean))
       const classIdSet = new Set(records.map((r) => r.classId).filter(Boolean))
       const referencedStudents = (state.students || []).filter((s) => studentIdSet.has(s.id))
@@ -2581,7 +2623,12 @@ logs: [
         classes: referencedClasses,
         students: referencedStudents,
       })
-      return { ...state, studentAttendances: current }
+      return {
+        ...state,
+        studentAttendances: current,
+        ...(journalsChanged ? { teachingJournals: nextTeachingJ } : {}),
+        ...(homeroomChanged ? { homeroomJournals: nextHomeroomJ } : {}),
+      }
     }
     // ===== PIKET GERBANG =====
     case 'ADD_GATE_DUTY_SCHEDULE': {
@@ -2663,6 +2710,15 @@ logs: [
     case 'RECORD_GATE_DUTY_ATTENDANCE': {
       const record = action.payload
       if (!record || !record.staffId || !record.dutyDate) return state
+      // Kunci anti-kecurangan: kehadiran piket hanya sah untuk HARI INI menurut jam server.
+      const sameDay = validateGateDutySameDaySubmission({
+        dutyDate: record.dutyDate,
+        checkInTime: record.checkInTime,
+        dayOfWeek: record.dayOfWeek,
+        nowMs: getTrustedNowOrFallback(),
+        zonaWaktu: state.settings?.zonaWaktu || 'WIB',
+      })
+      if (!sameDay.ok) return state
       const key = computeGateDutyAttendanceKey(record)
       const current = [...(state.gateDutyAttendances || [])]
       const idx = current.findIndex((a) => computeGateDutyAttendanceKey(a) === key || String(a.id) === String(record.id))
@@ -2707,9 +2763,14 @@ logs: [
       return { ...state, gateDutySettings: nextMap }
     }
     case 'ADD_GATE_DUTY_LOG': {
-      const next = [action.payload, ...(state.gateDutyLogs || [])]
+      // Guru/Pegawai hanya boleh mencatat pada hari berjalan (jam server).
+      const todayIso = extractZonedParts(getTrustedNowOrFallback(), state.settings?.zonaWaktu || 'WIB').tanggalISO
+      const entry = selectCanManageGateDuty(state)
+        ? action.payload
+        : { ...action.payload, logDate: todayIso }
+      const next = [entry, ...(state.gateDutyLogs || [])]
       writePersistedItem(PERSISTED_GATE_LOGS_KEY, next)
-      syncGateDutyLogToSupabase(action.payload)
+      syncGateDutyLogToSupabase(entry)
       return { ...state, gateDutyLogs: next }
     }
     case 'DELETE_GATE_DUTY_LOG': {
@@ -6042,13 +6103,10 @@ export function selectAttendanceSummaryForJournal(
     (s) => s.classId === classId && s.status === 'Aktif'
   )
   const totalActive = activeStudents.length
-  const rows = (state.studentAttendances || []).filter((a) => {
-    if (a.classId !== classId || a.attendanceDate !== date) return false
-    if (mode === 'homeroom_daily') return a.attendanceMode === 'homeroom_daily'
-    if (scheduleId && a.scheduleId) return a.attendanceMode === 'subject' && a.scheduleId === scheduleId
-    if (subjectId) return a.attendanceMode === 'subject' && a.subjectId === subjectId
-    return a.attendanceMode === 'subject'
+  const resolved = resolveClassAttendanceRows(state.studentAttendances || [], {
+    mode, classId, scheduleId, subjectId, date,
   })
+  const rows = resolved.rows
 
   if (rows.length === 0) {
     return {
@@ -6072,7 +6130,13 @@ export function selectAttendanceSummaryForJournal(
     totalActive,
     source: 'auto',
     isAttendanceComplete: true,
+    syncedFromSameDay: resolved.kind === 'fallback',
   }
+}
+
+/** Catatan kehadiran siswa untuk sesi (exact) atau hasil sinkron hari yang sama (fallback). */
+export function selectResolvedClassAttendance(state, params = {}) {
+  return resolveClassAttendanceRows(state.studentAttendances || [], params)
 }
 
 export function selectScopedTeachingJournals(state) {

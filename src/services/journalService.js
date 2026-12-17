@@ -19,6 +19,7 @@ import {
   clearModuleSyncOp,
 } from './schoolModulesService.js'
 import { resolveAttendancePeriodRange } from './studentAttendanceRecapService.js'
+import { resolveClassAttendanceRows } from './attendanceSyncService.js'
 
 export const JOURNAL_PERIOD_OPTIONS = [
   { value: 'daily', label: 'Harian' },
@@ -75,13 +76,13 @@ export function enrichJournalWithLiveAttendance(
     }
   }
   const date = String(journal.journalDate || '').slice(0, 10)
-  const matchedRows = (studentAttendances || []).filter((a) => {
-    if (a.classId !== journal.classId || a.attendanceDate !== date) return false
-    if (kind === 'homeroom') return a.attendanceMode === 'homeroom_daily'
-    if (journal.scheduleId && a.scheduleId) return a.attendanceMode === 'subject' && a.scheduleId === journal.scheduleId
-    if (journal.subjectId) return a.attendanceMode === 'subject' && a.subjectId === journal.subjectId
-    return a.attendanceMode === 'subject'
-  })
+  const matchedRows = resolveClassAttendanceRows(studentAttendances || [], {
+    mode: kind === 'homeroom' ? 'homeroom_daily' : 'subject',
+    classId: journal.classId,
+    scheduleId: journal.scheduleId || null,
+    subjectId: journal.subjectId || null,
+    date,
+  }).rows
 
   if (matchedRows.length === 0) {
     return {

@@ -25,6 +25,7 @@ import {
 } from '../../store/simPresStore.jsx'
 import { STUDENT_ATTENDANCE_STATUSES, DEFAULT_ACADEMIC_YEAR } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
+import { resolveClassAttendanceRows } from '../../services/attendanceSyncService.js'
 import {
   ATTENDANCE_RECAP_PERIODS,
   resolveAttendancePeriodRange,
@@ -120,6 +121,7 @@ function MobileKehadiranSiswaPage() {
   const [draftMap, setDraftMap] = useState({})
   const [expandedNotes, setExpandedNotes] = useState({})
   const [savedBannerVisible, setSavedBannerVisible] = useState(false)
+  const [syncKind, setSyncKind] = useState('none') // 'exact' | 'fallback' | 'none'
 
   // State Rekap & Unduh Periode
   const [periodType, setPeriodType] = useState('daily')
@@ -188,21 +190,29 @@ function MobileKehadiranSiswaPage() {
 
   // Hydrate draft: otomatis 'Hadir' apabila belum ada data tersimpan pada tanggal & sesi terpilih
   useEffect(() => {
+    const resolved = resolveClassAttendanceRows(state.studentAttendances || [], {
+      mode,
+      classId: activeClassId,
+      scheduleId: mode === 'subject' ? activeSchedule?.id || null : null,
+      subjectId: mode === 'subject' ? activeSchedule?.subjectId || null : null,
+      date: attendanceDate,
+    })
+    setSyncKind(resolved.kind)
+    const rowByStudent = new Map(resolved.rows.map((r) => [r.studentId, r]))
+    const exactByStudent = new Map((resolved.exactRows || []).map((r) => [r.studentId, r]))
     const nextDraft = {}
     classStudents.forEach((std) => {
-      const existing = (state.studentAttendances || []).find((a) => {
-        if (a.studentId !== std.id || a.attendanceDate !== attendanceDate) return false
-        if (mode === 'homeroom_daily') return a.attendanceMode === 'homeroom_daily'
-        return a.attendanceMode === 'subject' && a.scheduleId === activeSchedule?.id
-      })
+      // Terisi otomatis dari Jurnal / sesi lain pada hari yang sama (fallback), tetap bisa diedit.
+      const existing = rowByStudent.get(std.id)
+      const exactRec = exactByStudent.get(std.id)
       nextDraft[std.id] = {
         status: existing?.status || 'Hadir',
         notes: existing?.notes || '',
-        existingId: existing?.id || null,
+        existingId: exactRec?.id || null,
       }
     })
     setDraftMap(nextDraft)
-  }, [classStudents, state.studentAttendances, attendanceDate, mode, activeSchedule?.id])
+  }, [classStudents, state.studentAttendances, attendanceDate, mode, activeSchedule?.id, activeSchedule?.subjectId, activeClassId])
 
   const setStudentField = (studentId, field, value) => {
     setDraftMap((prev) => ({
@@ -921,6 +931,11 @@ function MobileKehadiranSiswaPage() {
                     <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300">
                       A: {counts.Alpa}
                     </span>
+                    {syncKind === 'fallback' && (
+                      <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                        Terisi otomatis dari Jurnal/Presensi hari ini • Dapat diedit
+                      </span>
+                    )}
                     {counts.Kosong > 0 && (
                       <span className="px-2 py-0.5 rounded-full bg-slate-500/15 text-slate-700 dark:text-slate-300">
                         Belum Centang: {counts.Kosong} (→ Alpa)
@@ -1086,7 +1101,7 @@ function MobileKehadiranSiswaPage() {
                                   key={st.value}
                                   type="button"
                                   onClick={() => toggleStudentStatus(std.id, st.value)}
-                                  className={`py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer active:scale-[0.98] ${
+                                  className={`min-h-[44px] py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer active:scale-[0.98] ${
                                     active
                                       ? STATUS_STYLE[st.value].box
                                       : 'bg-background border-border text-muted-foreground hover:text-foreground'

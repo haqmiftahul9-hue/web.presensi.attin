@@ -5,6 +5,7 @@ import DocumentPreviewPanel from '../../components/DocumentPreviewPanel.jsx'
 import UnitFilterBar from '../../components/UnitFilterBar.jsx'
 import { DEFAULT_ACADEMIC_YEAR, STUDENT_ATTENDANCE_STATUSES } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
+import { resolveClassAttendanceRows } from '../../services/attendanceSyncService.js'
 import { JOURNAL_PERIOD_OPTIONS, resolveJournalPeriodRange } from '../../services/journalService.js'
 import {
   buildStudentAttendanceRecap,
@@ -368,12 +369,22 @@ function KehadiranSiswaPage() {
 
   const buildFreshDraftFromAttendances = () => {
     const next = {}
+    const resolved = resolveClassAttendanceRows(attendances, {
+      mode: inputMode,
+      classId: inputClassId,
+      scheduleId: inputMode === 'subject' ? activeInputSchedule?.id || null : null,
+      subjectId: inputMode === 'subject' ? activeInputSubjectId || null : null,
+      date: inputDate,
+    })
+    const rowByStudent = new Map(resolved.rows.map((r) => [r.studentId, r]))
+    const exactByStudent = new Map((resolved.exactRows || []).map((r) => [r.studentId, r]))
     inputClassStudents.forEach((std) => {
-      const existing = findExistingAttendance(std.id)
+      const existing = rowByStudent.get(std.id)
+      const exactRec = exactByStudent.get(std.id)
       next[std.id] = {
         status: existing?.status || 'Hadir',
         notes: existing?.notes || '',
-        existingId: existing?.id || null,
+        existingId: exactRec?.id || null,
       }
     })
     return next

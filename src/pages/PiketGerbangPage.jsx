@@ -322,7 +322,7 @@ function PiketGerbangPage() {
       id: newRecordId('gdl'),
       unitId: std?.unitId || logForm.unitId,
       dutyScheduleId: null,
-      logDate: logForm.logDate,
+      logDate: canManageSchedule ? logForm.logDate : zonedToday.tanggalISO,
       eventTime: new Date().toISOString(),
       logType: logForm.logType,
       studentId: std?.id || null,
@@ -838,7 +838,11 @@ function PiketGerbangPage() {
                   <label className="block font-semibold text-foreground mb-1">Tanggal</label>
                   <input
                     type="date"
-                    value={logForm.logDate}
+                    value={canManageSchedule ? logForm.logDate : zonedToday.tanggalISO}
+                    min={canManageSchedule ? undefined : zonedToday.tanggalISO}
+                    max={canManageSchedule ? undefined : zonedToday.tanggalISO}
+                    disabled={!canManageSchedule}
+                    title={canManageSchedule ? undefined : 'Pencatatan hanya untuk hari ini'}
                     onChange={(e) => setLogForm({ ...logForm, logDate: e.target.value })}
                     className="w-full h-9 px-3 rounded-xl border border-input bg-background"
                   />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -14,6 +14,7 @@ import {
   selectSelfStaff,
   selectTeacherJournalMode,
   selectAttendanceSummaryForJournal,
+  selectResolvedClassAttendance,
   selectScopedTeachingJournals,
   selectScopedHomeroomJournals,
   selectCurrentUser,
@@ -31,6 +32,12 @@ import {
   STUDENT_NOTE_CATEGORIES,
 } from '../../data/academicStudentSeed.js'
 import { newRecordId } from '../../services/schoolModulesService.js'
+import JournalAttendanceEditor from '../../components/mobile/JournalAttendanceEditor.jsx'
+import {
+  buildDraftFromRows,
+  countsFromDraft,
+  buildSessionAttendanceRecords,
+} from '../../services/attendanceSyncService.js'
 import {
   JOURNAL_PERIOD_OPTIONS,
   resolveJournalPeriodRange,
@@ -212,15 +219,58 @@ function MobileJurnalMengajarPage() {
     })
   }, [state, subjectFormOpen, subjectForm.classId, subjectForm.scheduleId, subjectForm.subjectId, subjectForm.journalDate])
 
+  const subjectStudents = useMemo(
+    () =>
+      subjectFormOpen && subjectForm.classId
+        ? (state.students || [])
+            .filter((s) => s.classId === subjectForm.classId && s.status === 'Aktif')
+            .sort((a, b) => String(a.fullName).localeCompare(String(b.fullName), 'id'))
+        : [],
+    [state.students, subjectFormOpen, subjectForm.classId],
+  )
+
+  const subjectResolved = useMemo(
+    () =>
+      subjectFormOpen && subjectForm.classId
+        ? selectResolvedClassAttendance(state, {
+            mode: 'subject',
+            classId: subjectForm.classId,
+            scheduleId: subjectForm.scheduleId,
+            subjectId: subjectForm.subjectId,
+            date: subjectForm.journalDate,
+          })
+        : { rows: [], kind: 'none' },
+    [state.studentAttendances, subjectFormOpen, subjectForm.classId, subjectForm.scheduleId, subjectForm.subjectId, subjectForm.journalDate],
+  )
+
+  const [subjectAttDraft, setSubjectAttDraft] = useState({})
+  const [subjectAttDirty, setSubjectAttDirty] = useState(false)
+  const subjectCtxRef = useRef('')
+
+  // Pre-fill kehadiran siswa dari presensi hari yang sama; tidak menimpa edit yang belum disimpan.
   useEffect(() => {
-    if (!subjectFormOpen || !autoSubjectAttendance) return
+    if (!subjectFormOpen) {
+      subjectCtxRef.current = ''
+      return
+    }
+    const ctx = [subjectForm.classId, subjectForm.scheduleId || '', subjectForm.subjectId || '', subjectForm.journalDate].join('|')
+    const changed = ctx !== subjectCtxRef.current
+    if (!changed && subjectAttDirty) return
+    subjectCtxRef.current = ctx
+    if (changed && subjectAttDirty) setSubjectAttDirty(false)
+    setSubjectAttDraft(buildDraftFromRows(subjectStudents, subjectResolved.rows))
+  }, [subjectFormOpen, subjectForm.classId, subjectForm.scheduleId, subjectForm.subjectId, subjectForm.journalDate, subjectStudents, subjectResolved, subjectAttDirty])
+
+  // Kelas tanpa data siswa: tetap pakai angka H/S/I/A manual.
+  useEffect(() => {
+    if (!subjectFormOpen || !autoSubjectAttendance || subjectStudents.length > 0) return
     if (autoSubjectAttendance.source === 'auto') {
       setSubjectForm((prev) => ({
         ...prev,
         attendanceSummary: autoSubjectAttendance,
       }))
     }
-  }, [subjectFormOpen, autoSubjectAttendance])
+  }, [subjectFormOpen, autoSubjectAttendance, subjectStudents.length])
 
   const activeHomeroomClass = useMemo(
     () => homeroomClasses.find((c) => c.id === selectedHomeroomClassId) || homeroomClasses[0] || null,
@@ -245,6 +295,26 @@ function MobileJurnalMengajarPage() {
       date: selectedDate,
     })
   }, [state, activeHomeroomClass?.id, selectedDate])
+
+  const homeroomResolved = useMemo(
+    () =>
+      activeHomeroomClass?.id
+        ? selectResolvedClassAttendance(state, { mode: 'homeroom_daily', classId: activeHomeroomClass.id, date: selectedDate })
+        : { rows: [], kind: 'none' },
+    [state.studentAttendances, activeHomeroomClass?.id, selectedDate],
+  )
+  const [homeroomAttDraft, setHomeroomAttDraft] = useState({})
+  const [homeroomAttDirty, setHomeroomAttDirty] = useState(false)
+  const homeroomCtxRef = useRef('')
+
+  useEffect(() => {
+    const ctx = [activeHomeroomClass?.id || '', selectedDate].join('|')
+    const changed = ctx !== homeroomCtxRef.current
+    if (!changed && homeroomAttDirty) return
+    homeroomCtxRef.current = ctx
+    if (changed && homeroomAttDirty) setHomeroomAttDirty(false)
+    setHomeroomAttDraft(buildDraftFromRows(homeroomStudents, homeroomResolved.rows))
+  }, [activeHomeroomClass?.id, selectedDate, homeroomStudents, homeroomResolved, homeroomAttDirty])
 
   useEffect(() => {
     if (!activeHomeroomClass?.id) return
@@ -297,6 +367,7 @@ function MobileJurnalMengajarPage() {
         attendanceSummary: autoAtt,
       })
     }
+    setSubjectAttDirty(false)
     setSubjectFormOpen(true)
   }
 
@@ -308,6 +379,7 @@ function MobileJurnalMengajarPage() {
       timeSlot: '07:30 - 09:00',
       isSubstitute: true,
     })
+    setSubjectAttDirty(false)
     setSubjectFormOpen(true)
   }
 
@@ -318,6 +390,7 @@ function MobileJurnalMengajarPage() {
       attendanceSummary:
         journal.attendanceSummary || { hadir: 0, sakit: 0, izin: 0, alpa: 0, source: 'manual', isAttendanceComplete: false },
     })
+    setSubjectAttDirty(false)
     setSubjectFormOpen(true)
   }
 
@@ -405,6 +478,34 @@ function MobileJurnalMengajarPage() {
         : '',
     }
 
+    if (subjectStudents.length > 0) {
+      payload.attendanceSummary = {
+        ...(subjectForm.attendanceSummary || {}),
+        ...countsFromDraft(subjectStudents, subjectAttDraft),
+        totalActive: subjectStudents.length,
+        source: 'auto',
+        isAttendanceComplete: true,
+      }
+      // Hanya menulis presensi siswa bila diedit di jurnal atau sesi ini belum punya catatan sendiri.
+      if (subjectAttDirty || subjectResolved.kind === 'none') {
+        dispatch({
+          type: 'UPSERT_STUDENT_ATTENDANCES',
+          payload: buildSessionAttendanceRecords({
+            students: subjectStudents,
+            draft: subjectAttDraft,
+            existingRows: subjectResolved.exactRows || [],
+            mode: 'subject',
+            classId: payload.classId,
+            unitId: payload.unitId,
+            scheduleId: subjectForm.scheduleId || null,
+            subjectId: subjectForm.subjectId || null,
+            date: subjectForm.journalDate,
+            staff,
+          }),
+        })
+      }
+    }
+
     if (subjectForm.id) {
       dispatch({ type: 'UPDATE_TEACHING_JOURNAL', payload })
       toast.success('Jurnal mengajar diperbarui')
@@ -440,6 +541,32 @@ function MobileJurnalMengajarPage() {
       classId: activeHomeroomClass.id,
       journalDate: selectedDate,
       studentNotes: sanitizedNotes,
+    }
+
+    if (homeroomStudents.length > 0) {
+      payload.attendanceSummary = {
+        ...(homeroomForm.attendanceSummary || {}),
+        ...countsFromDraft(homeroomStudents, homeroomAttDraft),
+        totalActive: homeroomStudents.length,
+        source: 'auto',
+        isAttendanceComplete: true,
+      }
+      if (homeroomAttDirty || homeroomResolved.kind === 'none') {
+        dispatch({
+          type: 'UPSERT_STUDENT_ATTENDANCES',
+          payload: buildSessionAttendanceRecords({
+            students: homeroomStudents,
+            draft: homeroomAttDraft,
+            existingRows: homeroomResolved.exactRows || [],
+            mode: 'homeroom_daily',
+            classId: activeHomeroomClass.id,
+            unitId: payload.unitId,
+            date: selectedDate,
+            staff,
+          }),
+        })
+        setHomeroomAttDirty(false)
+      }
     }
 
     if (homeroomForm.id) {
@@ -829,6 +956,24 @@ function MobileJurnalMengajarPage() {
                   )}
 
                   {/* Rekap Kehadiran Harian Kelas */}
+                  {homeroomStudents.length > 0 ? (
+                    <div className="rounded-xl bg-muted/50 border border-border/80 p-3 space-y-2">
+                      <span className="text-xs font-semibold text-foreground tabular-nums">
+                        Kehadiran Harian ({selectedDate})
+                      </span>
+                      <JournalAttendanceEditor
+                        students={homeroomStudents}
+                        draft={homeroomAttDraft}
+                        onChange={(next) => {
+                          setHomeroomAttDraft(next)
+                          setHomeroomAttDirty(true)
+                        }}
+                        sourceKind={homeroomResolved.kind}
+                        disabled={homeroomLocked}
+                        hasExistingRecords={homeroomResolved.kind !== 'none'}
+                      />
+                    </div>
+                  ) : (
                   <div className="rounded-xl bg-muted/50 border border-border/80 p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-foreground tabular-nums">
@@ -893,6 +1038,7 @@ function MobileJurnalMengajarPage() {
                       </p>
                     )}
                   </div>
+                  )}
                 </Card>
 
                 {/* Pembiasaan Harian Kelas */}
@@ -1356,26 +1502,56 @@ function MobileJurnalMengajarPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Tanggal</label>
+              <div className="grid grid-cols-1 gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="journal-date" className="text-[11px] font-semibold text-muted-foreground">Tanggal</label>
                   <Input
+                    id="journal-date"
                     type="date"
                     disabled={Boolean(subjectForm.id) || subjectLocked}
                     value={subjectForm.journalDate}
                     onChange={(e) => setSubjectForm((p) => ({ ...p, journalDate: e.target.value }))}
-                    className="mt-1"
+                    className="mt-1 w-full"
                   />
                 </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Jam Ke / Waktu</label>
+                <div className="min-w-0">
+                  <label htmlFor="journal-timeslot" className="text-[11px] font-semibold text-muted-foreground">Jam Ke / Waktu</label>
                   <Input
-                    disabled={Boolean(subjectForm.scheduleId) || subjectLocked}
+                    id="journal-timeslot"
+                    disabled={subjectLocked}
                     value={subjectForm.timeSlot || ''}
                     onChange={(e) => setSubjectForm((p) => ({ ...p, timeSlot: e.target.value }))}
-                    placeholder="07:30 - 09:00"
-                    className="mt-1"
+                    placeholder="Contoh: Jam ke-1–2 atau 07:30 - 09:00"
+                    className="mt-1 w-full"
                   />
+                  {!subjectLocked && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {(() => {
+                        const sch = subjectForm.scheduleId ? schedules.find((s) => s.id === subjectForm.scheduleId) : null
+                        const chips = [
+                          ...(sch ? [{ label: 'Sesuai Jadwal', value: `${sch.startTime} - ${sch.endTime}` }] : []),
+                          { label: 'Jam 1–2', value: 'Jam ke-1–2' },
+                          { label: 'Jam 3–4', value: 'Jam ke-3–4' },
+                          { label: 'Jam 5–6', value: 'Jam ke-5–6' },
+                          { label: 'Jam 7–8', value: 'Jam ke-7–8' },
+                        ]
+                        return chips.map((c) => (
+                          <button
+                            key={c.label}
+                            type="button"
+                            onClick={() => setSubjectForm((p) => ({ ...p, timeSlot: c.value }))}
+                            className={`min-h-[44px] px-3 rounded-full border text-[11px] font-semibold cursor-pointer active:scale-[0.98] ${
+                              subjectForm.timeSlot === c.value
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'bg-background text-muted-foreground border-border'
+                            }`}
+                          >
+                            {c.label}
+                          </button>
+                        ))
+                      })()}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -1489,6 +1665,22 @@ function MobileJurnalMengajarPage() {
                 </div>
               </div>
 
+              {subjectStudents.length > 0 ? (
+                <div className="rounded-xl bg-muted/50 border border-border p-3 space-y-2">
+                  <span className="text-xs font-semibold text-foreground">Kehadiran Siswa</span>
+                  <JournalAttendanceEditor
+                    students={subjectStudents}
+                    draft={subjectAttDraft}
+                    onChange={(next) => {
+                      setSubjectAttDraft(next)
+                      setSubjectAttDirty(true)
+                    }}
+                    sourceKind={subjectResolved.kind}
+                    disabled={subjectLocked}
+                    hasExistingRecords={subjectResolved.kind !== 'none'}
+                  />
+                </div>
+              ) : (
               <div className="rounded-xl bg-muted/50 border border-border p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-foreground">Ringkasan Kehadiran Siswa</span>
@@ -1554,6 +1746,7 @@ function MobileJurnalMengajarPage() {
                   </p>
                 )}
               </div>
+              )}
 
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">

@@ -162,6 +162,37 @@ export function validateGateDutyCheckInWindow({
   }
 }
 
+/**
+ * Kunci anti-kecurangan: kehadiran piket hanya sah untuk HARI INI (jam server, zona institusi).
+ * Menolak tanggal kemarin/lampau, besok/mendatang, check-in yang tanggalnya tidak sama
+ * dengan tanggal piket, dan hari-dalam-minggu yang tidak cocok.
+ */
+export function validateGateDutySameDaySubmission({
+  dutyDate,
+  checkInTime = null,
+  dayOfWeek = null,
+  nowMs = Date.now(),
+  zonaWaktu = 'WIB',
+} = {}) {
+  const todayParts = extractZonedParts(Number(nowMs), zonaWaktu)
+  const todayIso = todayParts.tanggalISO
+  const date = String(dutyDate || '').slice(0, 10)
+  const fail = (code, message) => ({ ok: false, code, message, todayIso })
+  if (!date) return fail('DATE_REQUIRED', 'Tanggal piket wajib diisi.')
+  if (date < todayIso) return fail('PAST_DATE_FORBIDDEN', 'Kehadiran piket tidak dapat diisi untuk hari sebelumnya.')
+  if (date > todayIso) return fail('FUTURE_DATE_FORBIDDEN', 'Kehadiran piket tidak dapat diisi untuk hari setelahnya.')
+  if (checkInTime) {
+    const t = new Date(checkInTime).getTime()
+    if (Number.isFinite(t) && extractZonedParts(t, zonaWaktu).tanggalISO !== todayIso) {
+      return fail('CHECKIN_DATE_MISMATCH', 'Waktu presensi piket harus pada hari ini.')
+    }
+  }
+  if (dayOfWeek != null && Number(dayOfWeek) !== todayParts.hariIndex) {
+    return fail('DAY_MISMATCH', 'Hari piket tidak sesuai dengan hari ini.')
+  }
+  return { ok: true, code: 'OK', message: 'Tanggal piket valid (hari ini).', todayIso }
+}
+
 export const GATE_RECAP_PERIODS = [
   { value: 'daily', label: 'Harian' },
   { value: 'monthly', label: 'Bulanan' },

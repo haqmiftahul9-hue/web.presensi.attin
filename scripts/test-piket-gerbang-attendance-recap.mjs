@@ -6,6 +6,7 @@ const server = await createTestServer()
 const store = await server.ssrLoadModule('/src/store/simPresStore.jsx')
 const recapSvc = await server.ssrLoadModule('/src/services/gateDutyRecapService.js')
 const geofenceData = await server.ssrLoadModule('/src/data/presensiMobile.js')
+const clockSvc = await server.ssrLoadModule('/src/services/antiFakeTimeService.js')
 
 const {
   simPresReducer,
@@ -179,6 +180,12 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
   assert.ok(distInside <= target.radius, `Jarak ${distInside}m berada di dalam radius`)
   assert.ok(distOutside > target.radius, `Jarak ${distOutside}m di luar radius`)
 
+  // Jam server dikunci ke Senin 2026-12-14 (kehadiran piket hanya sah pada hari berjalan)
+  clockSvc._setClockAnchorForTest({
+    serverEpochMs: Date.parse('2026-12-14T06:40:00+07:00'),
+    anchorPerfMs: performance.now(),
+    syncedAtDeviceMs: Date.now(),
+  })
   // Guru mengisi presensi piket pada Senin 2026-12-14 tanpa scan wajah & tanpa mengisi gateDutyLogs (kejadian opsional)
   const afterCheckIn = simPresReducer(
     {

@@ -35,6 +35,7 @@ import { newRecordId } from '../../services/schoolModulesService.js'
 import {
   GATE_RECAP_PERIODS,
   validateGateDutyCheckInWindow,
+  validateGateDutySameDaySubmission,
   buildPersonalGateDutyRecap,
   buildUnitGateDutyRecap,
   exportPersonalGateDutyPdf,
@@ -163,6 +164,9 @@ function MobilePiketGerbangPage() {
     [mySchedules, nowDate, state?.settings?.zonaWaktu],
   )
 
+  // Kehadiran piket dikunci ke hari ini (jam server). Tanpa pemilih tanggal; offline/jam palsu ditolak.
+  const isGateDateLocked = trustedClock.isOffline || trustedClock.isTampered
+
   const todayPeers = useMemo(() => {
     const dow = checkInWindow.dayOfWeek
     return unitSchedules
@@ -237,14 +241,34 @@ function MobilePiketGerbangPage() {
     })
   }, [canManage, state.gateDutySchedules, state.gateDutyAttendances, state.gateDutyLogs, state.leaves, state.holidays, state.staff, activeUnitId, periodType, filterDate, filterMonth, filterStartDate, filterEndDate, filterStaffId, nowDate])
 
-  const handleGateCheckIn = () => {
+  const handleGateCheckIn = async () => {
     if (!staff || submittingPresence) return
     if (trustedClock.isTampered) {
       toast.error('Jam/zona waktu perangkat tidak sinkron dengan server. Aktifkan waktu otomatis.')
       return
     }
-    if (!checkInWindow.allowed || !checkInWindow.schedule) {
-      toast.error(checkInWindow.message)
+    setSubmittingPresence(true)
+    // Verifikasi jam server tepat saat menekan tombol: kehadiran hanya sah untuk HARI INI.
+    const timeVerify = await trustedClock.verifyNow({ gpsPosition: geofence.posisi })
+    if (!timeVerify?.ok || !timeVerify.serverNowMs) {
+      setSubmittingPresence(false)
+      toast.error(timeVerify?.reason || 'Waktu server belum terverifikasi. Pastikan internet aktif.')
+      return
+    }
+    const serverNow = new Date(timeVerify.serverNowMs)
+    const liveWindow = validateGateDutyCheckInWindow({
+      schedules: mySchedules,
+      nowDate: serverNow,
+      cutoffTime: GATE_DUTY_CUTOFF_TIME,
+      zonaWaktu: state?.settings?.zonaWaktu || 'WIB',
+    })
+    if (!liveWindow.allowed || !liveWindow.schedule) {
+      setSubmittingPresence(false)
+      toast.error(liveWindow.message)
+      return
+    }
+    if (isGateDateLocked) {
+      setSubmittingPresence(false)
       return
     }
     if (geofence.isFakeGps) {
@@ -260,14 +284,13 @@ function MobilePiketGerbangPage() {
       return
     }
 
-    setSubmittingPresence(true)
-    const sch = checkInWindow.schedule
+    const sch = liveWindow.schedule
     const payload = {
       id: newRecordId('gda'),
       unitId: sch.unitId || activeUnitId,
       dutyScheduleId: sch.id,
-      dutyDate: checkInWindow.todayIso,
-      dayOfWeek: checkInWindow.dayOfWeek,
+      dutyDate: liveWindow.todayIso,
+      dayOfWeek: liveWindow.dayOfWeek,
       shiftName: sch.shiftName || 'Pagi',
       scheduledStart: String(sch.startTime || GATE_DUTY_DEFAULT_START_TIME).slice(0, 5),
       scheduledEnd: String(sch.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
@@ -276,7 +299,7 @@ function MobilePiketGerbangPage() {
       staffId: staff.id,
       staffNiy: staff.niy || '',
       staffName: staff.name || currentUser?.name || 'Petugas Piket',
-      checkInTime: nowDate.toISOString(),
+      checkInTime: serverNow.toISOString(),
       attendanceStatus: 'Hadir',
       latitude: geofence.latitude ?? geofenceTarget?.latitude ?? 0,
       longitude: geofence.longitude ?? geofenceTarget?.longitude ?? 0,
@@ -287,18 +310,30 @@ function MobilePiketGerbangPage() {
       notes: dutyConditionNote.trim(),
     }
 
+    const sameDay = validateGateDutySameDaySubmission({
+      dutyDate: payload.dutyDate,
+      checkInTime: payload.checkInTime,
+      dayOfWeek: payload.dayOfWeek,
+      nowMs: timeVerify.serverNowMs,
+      zonaWaktu: state?.settings?.zonaWaktu || 'WIB',
+    })
+    if (!sameDay.ok) {
+      setSubmittingPresence(false)
+      toast.error(sameDay.message)
+      return
+    }
     dispatch({ type: 'RECORD_GATE_DUTY_ATTENDANCE', payload })
     addActivityLog(
       dispatch,
       state,
       'Presensi Piket',
       `Piket Gerbang • ${payload.staffName}`,
-      `Hadir piket gerbang pukul ${checkInWindow.nowTime} WIB (jarak ${payload.distanceMeters} m dari ${payload.locationName})`,
+      `Hadir piket gerbang pukul ${liveWindow.nowTime} WIB (jarak ${payload.distanceMeters} m dari ${payload.locationName})`,
       staff.name,
       currentRole,
       payload.unitId,
     )
-    toast.success(`Kehadiran piket tercatat (${checkInWindow.nowTime} WIB).`)
+    toast.success(`Kehadiran piket tercatat (${liveWindow.nowTime} WIB).`)
     setDutyConditionNote('')
     setSubmittingPresence(false)
   }
@@ -567,6 +602,13 @@ function MobilePiketGerbangPage() {
                 </span>
               </div>
 
+              <div className="p-2.5 rounded-2xl bg-primary/8 border border-primary/20 text-[11px] text-foreground flex items-start gap-2">
+                <Icon name="lock" className="text-[15px] shrink-0 mt-0.5 text-primary" />
+                <span>
+                  Terkunci untuk hari ini ({formatTanggalIndo(zonedNow.tanggalISO)}). Tidak dapat mengisi hari sebelumnya atau setelahnya.
+                </span>
+              </div>
+
               {todayStatus.isScheduledToday ? (
                 <div className="p-3 rounded-2xl bg-muted/50 border border-border flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
@@ -661,7 +703,12 @@ function MobilePiketGerbangPage() {
                     </div>
                   ) : (
                     <div className="flex flex-col gap-3">
-                      {trustedClock.isTampered && (
+                      {trustedClock.isOffline && (
+                          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 text-xs">
+                            Perangkat offline — sambungkan internet agar jam server dapat diverifikasi.
+                          </div>
+                        )}
+                        {trustedClock.isTampered && (
                         <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
                           <strong>Jam perangkat tidak valid:</strong> Aktifkan sinkronisasi waktu otomatis di pengaturan HP Anda.
                         </div>
@@ -683,7 +730,7 @@ function MobilePiketGerbangPage() {
 
                       <button
                         type="button"
-                        disabled={!isGeoReady || submittingPresence}
+                        disabled={!isGeoReady || submittingPresence || isGateDateLocked}
                         onClick={handleGateCheckIn}
                         className={`min-h-[48px] w-full rounded-2xl font-bold text-sm flex items-center justify-center gap-2 transition-all ${
                           isGeoReady && !submittingPresence
