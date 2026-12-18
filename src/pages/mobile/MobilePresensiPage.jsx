@@ -2,6 +2,7 @@ import Icon from '../../components/Icon.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSimPresOptional, selectSelfPresensi, selectUnitById, initialsOf, addActivityLog } from '../../store/simPresStore.jsx'
+import { fetchUnitsFromSupabase, fetchGlobalSettingsFromSupabase } from '../../services/unitSettingsSyncService.js'
 import { cardQrValue, CARD_QR_PREFIX } from '../../data/employeeCard.js'
 import {
   tanggalPanjang, tanggalPendek, jamPendek,
@@ -254,10 +255,11 @@ function MobilePresensiPage() {
     })
   }, [trustedClock.isTampered, trustedClock.tamperCode, trustedClock.tamperReason, staff, dispatch, state])
 
-  // Selalu baca koordinat unit terbaru dari storage (superadmin mungkin baru
-  // mengubahnya) agar mobile tidak memakai koordinat lama yang tersimpan.
+  // Selalu baca koordinat & radius unit terbaru dari Supabase (otoritatif lintas perangkat)
+  // dengan fallback localStorage agar mobile tidak pernah memakai koordinat lama yang tersimpan.
   useEffect(() => {
-    if (!dispatch) return
+    if (!dispatch) return undefined
+    let active = true
     try {
       const raw = window.localStorage.getItem('simpres.units')
       if (raw) {
@@ -268,6 +270,22 @@ function MobilePresensiPage() {
       }
     } catch {
       /* abaikan */
+    }
+
+    Promise.all([fetchUnitsFromSupabase(), fetchGlobalSettingsFromSupabase()])
+      .then(([remoteUnits, remoteSettings]) => {
+        if (!active) return
+        if (remoteSettings) {
+          dispatch({ type: 'HYDRATE_SETTINGS_REMOTE', payload: remoteSettings })
+        }
+        if (Array.isArray(remoteUnits) && remoteUnits.length > 0) {
+          dispatch({ type: 'HYDRATE_UNITS_REMOTE', payload: remoteUnits })
+        }
+      })
+      .catch(() => {})
+
+    return () => {
+      active = false
     }
   }, [dispatch])
 
@@ -428,8 +446,8 @@ function MobilePresensiPage() {
       }
     }
 
-    // 3. Cek batas toleransi akurasi GPS (jika > 120m, sinyal satelit belum terkunci)
-    if (geofence.akurasi != null && geofence.akurasi > 120) {
+    // 3. Cek batas toleransi akurasi GPS (jika > 150m, sinyal satelit belum terkunci)
+    if (geofence.akurasi != null && geofence.akurasi > 150) {
       return {
         ok: false,
         dalam: false,

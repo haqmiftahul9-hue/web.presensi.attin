@@ -54,6 +54,26 @@ export function getUnitEffectiveRadius(unit, settings) {
     ?? 50
 }
 
+/**
+ * Evaluasi apakah jarak terukur berada di dalam radius geofence unit dengan
+ * memperhitungkan margin ketidakpastian akurasi GPS alami perangkat di dalam ruangan.
+ *
+ * Contoh: Jika pegawai berdiri di dalam ruang guru dengan radius unit 50m, tetapi sinyal GPS
+ * di dalam gedung memiliki ketidakpastian ±25m sehingga titik estimasi meleset ke jarak 62m,
+ * lingkaran ketidakpastian GPS (±25m) masih beririsan jelas dengan radius 50m (jarak efektif ~40m).
+ * Toleransi akurasi dibatasi proporsional (maksimum 35m atau 50% radius) agar pegawai yang benar-benar
+ * berada jauh di luar sekolah tetap ditolak secara akurat.
+ */
+export function isWithinGeofenceRadius(jarak, effectiveRadius, akurasi = null) {
+  if (!Number.isFinite(jarak) || !Number.isFinite(effectiveRadius) || effectiveRadius <= 0) return false
+  if (jarak <= effectiveRadius) return true
+  const acc = Number(akurasi)
+  if (!Number.isFinite(acc) || acc <= 0 || acc > 150) return false
+  const maxBuffer = Math.min(35, Math.round(effectiveRadius * 0.5))
+  const accuracyAllowance = Math.min(maxBuffer, Math.round(acc * 0.8))
+  return (jarak - accuracyAllowance) <= effectiveRadius
+}
+
 export function formatMeter(meter) {
   if (!Number.isFinite(meter)) return '-'
   return meter >= 1000 ? `${(meter / 1000).toFixed(1)} km` : `${meter} m`

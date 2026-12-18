@@ -12,7 +12,8 @@ import {
   hitungJarakMeter,
   inspectGeolocationSecurity,
 } from '../src/services/antiFakeGpsService.js'
-import { getUnitEffectiveRadius, jarakMeter } from '../src/data/presensiMobile.js'
+import { getUnitEffectiveRadius, isWithinGeofenceRadius, jarakMeter } from '../src/data/presensiMobile.js'
+import { unitToRow, rowToUnit } from '../src/services/unitSettingsSyncService.js'
 
 console.log('================================================================================')
 console.log('UJI AKURASI GEOFENCE, RADIUS SUPERADMIN & DETEKSI ANTI-FAKE GPS')
@@ -176,6 +177,66 @@ test('Radius unit ditentukan secara benar oleh getUnitEffectiveRadius', () => {
 
   // Fallback tanpa settings sama sekali
   assert.equal(getUnitEffectiveRadius(null, null), 50)
+})
+
+test('Toleransi ketidakpastian akurasi GPS dalam ruangan (isWithinGeofenceRadius) bekerja presisi tanpa meloloskan luar area', () => {
+  // Jarak 45m dengan radius 50m -> langsung di dalam radius
+  assert.equal(isWithinGeofenceRadius(45, 50, 12), true)
+
+  // Pegawai di dalam ruangan (radius 50m), GPS meleset ke 62m tetapi akurasi ±25m (allowance 20m -> 42m <= 50m) -> lolos!
+  assert.equal(isWithinGeofenceRadius(62, 50, 25), true)
+
+  // Pegawai benar-benar di luar lokasi sekolah (jarak 120m, radius 50m, akurasi ±20m) -> wajib ditolak!
+  assert.equal(isWithinGeofenceRadius(120, 50, 20), false)
+
+  // Akurasi sangat kasar > 150m (cell tower) di luar radius -> wajib ditolak!
+  assert.equal(isWithinGeofenceRadius(70, 50, 220), false)
+})
+
+test('OS mobile yang mengirim ulang koordinat cache identik dengan timestamp hidup & akurasi normal tidak salah dituduh Fake GPS', () => {
+  const now = Date.now()
+  const mobileCachedHistory = [
+    { latitude: -0.625123, longitude: 100.123456, accuracy: 14.6, timestamp: now },
+    { latitude: -0.625123, longitude: 100.123456, accuracy: 14.6, timestamp: now + 2000 },
+    { latitude: -0.625123, longitude: 100.123456, accuracy: 14.6, timestamp: now + 4000 },
+    { latitude: -0.625123, longitude: 100.123456, accuracy: 14.6, timestamp: now + 6000 },
+  ]
+  const res = checkStaticJitterAnomaly(mobileCachedHistory)
+  assert.equal(res.detected, false)
+})
+
+test('Transisi penguncian awal jaringan kasar (±180m) ke GPS satelit presisi (±10m) tidak salah terdeteksi sebagai teleportasi', () => {
+  const t0 = Date.now()
+  const cellTowerFix = { latitude: -0.620000, longitude: 100.120000, accuracy: 180, timestamp: t0 }
+  const satelliteFix = { latitude: -0.625123, longitude: 100.123456, accuracy: 10, timestamp: t0 + 2500 }
+  const tele = checkTeleportation(cellTowerFix, satelliteFix)
+  assert.equal(tele.detected, false)
+})
+
+test('Mapping sinkronisasi unitToRow dan rowToUnit menjaga konsistensi koordinat, radius, dan geofenceActive lintas perangkat', () => {
+  const editedUnit = {
+    id: 'sd',
+    kode: 'UNT-SD-02',
+    nama: 'SDIT Attin Sumbar',
+    alamat: 'Jl. Soekarno Hatta, Pariaman',
+    latitude: -0.626412,
+    longitude: 100.120845,
+    radius: 85,
+    geofenceActive: true,
+  }
+  const dbRow = unitToRow(editedUnit)
+  assert.equal(dbRow.id, 'sd')
+  assert.equal(dbRow.latitude, -0.626412)
+  assert.equal(dbRow.longitude, 100.120845)
+  assert.equal(dbRow.radius_meter, 85)
+  assert.equal(dbRow.geofence_active, true)
+
+  const hydrated = rowToUnit(dbRow, { id: 'sd', total: 18 })
+  assert.equal(hydrated.latitude, -0.626412)
+  assert.equal(hydrated.longitude, 100.120845)
+  assert.equal(hydrated.radius, 85)
+  assert.equal(hydrated.geofenceActive, true)
+  assert.equal(hydrated.total, 18)
 })
 
 console.log('\n================================================================================')

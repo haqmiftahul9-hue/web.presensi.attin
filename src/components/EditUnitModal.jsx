@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { daftarJamKerja } from '../data/jamKerja.js'
 
 function EditUnitModal({ unit, onClose, onSave }) {
@@ -10,9 +10,21 @@ function EditUnitModal({ unit, onClose, onSave }) {
   const [geofenceActive, setGeofenceActive] = useState(unit?.geofenceActive ?? true)
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsSuccess, setGpsSuccess] = useState(false)
+  const [gpsAccuracy, setGpsAccuracy] = useState(null)
   const [errors, setErrors] = useState({})
   const [koordinatPaste, setKoordinatPaste] = useState('')
   const [touched, setTouched] = useState({})
+  const watchRef = useRef(null)
+  const timerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (watchRef.current != null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchRef.current)
+      }
+      if (timerRef.current) clearTimeout(timerRef.current)
+    }
+  }, [])
 
   const radiusSize = Math.min(Math.max((parseInt(radius) || 50) * 1.8, 90), 180)
 
@@ -86,26 +98,89 @@ function EditUnitModal({ unit, onClose, onSave }) {
       alert('Perangkat Anda tidak mendukung pembacaan GPS.')
       return
     }
+    if (watchRef.current != null) {
+      navigator.geolocation.clearWatch(watchRef.current)
+      watchRef.current = null
+    }
+    if (timerRef.current) clearTimeout(timerRef.current)
+
     setGpsLoading(true)
     setGpsSuccess(false)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const latStr = pos.coords.latitude.toFixed(6)
-        const lngStr = pos.coords.longitude.toFixed(6)
-        setLatitude(latStr)
-        setLongitude(lngStr)
+    setGpsAccuracy(null)
+
+    let bestPos = null
+    const applyBestPosition = (pos) => {
+      const latStr = pos.coords.latitude.toFixed(6)
+      const lngStr = pos.coords.longitude.toFixed(6)
+      const acc = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null
+      setLatitude(latStr)
+      setLongitude(lngStr)
+      setGpsAccuracy(acc)
+      handleBlur('latitude', latStr)
+      handleBlur('longitude', lngStr)
+    }
+
+    const finishCapture = () => {
+      if (watchRef.current != null) {
+        navigator.geolocation.clearWatch(watchRef.current)
+        watchRef.current = null
+      }
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      if (bestPos) {
+        applyBestPosition(bestPos)
         setGpsLoading(false)
         setGpsSuccess(true)
-        handleBlur('latitude', latStr)
-        handleBlur('longitude', lngStr)
-        setTimeout(() => setGpsSuccess(false), 4000)
+        setTimeout(() => setGpsSuccess(false), 5000)
+      }
+    }
+
+    // Sampling multi-detik high-accuracy agar perangkat mengunci satelit terbaik (bukan titik kasar cell-tower awal)
+    watchRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        if (!pos?.coords) return
+        const acc = Number(pos.coords.accuracy || 9999)
+        if (!bestPos || acc < Number(bestPos.coords.accuracy || 9999)) {
+          bestPos = pos
+          applyBestPosition(pos)
+        }
+        // Jika akurasi sudah sangat tajam (<= 15m), segera kunci
+        if (acc <= 15) {
+          finishCapture()
+        }
       },
       (err) => {
-        setGpsLoading(false)
-        alert(`Gagal membaca GPS: ${err?.message || 'Izin lokasi belum diberikan'}`)
+        if (bestPos) {
+          finishCapture()
+          return
+        }
+        if (watchRef.current != null) {
+          navigator.geolocation.clearWatch(watchRef.current)
+          watchRef.current = null
+        }
+        navigator.geolocation.getCurrentPosition(
+          (fallbackPos) => {
+            bestPos = fallbackPos
+            finishCapture()
+          },
+          (fallbackErr) => {
+            setGpsLoading(false)
+            alert(`Gagal membaca GPS: ${fallbackErr?.message || err?.message || 'Izin lokasi belum diberikan'}`)
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
+        )
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     )
+
+    // Beri waktu hingga 3.5 detik untuk menyempurnakan penguncian satelit jika akurasi awal > 15m
+    timerRef.current = setTimeout(() => {
+      if (bestPos) {
+        finishCapture()
+      }
+    }, 3500)
   }
 
   const parseKoordinatPaste = (teks) => {
@@ -235,7 +310,13 @@ function EditUnitModal({ unit, onClose, onSave }) {
               <span className={`material-symbols-outlined text-[15px] ${gpsLoading ? 'animate-spin' : ''}`}>
                 {gpsLoading ? 'sync' : gpsSuccess ? 'check_circle' : 'my_location'}
               </span>
-              <span>{gpsLoading ? 'Membaca GPS...' : gpsSuccess ? 'Lokasi GPS Terisi!' : 'Ambil Titik Lokasi Saya (GPS)'}</span>
+              <span>
+                {gpsLoading
+                  ? (gpsAccuracy != null ? `Mengunci Presisi (±${gpsAccuracy}m)...` : 'Membaca GPS...')
+                  : gpsSuccess
+                    ? `Lokasi Terkunci${gpsAccuracy != null ? ` (±${gpsAccuracy}m)` : ''}!`
+                    : 'Ambil Titik Lokasi Saya (GPS)'}
+              </span>
             </button>
           </div>
 

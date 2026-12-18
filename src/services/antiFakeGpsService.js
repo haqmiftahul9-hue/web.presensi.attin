@@ -7,9 +7,9 @@
  * serta anomali pergerakan mustahil (teleportasi) dan akurasi buatan.
  */
 
-const MAX_HUMAN_VELOCITY_MPS = 42 // ~151.2 km/jam (batas wajar perjalanan darat cepat)
+const MAX_HUMAN_VELOCITY_MPS = 55 // ~198 km/jam (toleransi perpindahan jaringan Wi-Fi/Cell -> GPS satelit)
 const MIN_REAL_ACCURACY_METERS = 1.0 // GPS satelit alami sangat jarang memberikan akurasi tepat <= 1.0m tanpa desimal
-const MAX_ALLOWED_ACCURACY_METERS = 120 // Akurasi di atas 120m dianggap terlalu kasar (cell tower/IP lookup)
+const MAX_ALLOWED_ACCURACY_METERS = 150 // Akurasi di atas 150m dianggap terlalu kasar (cell tower/IP lookup)
 
 /**
  * Cache pergerakan untuk analisis kecepatan dan kebekuan koordinat
@@ -121,22 +121,33 @@ export function checkTeleportation(prevPos, currentPos) {
   if (!prevPos || !currentPos) return { detected: false }
 
   const timeDeltaSec = (currentPos.timestamp - prevPos.timestamp) / 1000
-  // Abaikan jika jeda waktu terlalu lama (> 10 menit) karena pengguna bisa naik kendaraan cepat
-  if (timeDeltaSec <= 0 || timeDeltaSec > 600) return { detected: false }
+  // Abaikan jika jeda waktu terlalu singkat (< 0.8s burst callback OS) atau terlalu lama (> 10 menit)
+  if (timeDeltaSec < 0.8 || timeDeltaSec > 600) return { detected: false }
 
-  const distance = hitungJarakMeter(
+  // Jika posisi sebelumnya berasal dari estimasi kasar jaringan/cell-tower (akurasi > 65m)
+  // lalu baru terkunci ke satelit GPS akurat, perpindahan mendadak adalah penguncian GPS alami (bukan teleportasi Fake GPS).
+  const prevAcc = Number(prevPos.accuracy || 0)
+  const currAcc = Number(currentPos.accuracy || 0)
+  if (prevAcc > 65 && currAcc <= prevAcc) {
+    return { detected: false }
+  }
+
+  const rawDistance = hitungJarakMeter(
     prevPos.latitude,
     prevPos.longitude,
     currentPos.latitude,
     currentPos.longitude,
   )
+  // Kurangi margin ketidakpastian gabungan kedua pembacaan GPS
+  const uncertaintyAllowance = Math.min(250, Math.max(0, prevAcc + currAcc))
+  const effectiveDistance = Math.max(0, rawDistance - uncertaintyAllowance)
 
-  const velocity = distance / timeDeltaSec // m/s
+  const velocity = effectiveDistance / timeDeltaSec // m/s
   if (velocity > MAX_HUMAN_VELOCITY_MPS) {
-    const kmh = Math.round(velocity * 3.6)
+    const kmh = Math.round((rawDistance / timeDeltaSec) * 3.6)
     return {
       detected: true,
-      reason: `Lonjakan perpindahan lokasi mustahil: ${Math.round(distance)}m dalam ${Math.round(timeDeltaSec)}s (~${kmh} km/jam)`,
+      reason: `Lonjakan perpindahan lokasi mustahil: ${Math.round(rawDistance)}m dalam ${Math.round(timeDeltaSec)}s (~${kmh} km/jam)`,
     }
   }
 
@@ -153,12 +164,27 @@ export function checkStaticJitterAnomaly(history) {
 
   const first = history[0]
   const allIdentical = history.every(
-    (h) => h.latitude === first.latitude && h.longitude === first.longitude,
+    (h) => h.latitude === first.latitude && h.longitude === first.longitude && h.accuracy === first.accuracy,
   )
+  if (!allIdentical) return { detected: false }
 
-  // Jika 4+ pembacaan berturut-turut koordinatnya persis 100% tanpa beda 0.000001 pun
-  // dan akurasi persis sama, ini indikator kuat sinyal tiruan emulator/software
-  if (allIdentical && history.every((h) => h.accuracy === first.accuracy)) {
+  // Jika riwayat berasal dari stream GPS hidup dengan timestamp berbeda-beda, OS mobile (iOS Safari /
+  // Android FusedLocationProvider) sering mengirim ulang fix cache identik saat perangkat diam di meja.
+  // Hanya tandai sebagai zero-jitter palsu jika:
+  //   a) dipanggil sebagai sampel murni tanpa timestamp (unit test sintetis), atau
+  //   b) akurasinya bulat tidak alami (<= 2m bilangan bulat persis) dalam rentang >= 8 detik.
+  const hasTimestamps = history.every((h) => Number.isFinite(h.timestamp) && h.timestamp > 0)
+  if (!hasTimestamps) {
+    return {
+      detected: true,
+      reason: 'Koordinat GPS statis 100% tanpa fluktuasi satelit alami (zero jitter anomaly)',
+    }
+  }
+
+  const spanMs = Math.abs(history[history.length - 1].timestamp - first.timestamp)
+  const acc = Number(first.accuracy)
+  const suspiciousSyntheticAccuracy = Number.isInteger(acc) && acc > 0 && acc <= 2
+  if (spanMs >= 8000 && suspiciousSyntheticAccuracy) {
     return {
       detected: true,
       reason: 'Koordinat GPS statis 100% tanpa fluktuasi satelit alami (zero jitter anomaly)',

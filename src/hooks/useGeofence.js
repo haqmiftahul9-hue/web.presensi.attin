@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { jarakKeUnit, formatMeter } from '../data/presensiMobile.js'
+import { jarakKeUnit, formatMeter, isWithinGeofenceRadius } from '../data/presensiMobile.js'
 import { inspectGeolocationSecurity } from '../services/antiFakeGpsService.js'
 
 const SUPPORTS_GPS = typeof navigator !== 'undefined' && 'geolocation' in navigator
 const GPS_CACHE_KEY = 'simpres_last_gps_fix'
 const GPS_CACHE_TTL_MS = 30 * 1000 // 30 detik validitas cache memori (mencegah perpindahan lokasi lama tanpa jeda)
+const MAX_CACHEABLE_ACCURACY_M = 90 // Jangan pernah menyimpan titik kasar cell-tower/IP (>90m) ke cache
 
 // Cache GPS tingkat modul agar perpindahan tab di mobile instan tanpa layar kosong
 let cachedGpsFix = null
 
 function getSavedFix() {
-  if (cachedGpsFix && Date.now() - cachedGpsFix.timestamp < GPS_CACHE_TTL_MS) {
+  if (
+    cachedGpsFix &&
+    Date.now() - cachedGpsFix.timestamp < GPS_CACHE_TTL_MS &&
+    (!cachedGpsFix.accuracy || cachedGpsFix.accuracy <= MAX_CACHEABLE_ACCURACY_M)
+  ) {
     return cachedGpsFix
   }
   try {
@@ -18,7 +23,10 @@ function getSavedFix() {
       const raw = window.localStorage.getItem(GPS_CACHE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw)
-        if (Date.now() - parsed.timestamp < GPS_CACHE_TTL_MS) {
+        if (
+          Date.now() - parsed.timestamp < GPS_CACHE_TTL_MS &&
+          (!parsed.accuracy || parsed.accuracy <= MAX_CACHEABLE_ACCURACY_M)
+        ) {
           cachedGpsFix = parsed
           return parsed
         }
@@ -31,10 +39,24 @@ function getSavedFix() {
 }
 
 function saveFix(coords, accuracy) {
+  const roundedAcc = Number.isFinite(accuracy) ? Math.round(accuracy) : null
+  // Jangan timpa cache yang sudah sangat presisi dengan pembacaan fallback jaringan yang lebih kasar
+  if (roundedAcc != null && roundedAcc > MAX_CACHEABLE_ACCURACY_M) {
+    return
+  }
+  if (
+    cachedGpsFix &&
+    Date.now() - cachedGpsFix.timestamp < 12000 &&
+    cachedGpsFix.accuracy != null &&
+    roundedAcc != null &&
+    roundedAcc > cachedGpsFix.accuracy * 2.2
+  ) {
+    return
+  }
   const item = {
     latitude: coords.latitude,
     longitude: coords.longitude,
-    accuracy: Number.isFinite(accuracy) ? Math.round(accuracy) : null,
+    accuracy: roundedAcc,
     timestamp: Date.now(),
   }
   cachedGpsFix = item
@@ -97,6 +119,8 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
 
   const watchIdRef = useRef(null)
   const lastPos = useRef(initialFix ? { latitude: initialFix.latitude, longitude: initialFix.longitude } : null)
+  const lastAccRef = useRef(initialFix?.accuracy ?? null)
+  const lastFixTimeRef = useRef(initialFix?.timestamp ?? 0)
   const isMountedRef = useRef(true)
 
   const handlePositionSuccess = useCallback((hasil) => {
@@ -117,21 +141,40 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
 
     const baru = { latitude: hasil.coords.latitude, longitude: hasil.coords.longitude }
     const acc = Number.isFinite(hasil.coords.accuracy) ? Math.round(hasil.coords.accuracy) : null
+    const nowTs = Date.now()
 
-    // Simpan ke cache modul & localStorage
+    // Lindungi posisi satelit presisi (mis. ±12m) agar tidak ditimpa oleh fallback cell-tower/IP kasar (mis. ±350m)
+    const prevAcc = lastAccRef.current
+    const prevAgeMs = nowTs - (lastFixTimeRef.current || 0)
+    if (
+      lastPos.current &&
+      prevAcc != null &&
+      acc != null &&
+      prevAgeMs < 20000 &&
+      acc > Math.max(80, prevAcc * 2.5)
+    ) {
+      setMembaca(false)
+      return
+    }
+
+    // Simpan ke cache modul & localStorage (hanya bila akurasinya layak)
     saveFix(baru, acc)
 
-    // Hysteresis threshold (>= 2 meter) untuk stabilitas render tanpa kedipan berlebih
+    // Hysteresis threshold (~1.5 meter) atau ketika akurasi membaik signifikan
     const lama = lastPos.current
+    const akurasiMembaik = prevAcc == null || (acc != null && acc < prevAcc)
     const bergerak =
       !lama ||
-      Math.abs(baru.latitude - lama.latitude) > 0.00002 ||
-      Math.abs(baru.longitude - lama.longitude) > 0.00002
+      akurasiMembaik ||
+      Math.abs(baru.latitude - lama.latitude) > 0.000015 ||
+      Math.abs(baru.longitude - lama.longitude) > 0.000015
 
     if (bergerak) {
       lastPos.current = baru
       setPosisi(baru)
     }
+    lastAccRef.current = acc
+    lastFixTimeRef.current = nowTs
     setAkurasi(acc)
     setAccuracyQuality(sec.quality || 'sedang')
     setErrorGps(null)
@@ -158,25 +201,26 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
     setMembaca(false)
   }, [])
 
-  const ambilPosisi = useCallback(() => {
+  const ambilPosisi = useCallback((opts = {}) => {
     if (!aktif || !SUPPORTS_GPS) {
       setErrorGps('Perangkat tidak mendukung geolokasi GPS')
       return
     }
+    const forceFresh = Boolean(opts && opts.forceFresh !== false)
     setMembaca(true)
 
-    // Pembacaan instan high-accuracy dengan fallback cerdas
+    // Pembacaan high-accuracy satelit (maximumAge: 0 saat tombol refresh ditekan agar benar-benar baca satelit baru)
     navigator.geolocation.getCurrentPosition(
       handlePositionSuccess,
-      (err) => {
-        // Jika high-accuracy timeout, coba baca sekali lagi dengan toleransi cache 5 detik
+      () => {
+        // Jika high-accuracy timeout di dalam ruangan, coba fallback jaringan/Wi-Fi
         navigator.geolocation.getCurrentPosition(
           handlePositionSuccess,
           handlePositionError,
-          { enableHighAccuracy: false, maximumAge: 10000, timeout: 6000 },
+          { enableHighAccuracy: false, maximumAge: forceFresh ? 0 : 8000, timeout: 8000 },
         )
       },
-      { enableHighAccuracy: true, maximumAge: 3000, timeout: 7000 },
+      { enableHighAccuracy: true, maximumAge: forceFresh ? 0 : 3000, timeout: 10000 },
     )
   }, [aktif, handlePositionSuccess, handlePositionError])
 
@@ -187,15 +231,15 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
       return undefined
     }
 
-    ambilPosisi()
+    ambilPosisi({ forceFresh: false })
 
-    // Gunakan satu stream watchPosition yang responsif dan hemat daya
+    // Gunakan satu stream watchPosition high-accuracy satelit tanpa cache basi
     try {
       if (navigator.geolocation.watchPosition) {
         watchIdRef.current = navigator.geolocation.watchPosition(
           handlePositionSuccess,
           () => {}, // abaikan glitch sesaat pada watch stream
-          { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
         )
       }
     } catch {
@@ -227,9 +271,15 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
   const effectiveRadius = Number(radius ?? unit?.radius ?? 50)
   const jarak = memakaiGps ? jarakGps : null
 
-  // Geofence hanya valid jika memakai GPS asli dan berada di dalam batas radius meter
+  // Geofence valid jika memakai GPS asli dan berada di dalam batas radius meter
+  // (dengan toleransi ketidakpastian akurasi GPS alami perangkat di dalam gedung/ruangan)
   const geofenceWajib = unit?.geofenceActive !== false
-  const dalamRadius = !geofenceWajib || (memakaiGps && Number.isFinite(jarak) && jarak <= effectiveRadius)
+  const dalamRadius = !geofenceWajib || (
+    memakaiGps &&
+    Number.isFinite(jarak) &&
+    (akurasi == null || akurasi <= 150) &&
+    isWithinGeofenceRadius(jarak, effectiveRadius, akurasi)
+  )
 
   return {
     jarak,

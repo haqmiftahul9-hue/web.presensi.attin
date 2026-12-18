@@ -89,6 +89,19 @@ import {
   computeStudentAttendanceKey,
 } from '../services/schoolModulesService.js'
 
+import {
+  syncUnitToSupabase,
+  syncUnitsBulkToSupabase,
+  deleteUnitFromSupabase,
+  fetchUnitsFromSupabase,
+  rowToUnit,
+  syncGlobalSettingsToSupabase,
+  fetchGlobalSettingsFromSupabase,
+  flushPendingUnitAndSettingsSync,
+  subscribeUnitsAndSettingsRealtime,
+} from '../services/unitSettingsSyncService.js'
+import { resetGeolocationSecurityCache } from '../services/antiFakeGpsService.js'
+
 // Konversi jam <-> menit sekarang milik modul jam kerja. Alias di bawah hanya
 // menjaga nama lama yang masih dipakai halaman lain.
 export { jamKeMenit, menitKeJam }
@@ -1717,9 +1730,12 @@ function reducerDasar(state, action) {
         ),
       };
     case 'UPDATE_UNIT': {
-      const nextUnits = state.units.map((u) =>
-        u.id === action.payload.id ? { ...u, ...action.payload } : u,
-      )
+      let updatedUnit = null
+      const nextUnits = state.units.map((u) => {
+        if (u.id !== action.payload.id) return u
+        updatedUnit = { ...u, ...action.payload }
+        return updatedUnit
+      })
       writePersistedItem(PERSISTED_UNITS_KEY, nextUnits)
       const nextSettings = {
         ...state.settings,
@@ -1732,6 +1748,10 @@ function reducerDasar(state, action) {
         },
       }
       writePersistedItem(PERSISTED_SETTINGS_KEY, nextSettings)
+      if (updatedUnit) {
+        void syncUnitToSupabase(updatedUnit)
+        void syncGlobalSettingsToSupabase(nextSettings)
+      }
       return {
         ...state,
         units: nextUnits,
@@ -1741,6 +1761,7 @@ function reducerDasar(state, action) {
     case 'ADD_UNIT': {
       const nextUnits = [...state.units, action.payload]
       writePersistedItem(PERSISTED_UNITS_KEY, nextUnits)
+      void syncUnitToSupabase(action.payload)
       return {
         ...state,
         units: nextUnits,
@@ -1749,6 +1770,7 @@ function reducerDasar(state, action) {
     case 'DELETE_UNIT': {
       const nextUnits = state.units.filter((u) => u.id !== action.payload)
       writePersistedItem(PERSISTED_UNITS_KEY, nextUnits)
+      void deleteUnitFromSupabase(action.payload)
       return {
         ...state,
         units: nextUnits,
@@ -2139,10 +2161,71 @@ logs: [
         return { ...u, radius: Number(rad) }
       })
       writePersistedItem(PERSISTED_UNITS_KEY, nextUnits)
+      void syncGlobalSettingsToSupabase(nextSettings)
+      void syncUnitsBulkToSupabase(nextUnits)
       return {
         ...state,
         settings: nextSettings,
         units: nextUnits,
+      }
+    }
+    case 'HYDRATE_UNITS_REMOTE': {
+      const remoteRows = Array.isArray(action.payload) ? action.payload : []
+      if (!remoteRows.length) return state
+      const remoteById = new Map(remoteRows.map((r) => [r.id, r]))
+      const mergedUnits = (state.units || []).map((existing) => {
+        const row = remoteById.get(existing.id)
+        return row ? rowToUnit(row, existing) : existing
+      })
+      remoteRows.forEach((row) => {
+        if (row?.id && !mergedUnits.some((u) => u.id === row.id)) {
+          mergedUnits.push(rowToUnit(row, null))
+        }
+      })
+      const nextRadiusPerUnit = { ...(state.settings?.presensi?.radiusGeofencePerUnit || {}) }
+      mergedUnits.forEach((u) => {
+        if (u?.id && Number.isFinite(Number(u.radius)) && Number(u.radius) > 0) {
+          nextRadiusPerUnit[u.id] = Number(u.radius)
+        }
+      })
+      const nextSettings = {
+        ...state.settings,
+        presensi: {
+          ...(state.settings?.presensi || {}),
+          radiusGeofencePerUnit: nextRadiusPerUnit,
+        },
+      }
+      writePersistedItem(PERSISTED_UNITS_KEY, mergedUnits)
+      writePersistedItem(PERSISTED_SETTINGS_KEY, nextSettings)
+      return {
+        ...state,
+        units: mergedUnits,
+        settings: nextSettings,
+      }
+    }
+    case 'HYDRATE_SETTINGS_REMOTE': {
+      const patch = action.payload
+      if (!patch || typeof patch !== 'object') return state
+      const nextSettings = normalizeBrandSettings({
+        ...state.settings,
+        ...patch,
+        logoPerUnit: {
+          ...(state.settings?.logoPerUnit || {}),
+          ...(patch.logoPerUnit || {}),
+        },
+        presensi: {
+          ...(state.settings?.presensi || {}),
+          ...(patch.presensi || {}),
+          radiusGeofencePerUnit: {
+            ...(state.settings?.presensi?.radiusGeofencePerUnit || {}),
+            ...(patch.presensi?.radiusGeofencePerUnit || {}),
+          },
+        },
+      })
+      writePersistedItem(PERSISTED_SETTINGS_KEY, nextSettings)
+      return {
+        ...state,
+        settings: nextSettings,
       }
     }
     case 'SYNC_STORAGE_UNITS':
@@ -3559,6 +3642,7 @@ export async function performLogin({ state, dispatch, identifier, password, reme
 }
 
 export function performLogout(dispatch) {
+  resetGeolocationSecurityCache()
   void signOutSupabase()
   clearStoredSession()
   dispatch({ type: 'LOGOUT' })
@@ -3714,7 +3798,74 @@ export function SimPresProvider({ children }) {
   //     Superadmin di perangkat lain bisa membuka berkas surat yang diunggah.
   const staffRef = useRef(state.staff)
   staffRef.current = state.staff
+  const unitsRef = useRef(state.units)
+  unitsRef.current = state.units
+  const roleRef = useRef(selectCurrentUserRole(state))
+  roleRef.current = selectCurrentUserRole(state)
   const sesiRef = useRef(null)
+
+  // ===== Sinkronisasi Unit (Koordinat GPS & Radius Geofence) + Pengaturan Global <-> Supabase =====
+  // Berjalan untuk semua perangkat (desktop & mobile) agar perubahan lokasi/radius unit oleh
+  // Superadmin langsung diterapkan ke seluruh akun Guru/Pegawai di perangkat mana pun.
+  useEffect(() => {
+    let cancelled = false
+
+    const syncUnitsAndSettingsFromServer = async () => {
+      const isSA = roleRef.current === ROLE_SUPERADMIN
+      if (isSA) {
+        await flushPendingUnitAndSettingsSync({
+          isSuperadmin: true,
+          localUnits: unitsRef.current,
+        })
+      }
+      if (cancelled) return
+      const [remoteSettings, remoteUnits] = await Promise.all([
+        fetchGlobalSettingsFromSupabase(),
+        fetchUnitsFromSupabase(),
+      ])
+      if (cancelled) return
+      if (remoteSettings) {
+        dispatch({ type: 'HYDRATE_SETTINGS_REMOTE', payload: remoteSettings })
+      }
+      if (Array.isArray(remoteUnits) && remoteUnits.length > 0) {
+        dispatch({ type: 'HYDRATE_UNITS_REMOTE', payload: remoteUnits })
+      }
+    }
+
+    void syncUnitsAndSettingsFromServer()
+
+    const unsubRealtime = subscribeUnitsAndSettingsRealtime({
+      onUnitsChange: () => {
+        fetchUnitsFromSupabase().then((rows) => {
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            dispatch({ type: 'HYDRATE_UNITS_REMOTE', payload: rows })
+          }
+        })
+      },
+      onSettingsChange: () => {
+        fetchGlobalSettingsFromSupabase().then((patch) => {
+          if (!cancelled && patch) {
+            dispatch({ type: 'HYDRATE_SETTINGS_REMOTE', payload: patch })
+          }
+        })
+      },
+    })
+
+    const onWindowFocus = () => {
+      void syncUnitsAndSettingsFromServer()
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', onWindowFocus)
+    }
+
+    return () => {
+      cancelled = true
+      unsubRealtime()
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', onWindowFocus)
+      }
+    }
+  }, [state.currentUser?.id, state.currentUser?.role])
 
   useEffect(() => {
     if (!state.currentUser) {
