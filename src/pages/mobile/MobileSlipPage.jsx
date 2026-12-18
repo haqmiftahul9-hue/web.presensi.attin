@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { toast } from '@/components/ui/toast'
 import Icon from '../../components/Icon.jsx'
 import {
   useSimPres, selectSelfStaff, selectSelfPresensi, selectRiwayatPresensiSaya, selectSelfLeaves,
@@ -13,6 +14,13 @@ import { daftarJamKerja } from '../../data/jamKerja.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { EmptyState, ErrorState } from '../../components/mobile/Feedback.jsx'
 import { SwissFilterChip } from '../../components/mobile/KonstaBentoPrimitives.jsx'
+import SlipPdfPreviewDialog from '../../components/mobile/SlipPdfPreviewDialog.jsx'
+import {
+  buildSlipKehadiranPreviewHtml,
+  downloadSlipKehadiranPDF,
+  getSlipKehadiranFileName,
+  preloadSlipLogoDataUrl,
+} from '../../utils/generateSlipKehadiranPDF.js'
 
 function daftarBulan(jumlah = 6) {
   const hasil = []
@@ -37,6 +45,9 @@ function MobileSlipPage() {
   const presensi = selectSelfPresensi(state)
   const unit = staff ? selectUnitById(state, staff.unitId) : null
   const [bulan, setBulan] = useState(() => bulanKey())
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
+  const [logoDataUrl, setLogoDataUrl] = useState(null)
 
   const bulanTersedia = useMemo(() => daftarBulan(), [])
   const riwayat = useMemo(() => selectRiwayatPresensiSaya(state, 200), [state])
@@ -57,6 +68,68 @@ function MobileSlipPage() {
     return izin.filter((l) => l.status === 'Disetujui' && String(l.periode || '').includes(penanda))
   }, [izin, bulan])
 
+  const zonaWaktu = presensi?.rules?.zonaWaktu || 'WIB'
+  const namaBulan = namaBulanDariKey(bulan)
+  const ringkasanJamKerja = useMemo(
+    () => daftarJamKerja().map((h) => `${h.hari} ${h.jamKerja}`).join(' • '),
+    [],
+  )
+
+  useEffect(() => {
+    let active = true
+    const unitKey = String(staff?.unitId || '').toLowerCase()
+    const logoSrc = state.settings?.logoPerUnit?.[unitKey] || state.settings?.logo || '/icons/logo-simpeg.png'
+    preloadSlipLogoDataUrl(logoSrc).then((dataUrl) => {
+      if (active && dataUrl) setLogoDataUrl(dataUrl)
+    })
+    return () => {
+      active = false
+    }
+  }, [staff?.unitId, state.settings?.logo, state.settings?.logoPerUnit])
+
+  const slipPayload = useMemo(
+    () => ({
+      staff: staff || {},
+      unit,
+      settings: state.settings || {},
+      adminUsers: state.adminUsers || [],
+      bulan,
+      namaBulan,
+      rekap,
+      rataTelat,
+      baris,
+      disetujui,
+      zonaWaktu,
+      ringkasanJamKerja,
+      logoDataUrl,
+    }),
+    [
+      staff,
+      unit,
+      state.settings,
+      state.adminUsers,
+      bulan,
+      namaBulan,
+      rekap,
+      rataTelat,
+      baris,
+      disetujui,
+      zonaWaktu,
+      ringkasanJamKerja,
+      logoDataUrl,
+    ],
+  )
+
+  const pdfFileName = useMemo(
+    () => getSlipKehadiranFileName({ staff: staff || {}, bulan }),
+    [staff, bulan],
+  )
+
+  const previewHtml = useMemo(() => {
+    if (!previewOpen || !staff || !presensi) return ''
+    return buildSlipKehadiranPreviewHtml(slipPayload)
+  }, [previewOpen, staff, presensi, slipPayload])
+
   if (!staff || !presensi) {
     return (
       <div className="sp-page-container py-6">
@@ -70,11 +143,33 @@ function MobileSlipPage() {
     )
   }
 
-  const zonaWaktu = presensi.rules.zonaWaktu
-  const namaBulan = namaBulanDariKey(bulan)
-  const ringkasanJamKerja = daftarJamKerja()
-    .map((h) => `${h.hari} ${h.jamKerja}`)
-    .join(' • ')
+  const handleDownloadPdf = () => {
+    if (downloadingPdf) return
+    setDownloadingPdf(true)
+    try {
+      const { fileName } = downloadSlipKehadiranPDF(slipPayload)
+      toast.add({
+        title: 'PDF slip kehadiran diunduh',
+        description: fileName,
+        type: 'success',
+      })
+    } catch (err) {
+      console.error('Gagal membuat PDF slip kehadiran:', err)
+      toast.add({
+        title: 'Gagal mengunduh PDF',
+        description: 'Silakan coba ulangi beberapa saat lagi.',
+        type: 'error',
+      })
+    } finally {
+      setDownloadingPdf(false)
+    }
+  }
+
+  const handlePrintSlip = () => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print()
+    }
+  }
 
   return (
     <div className="sp-page pb-2">
@@ -226,25 +321,57 @@ function MobileSlipPage() {
           </div>
         </section>
 
-        <div className="sp-hide-print flex gap-2.5">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="sp-btn flex-1 py-3.5 bg-[var(--sp-min-navy)] text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer"
-          >
-            <Icon name="print" className="text-[17px] shrink-0" />
-            Cetak Slip
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/mobile/riwayat')}
-            className="sp-btn flex-1 py-3.5 bg-[var(--sp-surface,#ffffff)] dark:bg-card text-sp-ink dark:text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-[var(--sp-min-line)] cursor-pointer"
-          >
-            <Icon name="calendar_month" className="text-[17px] shrink-0" />
-            Riwayat
-          </button>
+        <div className="sp-hide-print flex flex-col gap-2.5">
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPreviewOpen(true)}
+              className="sp-btn flex-1 py-3.5 bg-[var(--sp-surface,#ffffff)] dark:bg-card text-sp-ink dark:text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-[var(--sp-min-line)] cursor-pointer"
+            >
+              <Icon name="visibility" className="text-[17px] shrink-0 text-primary" />
+              <span>Pratinjau PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={downloadingPdf}
+              className="sp-btn flex-1 py-3.5 bg-[var(--sp-min-navy)] text-white font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+            >
+              <Icon name="download" className="text-[17px] shrink-0" />
+              <span>{downloadingPdf ? 'Menyiapkan...' : 'Unduh PDF'}</span>
+            </button>
+          </div>
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={handlePrintSlip}
+              className="sp-btn flex-1 py-3 bg-[var(--sp-surface,#ffffff)] dark:bg-card text-slate-600 dark:text-slate-300 font-label-md text-[12.5px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-[var(--sp-min-line)] cursor-pointer"
+            >
+              <Icon name="print" className="text-[16px] shrink-0" />
+              <span>Cetak Langsung</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/mobile/riwayat')}
+              className="sp-btn flex-1 py-3 bg-[var(--sp-surface,#ffffff)] dark:bg-card text-slate-600 dark:text-slate-300 font-label-md text-[12.5px] font-semibold rounded-full flex items-center justify-center gap-2 active:scale-[0.98] transition-all border border-[var(--sp-min-line)] cursor-pointer"
+            >
+              <Icon name="calendar_month" className="text-[16px] shrink-0" />
+              <span>Riwayat</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      <SlipPdfPreviewDialog
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        onDownload={handleDownloadPdf}
+        onPrintFallback={handlePrintSlip}
+        previewHtml={previewHtml}
+        fileName={pdfFileName}
+        periodeLabel={`${namaBulan} ${bulan.split('-')[0]}`}
+        downloading={downloadingPdf}
+      />
     </div>
   )
 }
