@@ -103,28 +103,28 @@ await test('RBAC Akademik, Kesiswaan & Piket Gerbang sesuai matriks akses', () =
 })
 
 await test('Sinkronisasi Akademik ke Guru & Deteksi Peran Ganda (Wali Kelas + Guru Mapel)', () => {
-  // Bustanul Abidin (id: 2, NIY: 049097021) adalah Wali Kelas 6A sekaligus Guru Mapel Matematika
-  const stateBustanul = {
+  // Aprilia Sri Wayhuni (id: 110, NIY: 021718010) adalah Wali Kelas 6A sekaligus Guru Mapel Matematika
+  const stateAprilia = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 110, niy: '021718010' },
   }
-  const homerooms = selectTeacherHomeroomClasses(stateBustanul)
-  const schedules = selectTeacherSchedules(stateBustanul)
-  const assignedClasses = selectTeacherAssignedClasses(stateBustanul)
-  const myStudents = selectTeacherStudents(stateBustanul)
+  const homerooms = selectTeacherHomeroomClasses(stateAprilia)
+  const schedules = selectTeacherSchedules(stateAprilia)
+  const assignedClasses = selectTeacherAssignedClasses(stateAprilia)
+  const myStudents = selectTeacherStudents(stateAprilia)
 
-  assert.ok(homerooms.some((c) => c.id === 'cls-sd-6a'), 'Bustanul terdeteksi sebagai Wali Kelas 6A')
-  assert.ok(schedules.length >= 2, 'Bustanul memiliki jadwal mengajar tersinkron')
-  assert.ok(assignedClasses.length >= 2, 'Bustanul mengampu 6A & 3A')
-  assert.ok(myStudents.length >= 4, 'Bustanul hanya melihat siswa di kelas ampuhannya')
+  assert.ok(homerooms.some((c) => c.id === 'cls-sd-6a'), 'Aprilia terdeteksi sebagai Wali Kelas 6A')
+  assert.ok(schedules.length >= 2, 'Aprilia memiliki jadwal mengajar tersinkron')
+  assert.ok(assignedClasses.length >= 2, 'Aprilia mengampu 6A & 3A')
+  assert.ok(myStudents.length >= 4, 'Aprilia hanya melihat siswa di kelas ampuhannya')
 
-  // Hendra Kurniawan (id: 7, NIY: 049033108) hanya Guru Mapel PAI (bukan Wali Kelas)
-  const stateHendra = {
+  // Nasrul (id: 113, NIY: 021718013) hanya Guru Mapel PAI (bukan Wali Kelas)
+  const stateNasrul = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 7, niy: '049033108' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 113, niy: '021718013' },
   }
-  assert.equal(selectTeacherHomeroomClasses(stateHendra).length, 0, 'Hendra bukan Wali Kelas')
-  assert.ok(selectTeacherSchedules(stateHendra).length >= 1, 'Hendra punya jadwal mapel')
+  assert.equal(selectTeacherHomeroomClasses(stateNasrul).length, 0, 'Nasrul bukan Wali Kelas')
+  assert.ok(selectTeacherSchedules(stateNasrul).length >= 1, 'Nasrul punya jadwal mapel')
 })
 
 await test('CRUD Kelas, Jadwal, Siswa, Kehadiran Siswa & Piket Gerbang di Store', () => {
@@ -135,20 +135,20 @@ await test('CRUD Kelas, Jadwal, Siswa, Kehadiran Siswa & Piket Gerbang di Store'
     payload: {
       id: 'cls-test-2a',
       unitId: 'sd',
-      name: '2A Al-Ikhlas',
+      name: '2B Al-Ikhlas',
       gradeLevel: '2',
       academicYear: '2026/2027',
-      homeroomTeacherId: 10,
-      homeroomTeacherNiy: '029056134',
-      homeroomTeacherName: 'Dewi Sartika, S.Pd',
+      homeroomTeacherId: 106,
+      homeroomTeacherNiy: '021720006',
+      homeroomTeacherName: 'Yesi Dania, S.Pd',
       isActive: true,
     },
   })
   assert.ok(state.classes.some((c) => c.id === 'cls-test-2a'))
 
-  // Dewi Sartika otomatis tersinkron menjadi Wali Kelas 2A
-  const stateDewi = { ...state, currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 10, niy: '029056134' } }
-  assert.ok(selectTeacherHomeroomClasses(stateDewi).some((c) => c.id === 'cls-test-2a'))
+  // Yesi Dania otomatis tersinkron menjadi Wali Kelas 2B
+  const stateYesi = { ...state, currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 106, niy: '021720006' } }
+  assert.ok(selectTeacherHomeroomClasses(stateYesi).some((c) => c.id === 'cls-test-2a'))
 
   state = simPresReducer(state, {
     type: 'UPSERT_STUDENT_ATTENDANCES',
@@ -164,8 +164,8 @@ await test('CRUD Kelas, Jadwal, Siswa, Kehadiran Siswa & Piket Gerbang di Store'
         attendanceDate: '2026-12-07',
         status: 'Izin',
         notes: 'Lomba MTQ',
-        recordedByStaffId: 2,
-        recordedByName: 'Bustanul Abidin, S.Pd',
+        recordedByStaffId: 110,
+        recordedByName: 'Aprilia Sri Wayhuni, S.Pd',
       },
     ],
   })
@@ -184,47 +184,47 @@ await test('CRUD Kelas, Jadwal, Siswa, Kehadiran Siswa & Piket Gerbang di Store'
       className: '6A Al-Fatih',
       lateMinutes: 15,
       reason: 'Hujan deras',
-      recordedByStaffId: 2,
-      recordedByName: 'Bustanul Abidin, S.Pd',
+      recordedByStaffId: 110,
+      recordedByName: 'Aprilia Sri Wayhuni, S.Pd',
     },
   })
   assert.ok(state.gateDutyLogs.some((g) => g.id === 'gdl-test-1'))
-  assert.equal(selectIsStaffOnGateDutyToday({ ...state, currentUser: { role: ROLE_GURU_PEGAWAI, staffId: 2, niy: '049097021' } }), true)
+  assert.equal(selectIsStaffOnGateDutyToday({ ...state, currentUser: { role: ROLE_GURU_PEGAWAI, staffId: 110, niy: '021718010' } }), true)
 
   // Kepala Sekolah / Admin menugaskan guru piket > 3 kali dalam seminggu (5 hari/minggu)
   const bulkItems = [1, 2, 3, 4, 5].map((day) => ({
-    id: `gds-bulk-riza-${day}`,
+    id: `gds-bulk-nasrul-${day}`,
     unitId: 'sd',
-    staffId: 9,
-    staffNiy: '029045122',
-    staffName: 'Rizal Ramli, S.Pd.I',
+    staffId: 113,
+    staffNiy: '021718013',
+    staffName: 'Nasrul, S.Pd.I.Gr',
     dayOfWeek: day,
     dayName: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][day],
     shiftName: 'Pagi',
     startTime: '06:30',
-    endTime: '07:45',
+    endTime: '07:15',
     isActive: true,
     notes: 'Piket 5x seminggu',
   }))
 
   // Guru dilarang mengisi jadwal piket sendiri
   const guruAttempt = simPresReducer(
-    { ...state, currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 9 } },
+    { ...state, currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 113 } },
     { type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: bulkItems }
   )
   assert.equal(
-    guruAttempt.gateDutySchedules.filter((g) => g.staffId === 9).length,
-    state.gateDutySchedules.filter((g) => g.staffId === 9).length,
+    guruAttempt.gateDutySchedules.filter((g) => g.staffId === 113).length,
+    state.gateDutySchedules.filter((g) => g.staffId === 113).length,
     'Guru tidak boleh mengatur jadwal piket gerbang'
   )
 
   // Kepala Sekolah berhasil menugaskan guru piket 5 hari dalam seminggu (> 3x)
   const kepsekAssigned = simPresReducer(
-    { ...state, currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Kepala SD' } },
+    { ...state, currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Yulmaidar, S.Pd' } },
     { type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: bulkItems }
   )
-  const rizalCount = kepsekAssigned.gateDutySchedules.filter((g) => g.staffId === 9).length
-  assert.ok(rizalCount >= 5, `Guru bisa dijadwalkan piket > 3x/minggu (tercatat ${rizalCount}x/minggu)`)
+  const nasrulCount = kepsekAssigned.gateDutySchedules.filter((g) => g.staffId === 113).length
+  assert.ok(nasrulCount >= 5, `Guru bisa dijadwalkan piket > 3x/minggu (tercatat ${nasrulCount}x/minggu)`)
 })
 
 await test('Portal Publik Sekolah Aman: Validasi, Kirim Anonim, Tindak Lanjut & Cek Status Tanpa Kebocoran Data', async () => {

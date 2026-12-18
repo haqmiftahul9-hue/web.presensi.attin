@@ -193,21 +193,21 @@ export function getLeaderDisplayName(staff, state, unit, role) {
     const norm = String(role || staff.role || '').toLowerCase()
     if (norm.includes('kepala') || norm.includes('kepsek')) {
       const defaultKepsek = {
-        sd: 'Drs. H. Ahmad Fauzi, M.Pd',
+        sd: 'Yulmaidar, S.Pd',
         smp: 'Dra. Hj. Nurhasanah, M.Pd',
         sma: 'Dr. Hendri Saputra, M.Pd',
         tk: 'Hj. Irmawati Rahayu, S.Pd',
       }
-      return defaultKepsek[unitId] || 'Drs. H. Ahmad Fauzi, M.Pd'
+      return defaultKepsek[unitId] || 'Yulmaidar, S.Pd'
     }
     if (norm.includes('admin')) {
       const defaultAdmin = {
-        sd: 'Fajar Pratama, S.Kom',
+        sd: 'Elisa Pitriani, S.Pd',
         smp: 'Reki Gusman, S.E.',
         sma: 'Ilham Hidayat, S.Kom',
         tk: 'Aisyah Putri, S.Pd',
       }
-      return defaultAdmin[unitId] || 'Fajar Pratama, S.Kom'
+      return defaultAdmin[unitId] || 'Elisa Pitriani, S.Pd'
     }
   }
 

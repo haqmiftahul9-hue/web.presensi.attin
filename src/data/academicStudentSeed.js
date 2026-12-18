@@ -115,40 +115,14 @@ export const INITIAL_SAFE_SCHOOL_SETTINGS = {
 
 export const INITIAL_CLASSES = [
   {
-    id: 'cls-sd-6a',
-    unitId: 'sd',
-    name: '6A Al-Fatih',
-    gradeLevel: '6',
-    academicYear: '2026/2027',
-    homeroomTeacherId: 2,
-    homeroomTeacherNiy: '049097021',
-    homeroomTeacherName: 'Bustanul Abidin, S.Pd',
-    roomName: 'Gedung A Lt. 2',
-    capacity: 28,
-    isActive: true,
-  },
-  {
-    id: 'cls-sd-3a',
-    unitId: 'sd',
-    name: '3A Al-Kautsar',
-    gradeLevel: '3',
-    academicYear: '2026/2027',
-    homeroomTeacherId: 3,
-    homeroomTeacherNiy: '049098034',
-    homeroomTeacherName: 'Sulasmi, S.Pd',
-    roomName: 'Gedung A Lt. 1',
-    capacity: 28,
-    isActive: true,
-  },
-  {
     id: 'cls-sd-1a',
     unitId: 'sd',
     name: '1A Ar-Rahman',
     gradeLevel: '1',
     academicYear: '2026/2027',
-    homeroomTeacherId: 4,
-    homeroomTeacherNiy: '049001054',
-    homeroomTeacherName: 'Wisna Yunita, S.Pd',
+    homeroomTeacherId: 105,
+    homeroomTeacherNiy: '021719005',
+    homeroomTeacherName: 'Safira Martin, S.Pd',
     roomName: 'Gedung B Lt. 1',
     capacity: 26,
     isActive: true,
@@ -159,10 +133,62 @@ export const INITIAL_CLASSES = [
     name: '2A Al-Ikhlas',
     gradeLevel: '2',
     academicYear: '2026/2027',
-    homeroomTeacherId: 10,
-    homeroomTeacherNiy: '029056134',
-    homeroomTeacherName: 'Dewi Sartika, S.Pd',
+    homeroomTeacherId: 106,
+    homeroomTeacherNiy: '021720006',
+    homeroomTeacherName: 'Yesi Dania, S.Pd',
     roomName: 'Gedung B Lt. 2',
+    capacity: 28,
+    isActive: true,
+  },
+  {
+    id: 'cls-sd-3a',
+    unitId: 'sd',
+    name: '3A Al-Kautsar',
+    gradeLevel: '3',
+    academicYear: '2026/2027',
+    homeroomTeacherId: 107,
+    homeroomTeacherNiy: '021721007',
+    homeroomTeacherName: 'Silfha Al Jannah, S.Pd',
+    roomName: 'Gedung A Lt. 1',
+    capacity: 28,
+    isActive: true,
+  },
+  {
+    id: 'cls-sd-4a',
+    unitId: 'sd',
+    name: '4A Al-Mulk',
+    gradeLevel: '4',
+    academicYear: '2026/2027',
+    homeroomTeacherId: 108,
+    homeroomTeacherNiy: '021723008',
+    homeroomTeacherName: 'Rahayu Nuraisyah, S.Pd',
+    roomName: 'Gedung A Lt. 1',
+    capacity: 28,
+    isActive: true,
+  },
+  {
+    id: 'cls-sd-5a',
+    unitId: 'sd',
+    name: '5A Al-Kahfi',
+    gradeLevel: '5',
+    academicYear: '2026/2027',
+    homeroomTeacherId: 109,
+    homeroomTeacherNiy: '021720009',
+    homeroomTeacherName: 'Rima Melati, S.Pd',
+    roomName: 'Gedung A Lt. 2',
+    capacity: 28,
+    isActive: true,
+  },
+  {
+    id: 'cls-sd-6a',
+    unitId: 'sd',
+    name: '6A Al-Fatih',
+    gradeLevel: '6',
+    academicYear: '2026/2027',
+    homeroomTeacherId: 110,
+    homeroomTeacherNiy: '021718010',
+    homeroomTeacherName: 'Aprilia Sri Wayhuni, S.Pd',
+    roomName: 'Gedung A Lt. 2',
     capacity: 28,
     isActive: true,
   },
@@ -240,8 +266,35 @@ export const INITIAL_SUBJECTS = [
     unitId: 'sd',
     code: 'TMT-SD',
     name: 'Tematik Terpadu',
-    level: 'SDIT Kelas 1-3',
+    level: 'SDIT Kelas 1-6',
     description: 'Pembelajaran terpadu Bahasa Indonesia, PPKn, dan IPAS dasar.',
+    isActive: true,
+  },
+  {
+    id: 'sub-sd-big',
+    unitId: 'sd',
+    code: 'BIG-SD',
+    name: 'Bahasa Inggris',
+    level: 'SDIT Kelas 1-6',
+    description: 'Kosakata tematik, percakapan sederhana, dan literasi dasar.',
+    isActive: true,
+  },
+  {
+    id: 'sub-sd-pjk',
+    unitId: 'sd',
+    code: 'PJK-SD',
+    name: 'PJOK',
+    level: 'SDIT Kelas 1-6',
+    description: 'Kebugaran jasmani, permainan beregu, dan pola hidup sehat.',
+    isActive: true,
+  },
+  {
+    id: 'sub-sd-sbd',
+    unitId: 'sd',
+    code: 'SBD-SD',
+    name: 'Seni Budaya & Prakarya',
+    level: 'SDIT Kelas 1-6',
+    description: 'Kreativitas seni rupa, kerajinan tangan, dan apresiasi budaya.',
     isActive: true,
   },
   {
@@ -274,96 +327,30 @@ export const INITIAL_SUBJECTS = [
 ]
 
 export const INITIAL_CLASS_SCHEDULES = [
-  {
-    id: 'sch-sd-1',
-    unitId: 'sd',
-    classId: 'cls-sd-6a',
-    subjectId: 'sub-sd-mtk',
-    teacherId: 2,
-    teacherNiy: '049097021',
-    teacherName: 'Bustanul Abidin, S.Pd',
-    dayOfWeek: 1,
-    dayName: 'Senin',
-    startTime: '07:30',
-    endTime: '09:00',
-    academicYear: '2026/2027',
-    notes: 'Matematika kelas 6A',
-  },
-  {
-    id: 'sch-sd-2',
-    unitId: 'sd',
-    classId: 'cls-sd-6a',
-    subjectId: 'sub-sd-pai',
-    teacherId: 7,
-    teacherNiy: '049033108',
-    teacherName: 'Hendra Kurniawan, S.Pd.I',
-    dayOfWeek: 1,
-    dayName: 'Senin',
-    startTime: '09:30',
-    endTime: '11:00',
-    academicYear: '2026/2027',
-    notes: '',
-  },
-  {
-    id: 'sch-sd-3',
-    unitId: 'sd',
-    classId: 'cls-sd-3a',
-    subjectId: 'sub-sd-thf',
-    teacherId: 3,
-    teacherNiy: '049098034',
-    teacherName: 'Sulasmi, S.Pd',
-    dayOfWeek: 2,
-    dayName: 'Selasa',
-    startTime: '07:30',
-    endTime: '09:00',
-    academicYear: '2026/2027',
-    notes: 'Setoran hafalan juz 30',
-  },
-  {
-    id: 'sch-sd-4',
-    unitId: 'sd',
-    classId: 'cls-sd-3a',
-    subjectId: 'sub-sd-mtk',
-    teacherId: 2,
-    teacherNiy: '049097021',
-    teacherName: 'Bustanul Abidin, S.Pd',
-    dayOfWeek: 3,
-    dayName: 'Rabu',
-    startTime: '08:00',
-    endTime: '09:30',
-    academicYear: '2026/2027',
-    notes: '',
-  },
-  {
-    id: 'sch-sd-5',
-    unitId: 'sd',
-    classId: 'cls-sd-1a',
-    subjectId: 'sub-sd-tmt',
-    teacherId: 4,
-    teacherNiy: '049001054',
-    teacherName: 'Wisna Yunita, S.Pd',
-    dayOfWeek: 4,
-    dayName: 'Kamis',
-    startTime: '07:30',
-    endTime: '09:30',
-    academicYear: '2026/2027',
-    notes: '',
-  },
-  {
-    id: 'sch-sd-6',
-    unitId: 'sd',
-    classId: 'cls-sd-3a',
-    subjectId: 'sub-sd-pai',
-    teacherId: 9,
-    teacherNiy: '029045122',
-    teacherName: 'Rizal Ramli, S.Pd.I',
-    dayOfWeek: 5,
-    dayName: 'Jumat',
-    startTime: '07:30',
-    endTime: '09:00',
-    academicYear: '2026/2027',
-    notes: '',
-  },
+  // Senin (dayOfWeek: 1)
+  { id: 'sch-sd-1', unitId: 'sd', classId: 'cls-sd-6a', subjectId: 'sub-sd-mtk', teacherId: 110, teacherNiy: '021718010', teacherName: 'Aprilia Sri Wayhuni, S.Pd', dayOfWeek: 1, dayName: 'Senin', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Matematika kelas 6A' },
+  { id: 'sch-sd-2', unitId: 'sd', classId: 'cls-sd-6a', subjectId: 'sub-sd-pai', teacherId: 113, teacherNiy: '021718013', teacherName: 'Nasrul, S.Pd.I.Gr', dayOfWeek: 1, dayName: 'Senin', startTime: '09:30', endTime: '11:00', academicYear: '2026/2027', notes: 'PAI kelas 6A' },
+  { id: 'sch-sd-3', unitId: 'sd', classId: 'cls-sd-1a', subjectId: 'sub-sd-tmt', teacherId: 105, teacherNiy: '021719005', teacherName: 'Safira Martin, S.Pd', dayOfWeek: 1, dayName: 'Senin', startTime: '07:30', endTime: '09:30', academicYear: '2026/2027', notes: 'Tematik kelas 1A' },
+  // Selasa (dayOfWeek: 2)
+  { id: 'sch-sd-4', unitId: 'sd', classId: 'cls-sd-2a', subjectId: 'sub-sd-tmt', teacherId: 106, teacherNiy: '021720006', teacherName: 'Yesi Dania, S.Pd', dayOfWeek: 2, dayName: 'Selasa', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Tematik kelas 2A' },
+  { id: 'sch-sd-5', unitId: 'sd', classId: 'cls-sd-3a', subjectId: 'sub-sd-thf', teacherId: 107, teacherNiy: '021721007', teacherName: 'Silfha Al Jannah, S.Pd', dayOfWeek: 2, dayName: 'Selasa', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Setoran hafalan juz 30' },
+  { id: 'sch-sd-6', unitId: 'sd', classId: 'cls-sd-5a', subjectId: 'sub-sd-big', teacherId: 112, teacherNiy: '021723012', teacherName: 'Bella Shantika, S.Pd', dayOfWeek: 2, dayName: 'Selasa', startTime: '09:30', endTime: '11:00', academicYear: '2026/2027', notes: 'Bahasa Inggris kelas 5A' },
+  // Rabu (dayOfWeek: 3)
+  { id: 'sch-sd-7', unitId: 'sd', classId: 'cls-sd-3a', subjectId: 'sub-sd-mtk', teacherId: 110, teacherNiy: '021718010', teacherName: 'Aprilia Sri Wayhuni, S.Pd', dayOfWeek: 3, dayName: 'Rabu', startTime: '08:00', endTime: '09:30', academicYear: '2026/2027', notes: 'Matematika kelas 3A' },
+  { id: 'sch-sd-8', unitId: 'sd', classId: 'cls-sd-5a', subjectId: 'sub-sd-tmt', teacherId: 109, teacherNiy: '021720009', teacherName: 'Rima Melati, S.Pd', dayOfWeek: 3, dayName: 'Rabu', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Tematik kelas 5A' },
+  { id: 'sch-sd-9', unitId: 'sd', classId: 'cls-sd-4a', subjectId: 'sub-sd-pjk', teacherId: 116, teacherNiy: '021720016', teacherName: 'Budi Prabowo, S.Pd.Gr', dayOfWeek: 3, dayName: 'Rabu', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'PJOK lapangan' },
+  // Kamis (dayOfWeek: 4)
+  { id: 'sch-sd-10', unitId: 'sd', classId: 'cls-sd-4a', subjectId: 'sub-sd-tmt', teacherId: 108, teacherNiy: '021723008', teacherName: 'Rahayu Nuraisyah, S.Pd', dayOfWeek: 4, dayName: 'Kamis', startTime: '07:30', endTime: '09:30', academicYear: '2026/2027', notes: 'Tematik kelas 4A' },
+  { id: 'sch-sd-11', unitId: 'sd', classId: 'cls-sd-1a', subjectId: 'sub-sd-tmt', teacherId: 111, teacherNiy: '021722011', teacherName: 'Nova Putri Ayu, S.Pd', dayOfWeek: 4, dayName: 'Kamis', startTime: '09:30', endTime: '11:00', academicYear: '2026/2027', notes: 'Literasi & membaca kelas 1A' },
+  { id: 'sch-sd-12', unitId: 'sd', classId: 'cls-sd-2a', subjectId: 'sub-sd-thf', teacherId: 114, teacherNiy: '021721014', teacherName: 'Reni Defrianti, S.Pd', dayOfWeek: 4, dayName: 'Kamis', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Tahfidz kelas 2A' },
+  // Jumat (dayOfWeek: 5)
+  { id: 'sch-sd-13', unitId: 'sd', classId: 'cls-sd-3a', subjectId: 'sub-sd-pai', teacherId: 113, teacherNiy: '021718013', teacherName: 'Nasrul, S.Pd.I.Gr', dayOfWeek: 5, dayName: 'Jumat', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Adab & pembiasaan Jumat' },
+  { id: 'sch-sd-14', unitId: 'sd', classId: 'cls-sd-4a', subjectId: 'sub-sd-mtk', teacherId: 115, teacherNiy: '021719015', teacherName: 'Diana Mardatillah, S.Pd.GSD', dayOfWeek: 5, dayName: 'Jumat', startTime: '07:30', endTime: '09:00', academicYear: '2026/2027', notes: 'Matematika kelas 4A' },
+  { id: 'sch-sd-15', unitId: 'sd', classId: 'cls-sd-5a', subjectId: 'sub-sd-thf', teacherId: 118, teacherNiy: '021725018', teacherName: 'Tazkia Febrina, S.Pd', dayOfWeek: 5, dayName: 'Jumat', startTime: '09:15', endTime: '10:45', academicYear: '2026/2027', notes: 'Tahfidz kelas 5A' },
+  // Sabtu (dayOfWeek: 6)
+  { id: 'sch-sd-16', unitId: 'sd', classId: 'cls-sd-2a', subjectId: 'sub-sd-sbd', teacherId: 117, teacherNiy: '021725017', teacherName: 'Shinta Harzona, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', startTime: '08:00', endTime: '09:30', academicYear: '2026/2027', notes: 'Seni Budaya & Prakarya 2A' },
+  { id: 'sch-sd-17', unitId: 'sd', classId: 'cls-sd-6a', subjectId: 'sub-sd-pjk', teacherId: 116, teacherNiy: '021720016', teacherName: 'Budi Prabowo, S.Pd.Gr', dayOfWeek: 6, dayName: 'Sabtu', startTime: '08:00', endTime: '09:30', academicYear: '2026/2027', notes: 'Senam & kebugaran pagi' },
+  // Unit lain (SMP, TK, SMA)
   {
     id: 'sch-smp-1',
     unitId: 'smp',
@@ -491,6 +478,19 @@ export const INITIAL_STUDENTS = [
     address: 'Jl. Cempaka No. 14',
   },
   {
+    id: 'std-sd-13',
+    unitId: 'sd',
+    classId: 'cls-sd-1a',
+    nis: '2601002',
+    nisn: '0184567813',
+    fullName: 'Alif Pratama Putra',
+    gender: 'Laki-laki',
+    status: 'Aktif',
+    parentName: 'Rahmad Hidayat',
+    parentPhone: '081270001113',
+    address: 'Jl. Melur No. 11',
+  },
+  {
     id: 'std-sd-07',
     unitId: 'sd',
     classId: 'cls-sd-2a',
@@ -515,6 +515,58 @@ export const INITIAL_STUDENTS = [
     parentName: 'Fatimah Azhari',
     parentPhone: '081270001108',
     address: 'Jl. Mawar No. 9',
+  },
+  {
+    id: 'std-sd-09',
+    unitId: 'sd',
+    classId: 'cls-sd-4a',
+    nis: '2304001',
+    nisn: '0154567809',
+    fullName: 'Abdullah Azzam',
+    gender: 'Laki-laki',
+    status: 'Aktif',
+    parentName: 'Syamsul Bahri',
+    parentPhone: '081270001109',
+    address: 'Jl. Imam Bonjol No. 21',
+  },
+  {
+    id: 'std-sd-10',
+    unitId: 'sd',
+    classId: 'cls-sd-4a',
+    nis: '2304002',
+    nisn: '0154567810',
+    fullName: 'Salma Nafisa',
+    gender: 'Perempuan',
+    status: 'Aktif',
+    parentName: 'Fitri Handayani',
+    parentPhone: '081270001110',
+    address: 'Jl. Sudirman No. 17',
+  },
+  {
+    id: 'std-sd-11',
+    unitId: 'sd',
+    classId: 'cls-sd-5a',
+    nis: '2205001',
+    nisn: '0144567811',
+    fullName: 'Habibie Al-Fatih',
+    gender: 'Laki-laki',
+    status: 'Aktif',
+    parentName: 'Hendri Saputra',
+    parentPhone: '081270001111',
+    address: 'Jl. Diponegoro No. 4',
+  },
+  {
+    id: 'std-sd-12',
+    unitId: 'sd',
+    classId: 'cls-sd-5a',
+    nis: '2205002',
+    nisn: '0144567812',
+    fullName: 'Zahra Salsabila',
+    gender: 'Perempuan',
+    status: 'Aktif',
+    parentName: 'Nadia Kartika',
+    parentPhone: '081270001112',
+    address: 'Jl. Ahmad Yani No. 29',
   },
   {
     id: 'std-smp-01',
@@ -583,49 +635,57 @@ export const INITIAL_STUDENTS = [
   },
 ]
 
+// Pembangun presensi siswa SD periode 01–10 Desember 2026 (Senin-Sabtu; Minggu 06 Des libur)
+function buildDemoSdStudentAttendances() {
+  const dates = [
+    '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05',
+    '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10',
+  ]
+  const sdClasses = INITIAL_CLASSES.filter((c) => c.unitId === 'sd')
+  const sdStudents = INITIAL_STUDENTS.filter((s) => s.unitId === 'sd')
+  const out = []
+  let seq = 1
+  dates.forEach((dt) => {
+    sdClasses.forEach((cls) => {
+      const studentsInClass = sdStudents.filter((st) => st.classId === cls.id)
+      studentsInClass.forEach((st, idx) => {
+        let status = 'Hadir'
+        let notes = ''
+        if (dt === '2026-12-07' && st.id === 'std-sd-03') {
+          status = 'Sakit'
+          notes = 'Demam ringan, konfirmasi orang tua via WA'
+        } else if (dt === '2026-12-03' && st.id === 'std-sd-09') {
+          status = 'Izin'
+          notes = 'Izin keperluan keluarga'
+        } else if (dt === '2026-12-05' && st.id === 'std-sd-02') {
+          status = 'Sakit'
+          notes = 'Batuk pilek, istirahat di rumah'
+        } else if (dt === '2026-12-09' && st.id === 'std-sd-05') {
+          status = 'Izin'
+          notes = 'Kontrol kesehatan gigi'
+        }
+        out.push({
+          id: `satt-sd-${seq++}`,
+          unitId: 'sd',
+          studentId: st.id,
+          classId: cls.id,
+          attendanceMode: 'homeroom_daily',
+          scheduleId: null,
+          subjectId: null,
+          attendanceDate: dt,
+          status,
+          notes,
+          recordedByStaffId: cls.homeroomTeacherId,
+          recordedByName: cls.homeroomTeacherName,
+        })
+      })
+    })
+  })
+  return out
+}
+
 export const INITIAL_STUDENT_ATTENDANCES = [
-  {
-    id: 'satt-1',
-    unitId: 'sd',
-    studentId: 'std-sd-01',
-    classId: 'cls-sd-6a',
-    attendanceMode: 'homeroom_daily',
-    scheduleId: null,
-    subjectId: null,
-    attendanceDate: '2026-12-07',
-    status: 'Hadir',
-    notes: '',
-    recordedByStaffId: 2,
-    recordedByName: 'Bustanul Abidin, S.Pd',
-  },
-  {
-    id: 'satt-2',
-    unitId: 'sd',
-    studentId: 'std-sd-02',
-    classId: 'cls-sd-6a',
-    attendanceMode: 'homeroom_daily',
-    scheduleId: null,
-    subjectId: null,
-    attendanceDate: '2026-12-07',
-    status: 'Hadir',
-    notes: '',
-    recordedByStaffId: 2,
-    recordedByName: 'Bustanul Abidin, S.Pd',
-  },
-  {
-    id: 'satt-3',
-    unitId: 'sd',
-    studentId: 'std-sd-03',
-    classId: 'cls-sd-6a',
-    attendanceMode: 'homeroom_daily',
-    scheduleId: null,
-    subjectId: null,
-    attendanceDate: '2026-12-07',
-    status: 'Sakit',
-    notes: 'Demam ringan, konfirmasi orang tua via WA',
-    recordedByStaffId: 2,
-    recordedByName: 'Bustanul Abidin, S.Pd',
-  },
+  ...buildDemoSdStudentAttendances(),
   {
     id: 'satt-smp-1',
     unitId: 'smp',
@@ -657,106 +717,20 @@ export const INITIAL_STUDENT_ATTENDANCES = [
 ]
 
 export const INITIAL_GATE_DUTY_SCHEDULES = [
+  { id: 'gds-1', unitId: 'sd', staffId: 116, staffNiy: '021720016', staffName: 'Budi Prabowo, S.Pd.Gr', dayOfWeek: 1, dayName: 'Senin', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Penyambutan siswa gerbang utama' },
+  { id: 'gds-2', unitId: 'sd', staffId: 102, staffNiy: '021719002', staffName: 'Mega Puspa Rina, S.Pd', dayOfWeek: 1, dayName: 'Senin', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-3', unitId: 'sd', staffId: 105, staffNiy: '021719005', staffName: 'Safira Martin, S.Pd', dayOfWeek: 2, dayName: 'Selasa', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Penyambutan siswa gerbang utama' },
+  { id: 'gds-4', unitId: 'sd', staffId: 103, staffNiy: '021722003', staffName: 'Gea Ovitriyani, S.Pd', dayOfWeek: 2, dayName: 'Selasa', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-5', unitId: 'sd', staffId: 106, staffNiy: '021720006', staffName: 'Yesi Dania, S.Pd', dayOfWeek: 3, dayName: 'Rabu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-6', unitId: 'sd', staffId: 104, staffNiy: '021720004', staffName: 'Elisa Pitriani, S.Pd', dayOfWeek: 3, dayName: 'Rabu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-7', unitId: 'sd', staffId: 113, staffNiy: '021718013', staffName: 'Nasrul, S.Pd.I.Gr', dayOfWeek: 4, dayName: 'Kamis', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-8', unitId: 'sd', staffId: 111, staffNiy: '021722011', staffName: 'Nova Putri Ayu, S.Pd', dayOfWeek: 4, dayName: 'Kamis', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-9', unitId: 'sd', staffId: 109, staffNiy: '021720009', staffName: 'Rima Melati, S.Pd', dayOfWeek: 5, dayName: 'Jumat', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-10', unitId: 'sd', staffId: 114, staffNiy: '021721014', staffName: 'Reni Defrianti, S.Pd', dayOfWeek: 5, dayName: 'Jumat', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-11', unitId: 'sd', staffId: 110, staffNiy: '021718010', staffName: 'Aprilia Sri Wayhuni, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-12', unitId: 'sd', staffId: 118, staffNiy: '021725018', staffName: 'Tazkia Febrina, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
   {
-    id: 'gds-1',
-    unitId: 'sd',
-    staffId: 2,
-    staffNiy: '049097021',
-    staffName: 'Bustanul Abidin, S.Pd',
-    dayOfWeek: 1,
-    dayName: 'Senin',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Penyambutan siswa gerbang utama',
-  },
-  {
-    id: 'gds-2',
-    unitId: 'sd',
-    staffId: 7,
-    staffNiy: '049033108',
-    staffName: 'Hendra Kurniawan, S.Pd.I',
-    dayOfWeek: 1,
-    dayName: 'Senin',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Gerbang selatan',
-  },
-  {
-    id: 'gds-3',
-    unitId: 'sd',
-    staffId: 3,
-    staffNiy: '049098034',
-    staffName: 'Sulasmi, S.Pd',
-    dayOfWeek: 2,
-    dayName: 'Selasa',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Penyambutan siswa gerbang utama',
-  },
-  {
-    id: 'gds-4',
-    unitId: 'sd',
-    staffId: 4,
-    staffNiy: '049001054',
-    staffName: 'Wisna Yunita, S.Pd',
-    dayOfWeek: 3,
-    dayName: 'Rabu',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Gerbang utama',
-  },
-  {
-    id: 'gds-5',
-    unitId: 'sd',
-    staffId: 9,
-    staffNiy: '029045122',
-    staffName: 'Rizal Ramli, S.Pd.I',
-    dayOfWeek: 4,
-    dayName: 'Kamis',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Gerbang utama',
-  },
-  {
-    id: 'gds-6',
-    unitId: 'sd',
-    staffId: 10,
-    staffNiy: '029056134',
-    staffName: 'Dewi Sartika, S.Pd',
-    dayOfWeek: 5,
-    dayName: 'Jumat',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Gerbang utama',
-  },
-  {
-    id: 'gds-7',
-    unitId: 'sd',
-    staffId: 2,
-    staffNiy: '049097021',
-    staffName: 'Bustanul Abidin, S.Pd',
-    dayOfWeek: 6,
-    dayName: 'Sabtu',
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:15',
-    isActive: true,
-    notes: 'Gerbang utama',
-  },
-  {
-    id: 'gds-8',
+    id: 'gds-smp-1',
     unitId: 'smp',
     staffId: 1,
     staffNiy: '049005069',
@@ -771,56 +745,145 @@ export const INITIAL_GATE_DUTY_SCHEDULES = [
   },
 ]
 
-export const INITIAL_GATE_DUTY_ATTENDANCES = [
-  {
-    id: 'gda-1',
-    unitId: 'sd',
-    dutyScheduleId: 'gds-1',
-    dutyDate: '2026-12-07',
-    dayOfWeek: 1,
-    shiftName: 'Pagi',
-    scheduledStart: '06:30',
-    scheduledEnd: '07:15',
-    staffId: 2,
-    staffNiy: '049097021',
-    staffName: 'Bustanul Abidin, S.Pd',
-    checkInTime: '2026-12-07T06:42:00+07:00',
-    attendanceStatus: 'Hadir',
-    latitude: -6.28955,
-    longitude: 106.79244,
-    distanceMeters: 8,
-    radiusMeters: 75,
-    accuracyMeters: 12,
-    locationName: 'SDIT Attin Sumbar',
-    notes: 'Gerbang utama dibuka dan arus kedatangan tertib.',
-  },
-  {
-    id: 'gda-2',
-    unitId: 'sd',
-    dutyScheduleId: 'gds-2',
-    dutyDate: '2026-12-07',
-    dayOfWeek: 1,
-    shiftName: 'Pagi',
-    scheduledStart: '06:30',
-    scheduledEnd: '07:15',
-    staffId: 7,
-    staffNiy: '049033108',
-    staffName: 'Hendra Kurniawan, S.Pd.I',
-    checkInTime: '2026-12-07T06:55:00+07:00',
-    attendanceStatus: 'Hadir',
-    latitude: -6.28955,
-    longitude: 106.79244,
-    distanceMeters: 14,
-    radiusMeters: 75,
-    accuracyMeters: 15,
-    locationName: 'SDIT Attin Sumbar',
-    notes: '',
-  },
-]
+function buildDemoSdGateDutyAttendances() {
+  const dates = [
+    { iso: '2026-12-01', dow: 2 },
+    { iso: '2026-12-02', dow: 3 },
+    { iso: '2026-12-03', dow: 4 },
+    { iso: '2026-12-04', dow: 5 },
+    { iso: '2026-12-05', dow: 6 },
+    { iso: '2026-12-07', dow: 1 },
+    { iso: '2026-12-08', dow: 2 },
+    { iso: '2026-12-09', dow: 3 },
+    { iso: '2026-12-10', dow: 4 },
+  ]
+  const out = []
+  let seq = 1
+  dates.forEach(({ iso, dow }, dIdx) => {
+    const schedules = INITIAL_GATE_DUTY_SCHEDULES.filter((g) => g.unitId === 'sd' && g.dayOfWeek === dow)
+    schedules.forEach((sch, sIdx) => {
+      // Gea Ovitriyani (staffId 103) izin pribadi pada 2026-12-08 -> dicatat Izin/Digantikan, sisanya Hadir < 07:15
+      const isGeaLeave = sch.staffId === 103 && iso === '2026-12-08'
+      if (isGeaLeave) return
+      const min = 36 + ((dIdx * 5 + sIdx * 11) % 26) // 06:36 - 07:01 WIB
+      const hhmm = `06:${String(min).padStart(2, '0')}:00`
+      out.push({
+        id: `gda-${seq++}`,
+        unitId: 'sd',
+        dutyScheduleId: sch.id,
+        dutyDate: iso,
+        dayOfWeek: dow,
+        shiftName: sch.shiftName,
+        scheduledStart: sch.startTime,
+        scheduledEnd: sch.endTime,
+        staffId: sch.staffId,
+        staffNiy: sch.staffNiy,
+        staffName: sch.staffName,
+        checkInTime: `${iso}T${hhmm}+07:00`,
+        attendanceStatus: 'Hadir',
+        latitude: -6.28955,
+        longitude: 106.79244,
+        distanceMeters: 6 + ((seq * 3) % 14),
+        radiusMeters: 75,
+        accuracyMeters: 12,
+        locationName: 'SDIT Attin Sumbar',
+        notes: sIdx === 0 ? 'Gerbang utama dibuka tepat waktu, arus antar jemput tertib.' : 'Penyambutan siswa & pengecekan kerapian seragam.',
+      })
+    })
+  })
+  return out
+}
+
+export const INITIAL_GATE_DUTY_ATTENDANCES = buildDemoSdGateDutyAttendances()
 
 export const INITIAL_GATE_DUTY_LOGS = [
   {
     id: 'gdl-1',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-3',
+    logDate: '2026-12-01',
+    eventTime: '2026-12-01T07:14:00+07:00',
+    logType: 'Kejadian Harian',
+    studentId: null,
+    studentName: '',
+    classId: null,
+    className: '',
+    lateMinutes: 0,
+    reason: 'Penyambutan siswa pagi hari pertama Desember berjalan lancar dan tertib.',
+    followUp: 'Kondusif',
+    recordedByStaffId: 105,
+    recordedByName: 'Safira Martin, S.Pd',
+  },
+  {
+    id: 'gdl-2',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-5',
+    logDate: '2026-12-02',
+    eventTime: '2026-12-02T07:18:00+07:00',
+    logType: 'Siswa Terlambat',
+    studentId: 'std-sd-07',
+    studentName: 'Umar Al-Faruq',
+    classId: 'cls-sd-2a',
+    className: '2A Al-Ikhlas',
+    lateMinutes: 8,
+    reason: 'Hujan lebat di perjalanan dari rumah ke sekolah.',
+    followUp: 'Dicatat di buku piket dan diarahkan langsung masuk kelas 2A.',
+    recordedByStaffId: 106,
+    recordedByName: 'Yesi Dania, S.Pd',
+  },
+  {
+    id: 'gdl-3',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-7',
+    logDate: '2026-12-03',
+    eventTime: '2026-12-03T10:20:00+07:00',
+    logType: 'Izin Keluar',
+    studentId: 'std-sd-04',
+    studentName: 'Khadijah Azzahra',
+    classId: 'cls-sd-3a',
+    className: '3A Al-Kautsar',
+    lateMinutes: 0,
+    reason: 'Dijemput orang tua karena jadwal kontrol dokter gigi.',
+    followUp: 'Sudah dikonfirmasi wali kelas Silfha Al Jannah, S.Pd & orang tua menandatangani izin keluar.',
+    recordedByStaffId: 113,
+    recordedByName: 'Nasrul, S.Pd.I.Gr',
+  },
+  {
+    id: 'gdl-4',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-9',
+    logDate: '2026-12-04',
+    eventTime: '2026-12-04T07:15:00+07:00',
+    logType: 'Kejadian Harian',
+    studentId: null,
+    studentName: '',
+    classId: null,
+    className: '',
+    lateMinutes: 0,
+    reason: 'Kegiatan Jumat Bersih dan infaq pagi siswa berjalan tertib hingga batas piket 07:15 WIB.',
+    followUp: 'Kondusif',
+    recordedByStaffId: 109,
+    recordedByName: 'Rima Melati, S.Pd',
+  },
+  {
+    id: 'gdl-5',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-11',
+    logDate: '2026-12-05',
+    eventTime: '2026-12-05T07:20:00+07:00',
+    logType: 'Siswa Terlambat',
+    studentId: 'std-sd-11',
+    studentName: 'Habibie Al-Fatih',
+    classId: 'cls-sd-5a',
+    className: '5A Al-Kahfi',
+    lateMinutes: 5,
+    reason: 'Terlambat berangkat mengikuti senam pagi Sabtu.',
+    followUp: 'Diarahkan bergabung ke barisan senam pagi.',
+    recordedByStaffId: 110,
+    recordedByName: 'Aprilia Sri Wayhuni, S.Pd',
+  },
+  {
+    id: 'gdl-6',
     unitId: 'sd',
     dutyScheduleId: 'gds-1',
     logDate: '2026-12-07',
@@ -833,13 +896,13 @@ export const INITIAL_GATE_DUTY_LOGS = [
     lateMinutes: 12,
     reason: 'Ban kendaraan orang tua bocor di perjalanan',
     followUp: 'Sudah dicatat & diarahkan mengikuti baris masuk kelas',
-    recordedByStaffId: 2,
-    recordedByName: 'Bustanul Abidin, S.Pd',
+    recordedByStaffId: 116,
+    recordedByName: 'Budi Prabowo, S.Pd.Gr',
   },
   {
-    id: 'gdl-2',
+    id: 'gdl-7',
     unitId: 'sd',
-    dutyScheduleId: 'gds-1',
+    dutyScheduleId: 'gds-2',
     logDate: '2026-12-07',
     eventTime: '2026-12-07T07:15:00+07:00',
     logType: 'Kejadian Harian',
@@ -850,8 +913,59 @@ export const INITIAL_GATE_DUTY_LOGS = [
     lateMinutes: 0,
     reason: 'Arus antar jemput pagi berjalan tertib hingga batas piket pukul 07:15 WIB.',
     followUp: 'Kondusif',
-    recordedByStaffId: 2,
-    recordedByName: 'Bustanul Abidin, S.Pd',
+    recordedByStaffId: 102,
+    recordedByName: 'Mega Puspa Rina, S.Pd',
+  },
+  {
+    id: 'gdl-8',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-3',
+    logDate: '2026-12-08',
+    eventTime: '2026-12-08T07:15:00+07:00',
+    logType: 'Kejadian Harian',
+    studentId: null,
+    studentName: '',
+    classId: null,
+    className: '',
+    lateMinutes: 0,
+    reason: 'Kedatangan siswa kelas 1-6 tertib; petugas pendamping piket Gea Ovitriyani izin pribadi disetujui Kepsek.',
+    followUp: 'Kondusif',
+    recordedByStaffId: 105,
+    recordedByName: 'Safira Martin, S.Pd',
+  },
+  {
+    id: 'gdl-9',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-6',
+    logDate: '2026-12-09',
+    eventTime: '2026-12-09T09:10:00+07:00',
+    logType: 'Izin Masuk',
+    studentId: 'std-sd-05',
+    studentName: 'Rayyan Malik Ibrahim',
+    classId: 'cls-sd-3a',
+    className: '3A Al-Kautsar',
+    lateMinutes: 0,
+    reason: 'Siswa masuk menyusul setelah kontrol kesehatan gigi pagi.',
+    followUp: 'Diantar orang tua ke pos gerbang dan diterima dengan surat keterangan kontrol.',
+    recordedByStaffId: 104,
+    recordedByName: 'Elisa Pitriani, S.Pd',
+  },
+  {
+    id: 'gdl-10',
+    unitId: 'sd',
+    dutyScheduleId: 'gds-7',
+    logDate: '2026-12-10',
+    eventTime: '2026-12-10T07:15:00+07:00',
+    logType: 'Kejadian Harian',
+    studentId: null,
+    studentName: '',
+    classId: null,
+    className: '',
+    lateMinutes: 0,
+    reason: 'Seluruh siswa hadir sebelum bel pembiasaan pagi berbunyi.',
+    followUp: 'Kondusif',
+    recordedByStaffId: 113,
+    recordedByName: 'Nasrul, S.Pd.I.Gr',
   },
 ]
 
@@ -881,7 +995,7 @@ export const INITIAL_SAFE_SCHOOL_REPORTS = [
     status: 'Ditangani',
     internalNotes: 'Wali kelas & guru BK sudah dipanggil untuk mediasi terpisah tanpa konfrontasi langsung.',
     publicNotes: 'Laporan sudah diverifikasi dan sedang ditindaklanjuti oleh Kepala Sekolah serta tim pendamping siswa.',
-    handledByName: 'Drs. H. Ahmad Fauzi, M.Pd',
+    handledByName: 'Yulmaidar, S.Pd',
     handledAt: '2026-12-06T09:15:00+07:00',
     createdAt: '2026-12-05T14:20:00+07:00',
     updatedAt: '2026-12-06T09:15:00+07:00',
@@ -900,7 +1014,7 @@ export const INITIAL_SAFE_SCHOOL_REPORTS = [
         status: 'Diverifikasi',
         publicNote: 'Laporan telah diverifikasi oleh pimpinan unit sekolah.',
         internalNote: 'Koordinasi awal dengan pembina kesiswaan.',
-        actorName: 'Drs. H. Ahmad Fauzi, M.Pd',
+        actorName: 'Yulmaidar, S.Pd',
         actorRole: 'Kepala Sekolah',
         createdAt: '2026-12-05T16:00:00+07:00',
       },
@@ -909,7 +1023,7 @@ export const INITIAL_SAFE_SCHOOL_REPORTS = [
         status: 'Ditangani',
         publicNote: 'Laporan sudah diverifikasi dan sedang ditindaklanjuti oleh Kepala Sekolah serta tim pendamping siswa.',
         internalNote: 'Wali kelas & guru BK sudah dipanggil untuk mediasi terpisah.',
-        actorName: 'Drs. H. Ahmad Fauzi, M.Pd',
+        actorName: 'Yulmaidar, S.Pd',
         actorRole: 'Kepala Sekolah',
         createdAt: '2026-12-06T09:15:00+07:00',
       },
@@ -989,57 +1103,204 @@ export const STUDENT_NOTE_CATEGORIES = [
   'Komunikasi Orang Tua',
 ]
 
+// Pembangun Jurnal Mengajar Guru Mapel unit SD periode 01–10 Desember 2026
+const SD_DEMO_TOPICS = {
+  'sub-sd-mtk': [
+    'Operasi Hitung Campuran Bilangan Bulat & Soal Cerita',
+    'Pecahan Senilai, Perbandingan, dan Operasi Dasar',
+    'Bangun Datar: Keliling dan Luas Persegi Panjang & Segitiga',
+    'Pengukuran Panjang, Berat, dan Waktu dalam Kehidupan Sehari-hari',
+  ],
+  'sub-sd-pai': [
+    'Adab Menghormati Orang Tua dan Guru (QS. Luqman: 14)',
+    'Tata Cara Wudhu dan Bacaan Shalat Wajib yang Benar',
+    'Kisah Keteladanan Nabi Muhammad SAW dalam Kejujuran (Al-Amin)',
+  ],
+  'sub-sd-thf': [
+    'Murojaah & Setoran Hafalan Surah Al-Mulk / Juz 30',
+    'Tahsin Makharijul Huruf dan Hukum Mad Thabi’i',
+    'Setoran Hafalan Surah An-Naba ayat 1-20 & Tajwid',
+  ],
+  'sub-sd-tmt': [
+    'Teks Eksplanasi dan Kosakata Baku Lingkungan Sekolah',
+    'Keragaman Budaya Minangkabau dan Sikap Toleransi',
+    'Mengenal Perubahan Wujud Benda di Sekitar Kita',
+    'Menulis Paragraf Deskriptif Sederhana & Tanda Baca',
+  ],
+  'sub-sd-big': [
+    'Daily Routines & Telling Time in English',
+    'Vocabulary: Classroom Objects and Simple Commands',
+  ],
+  'sub-sd-pjk': [
+    'Kombinasi Gerak Lokomotor, Non-Lokomotor & Permainan Kecil',
+    'Senam Kebugaran Pagi dan Latihan Kelenturan Tubuh',
+  ],
+  'sub-sd-sbd': [
+    'Membuat Kolase dan Prakarya dari Bahan Alam Ramah Lingkungan',
+  ],
+}
+
+function buildDemoSdTeachingJournals() {
+  const dates = [
+    { iso: '2026-12-01', dow: 2 },
+    { iso: '2026-12-02', dow: 3 },
+    { iso: '2026-12-03', dow: 4 },
+    { iso: '2026-12-04', dow: 5 },
+    { iso: '2026-12-05', dow: 6 },
+    { iso: '2026-12-07', dow: 1 },
+    { iso: '2026-12-08', dow: 2 },
+    { iso: '2026-12-09', dow: 3 },
+    { iso: '2026-12-10', dow: 4 },
+  ]
+  const out = []
+  let seq = 1
+  dates.forEach(({ iso, dow }, dIdx) => {
+    const schedules = INITIAL_CLASS_SCHEDULES.filter((s) => s.unitId === 'sd' && s.dayOfWeek === dow)
+    schedules.forEach((sch, sIdx) => {
+      const topics = SD_DEMO_TOPICS[sch.subjectId] || ['Materi Pembelajaran Harian']
+      const topic = topics[(dIdx + sIdx) % topics.length]
+      // Pada 2026-12-03 (Kamis), Rahayu Nuraisyah (108) sedang Cuti Sakit -> digantikan oleh Diana Mardatillah (115)
+      const isSubstitute = sch.teacherId === 108 && iso === '2026-12-03'
+      const actualTeacherId = isSubstitute ? 115 : sch.teacherId
+      const actualTeacherNiy = isSubstitute ? '021719015' : sch.teacherNiy
+      const actualTeacherName = isSubstitute ? 'Diana Mardatillah, S.Pd.GSD' : sch.teacherName
+
+      const classAtt = INITIAL_STUDENT_ATTENDANCES.filter(
+        (a) => a.classId === sch.classId && a.attendanceDate === iso && a.attendanceMode === 'homeroom_daily'
+      )
+      const summary = {
+        hadir: classAtt.filter((a) => a.status === 'Hadir').length,
+        sakit: classAtt.filter((a) => a.status === 'Sakit').length,
+        izin: classAtt.filter((a) => a.status === 'Izin').length,
+        alpa: classAtt.filter((a) => a.status === 'Alpa').length,
+        source: classAtt.length > 0 ? 'auto' : 'manual',
+        isAttendanceComplete: classAtt.length > 0,
+      }
+
+      const supervised = seq % 3 === 1
+      out.push({
+        id: `tj-sd-${seq++}`,
+        unitId: 'sd',
+        teacherId: actualTeacherId,
+        teacherNiy: actualTeacherNiy,
+        teacherName: actualTeacherName,
+        classId: sch.classId,
+        subjectId: sch.subjectId,
+        scheduleId: sch.id,
+        journalDate: iso,
+        timeSlot: `${sch.startTime} - ${sch.endTime}`,
+        isSubstitute,
+        replacedTeacherId: isSubstitute ? 108 : null,
+        replacedTeacherName: isSubstitute ? 'Rahayu Nuraisyah, S.Pd' : '',
+        executionStatus: 'Terlaksana',
+        topic,
+        activitiesMethods: isSubstitute
+          ? 'Pembelajaran kelas pengganti: pendampingan lembar kerja siswa & diskusi kelompok kecil.'
+          : 'Apersepsi kontekstual, tanya jawab interaktif, latihan terstruktur, dan refleksi penutup.',
+        learningOutcome: seq % 7 === 0 ? 'Tercapai Sebagian' : 'Tercapai',
+        attendanceSummary: summary,
+        notesObstacles: isSubstitute
+          ? 'Menggantikan Rahayu Nuraisyah, S.Pd yang sedang cuti sakit.'
+          : (seq % 5 === 0 ? 'Sebagian siswa memerlukan pengulangan latihan soal cerita.' : ''),
+        photoUrls: [],
+        supervisionNote: supervised ? 'Pelaksanaan pembelajaran tertib, metode variatif dan siswa aktif.' : '',
+        noteAuthor: supervised ? 'Yulmaidar, S.Pd' : '',
+        createdAt: `${iso}T${sch.endTime}:00+07:00`,
+        updatedAt: `${iso}T${sch.endTime}:00+07:00`,
+      })
+    })
+  })
+  return out
+}
+
+function buildDemoSdHomeroomJournals() {
+  const dates = [
+    '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05',
+    '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10',
+  ]
+  const sdClasses = INITIAL_CLASSES.filter((c) => c.unitId === 'sd')
+  const out = []
+  let seq = 1
+  dates.forEach((dt, dIdx) => {
+    sdClasses.forEach((cls, cIdx) => {
+      // Lewati jurnal wali kelas Rahayu Nuraisyah (108) pada tanggal Cuti Sakit 03 & 04 Des 2026
+      if (cls.homeroomTeacherId === 108 && (dt === '2026-12-03' || dt === '2026-12-04')) return
+
+      const classAtt = INITIAL_STUDENT_ATTENDANCES.filter(
+        (a) => a.classId === cls.id && a.attendanceDate === dt && a.attendanceMode === 'homeroom_daily'
+      )
+      const summary = {
+        hadir: classAtt.filter((a) => a.status === 'Hadir').length,
+        sakit: classAtt.filter((a) => a.status === 'Sakit').length,
+        izin: classAtt.filter((a) => a.status === 'Izin').length,
+        alpa: classAtt.filter((a) => a.status === 'Alpa').length,
+        totalActive: classAtt.length,
+        source: classAtt.length > 0 ? 'auto' : 'manual',
+        isAttendanceComplete: classAtt.length > 0,
+      }
+
+      const studentNotes = []
+      if (dt === '2026-12-07' && cls.id === 'cls-sd-6a') {
+        studentNotes.push({
+          id: 'hjsn-1',
+          studentId: 'std-sd-03',
+          studentName: 'Zaidan Hakim Pratama',
+          studentNis: '2106003',
+          category: 'Kesehatan / Izin',
+          description: 'Tidak masuk karena demam ringan sejak tadi malam.',
+          followUp: 'Orang tua sudah mengirim kabar via WhatsApp; akan dikirimkan tugas ringkas besok.',
+        })
+      } else if (dt === '2026-12-05' && cls.id === 'cls-sd-6a') {
+        studentNotes.push({
+          id: 'hjsn-2',
+          studentId: 'std-sd-01',
+          studentName: 'Muhammad Farhan Al-Aziz',
+          studentNis: '2106001',
+          category: 'Apresiasi / Prestasi',
+          description: 'Tuntas menyetorkan hafalan Surah Al-Mulk dengan lancar.',
+          followUp: 'Diberi bintang apresiasi kelas dan dilaporkan ke orang tua.',
+        })
+      } else if (dt === '2026-12-09' && cls.id === 'cls-sd-3a') {
+        studentNotes.push({
+          id: 'hjsn-3',
+          studentId: 'std-sd-05',
+          studentName: 'Rayyan Malik Ibrahim',
+          studentNis: '2403002',
+          category: 'Komunikasi Orang Tua',
+          description: 'Masuk menyusul pukul 09:10 WIB setelah kontrol kesehatan gigi.',
+          followUp: 'Sudah diterima kembali di kelas dan diberikan catatan materi pagi.',
+        })
+      }
+
+      const supervised = (dIdx + cIdx) % 4 === 0
+      out.push({
+        id: `hj-sd-${seq++}`,
+        unitId: 'sd',
+        homeroomTeacherId: cls.homeroomTeacherId,
+        homeroomTeacherNiy: cls.homeroomTeacherNiy,
+        homeroomTeacherName: cls.homeroomTeacherName,
+        classId: cls.id,
+        journalDate: dt,
+        habituationItems: [...HOMEROOM_HABITUATION_DEFAULTS],
+        additionalHabituation: dIdx % 2 === 0
+          ? 'Murojaah juz 30 & doa pagi bersama sebelum jam pelajaran pertama.'
+          : 'Shalat Dhuha berjamaah dan membaca buku literasi 15 menit.',
+        classCondition: 'Suasana kelas kondusif, piket kebersihan pagi sudah tuntas sebelum bel masuk.',
+        attendanceSummary: summary,
+        studentNotes,
+        photoUrls: [],
+        supervisionNote: supervised ? 'Pembiasaan pagi berjalan disiplin dan catatan siswa tertata baik.' : '',
+        noteAuthor: supervised ? 'Yulmaidar, S.Pd' : '',
+        createdAt: `${dt}T08:05:00+07:00`,
+        updatedAt: `${dt}T08:05:00+07:00`,
+      })
+    })
+  })
+  return out
+}
+
 export const INITIAL_TEACHING_JOURNALS = [
-  {
-    id: 'tj-seed-1',
-    unitId: 'sd',
-    teacherId: 2,
-    teacherNiy: '049097021',
-    teacherName: 'Bustanul Abidin, S.Pd',
-    classId: 'cls-sd-6a',
-    subjectId: 'sub-sd-mtk',
-    scheduleId: 'sch-sd-1',
-    journalDate: '2026-12-05',
-    timeSlot: '07:30 - 09:00',
-    isSubstitute: false,
-    replacedTeacherId: null,
-    replacedTeacherName: '',
-    executionStatus: 'Terlaksana',
-    topic: 'Operasi Hitung Campuran Bilangan Bulat & Soal Cerita',
-    activitiesMethods: 'Apersepsi kontekstual, diskusi kelompok 4 siswa, dan latihan 5 soal HOTS.',
-    learningOutcome: 'Tercapai',
-    attendanceSummary: { hadir: 2, sakit: 1, izin: 0, alpa: 0, source: 'manual', isAttendanceComplete: false },
-    notesObstacles: '2 siswa masih perlu bimbingan perkalian bilangan negatif.',
-    photoUrls: [],
-    supervisionNote: 'Rencana pembelajaran berjalan baik dan terstruktur.',
-    createdAt: '2026-12-05T09:15:00+07:00',
-    updatedAt: '2026-12-05T15:30:00+07:00',
-  },
-  {
-    id: 'tj-seed-2',
-    unitId: 'sd',
-    teacherId: 7,
-    teacherNiy: '049033108',
-    teacherName: 'Hendra Kurniawan, S.Pd.I',
-    classId: 'cls-sd-6a',
-    subjectId: 'sub-sd-pai',
-    scheduleId: 'sch-sd-2',
-    journalDate: '2026-12-07',
-    timeSlot: '09:30 - 11:00',
-    isSubstitute: false,
-    replacedTeacherId: null,
-    replacedTeacherName: '',
-    executionStatus: 'Terlaksana',
-    topic: 'Adab Menghormati Orang Tua dan Guru (QS. Luqman: 14)',
-    activitiesMethods: 'Tadarus bersama, kisah teladan sahabat, dan refleksi sikap harian.',
-    learningOutcome: 'Tercapai',
-    attendanceSummary: { hadir: 3, sakit: 0, izin: 0, alpa: 0, source: 'manual', isAttendanceComplete: false },
-    notesObstacles: '',
-    photoUrls: [],
-    supervisionNote: '',
-    createdAt: '2026-12-07T11:10:00+07:00',
-    updatedAt: '2026-12-07T11:10:00+07:00',
-  },
+  ...buildDemoSdTeachingJournals(),
   {
     id: 'tj-seed-smp-1',
     unitId: 'smp',
@@ -1068,39 +1329,7 @@ export const INITIAL_TEACHING_JOURNALS = [
 ]
 
 export const INITIAL_HOMEROOM_JOURNALS = [
-  {
-    id: 'hj-seed-1',
-    unitId: 'sd',
-    homeroomTeacherId: 2,
-    homeroomTeacherNiy: '049097021',
-    homeroomTeacherName: 'Bustanul Abidin, S.Pd',
-    classId: 'cls-sd-6a',
-    journalDate: '2026-12-07',
-    habituationItems: [
-      'Apel / Doa Pagi',
-      'Kebersihan & Kerapian Kelas',
-      'Literasi / Pembiasaan Ibadah',
-      'Pengecekan Atribut / Seragam',
-    ],
-    additionalHabituation: 'Murojaah Surah Al-Mulk ayat 1-15 bersama sebelum jam pertama.',
-    classCondition: 'Suasana kelas kondusif, piket kebersihan pagi sudah tuntas sebelum bel masuk.',
-    attendanceSummary: { hadir: 2, sakit: 1, izin: 0, alpa: 0, totalActive: 3, source: 'auto', isAttendanceComplete: true },
-    studentNotes: [
-      {
-        id: 'hjsn-1',
-        studentId: 'std-sd-03',
-        studentName: 'Zaidan Hakim Pratama',
-        studentNis: '2106003',
-        category: 'Kesehatan / Izin',
-        description: 'Tidak masuk karena demam ringan sejak tadi malam.',
-        followUp: 'Orang tua sudah mengirim kabar via WhatsApp; akan dikirimkan tugas ringkas besok.',
-      },
-    ],
-    photoUrls: [],
-    supervisionNote: '',
-    createdAt: '2026-12-07T08:05:00+07:00',
-    updatedAt: '2026-12-07T08:05:00+07:00',
-  },
+  ...buildDemoSdHomeroomJournals(),
   {
     id: 'hj-seed-tk-1',
     unitId: 'tk',

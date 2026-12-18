@@ -210,7 +210,7 @@ await test('4. Engine Periode Jurnal (Harian, Mingguan, Bulanan, Sem. Ganjil, Se
 await test('5. Kepatuhan Efektif, Sesi Terlewat Lintas Periode & Filter Per Guru vs Massal', () => {
   const kepsekSd = {
     ...initialState,
-    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Drs. H. Ahmad Fauzi, M.Pd' },
+    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Yulmaidar, S.Pd' },
   }
 
   // Filter massal mingguan (2026-12-07 s/d 2026-12-12)
@@ -223,55 +223,57 @@ await test('5. Kepatuhan Efektif, Sesi Terlewat Lintas Periode & Filter Per Guru
   assert.ok(weeklyComplianceAll.length >= 2, 'Mode massal menampilkan banyak guru unit SD')
   assert.ok(weeklyComplianceAll.every((c) => c.unitId === 'sd'), 'Kepatuhan SD tidak tercampur unit lain')
 
-  // Filter per guru spesifik (Hendra Kurniawan id=7, jadwal Senin sch-sd-2 sudah terisi pada 2026-12-07)
-  const hendraOnly = selectPeriodJournalCompliance(kepsekSd, {
+  // Filter per guru spesifik (Nasrul id=113, jadwal Senin sch-sd-2 sudah terisi pada 2026-12-07)
+  const nasrulOnly = selectPeriodJournalCompliance(kepsekSd, {
     startDate: '2026-12-07',
     endDate: '2026-12-12',
-    teacherId: 7,
+    teacherId: 113,
     maxDate: '2026-12-07',
   })
-  assert.equal(hendraOnly.length, 1)
-  assert.equal(hendraOnly[0].staffId, 7)
-  assert.equal(hendraOnly[0].teachingCount, 1)
-  assert.equal(hendraOnly[0].complianceRate, 100)
+  assert.equal(nasrulOnly.length, 1)
+  assert.equal(nasrulOnly[0].staffId, 113)
+  assert.equal(nasrulOnly[0].teachingCount, 1)
+  assert.equal(nasrulOnly[0].complianceRate, 100)
 
-  // Cek sesi belum diisi pada tanggal 2026-12-07 (Bustanul id=2 punya jadwal Senin sch-sd-1 yang belum diisi pada 2026-12-07)
+  // Cek sesi belum diisi pada tanggal 2026-12-14 (Aprilia id=110 punya jadwal Senin sch-sd-1 yang belum diisi pada 2026-12-14)
   const unfilled = selectUnfilledSchedulesForRange(kepsekSd, {
-    startDate: '2026-12-07',
-    endDate: '2026-12-07',
-    teacherId: 2,
-    maxDate: '2026-12-07',
+    startDate: '2026-12-14',
+    endDate: '2026-12-14',
+    teacherId: 110,
+    maxDate: '2026-12-14',
   })
-  assert.ok(unfilled.some((u) => u.id === 'sch-sd-1' && u.missingDate === '2026-12-07'))
+  assert.ok(unfilled.some((u) => u.id === 'sch-sd-1' && u.missingDate === '2026-12-14'))
 })
 
 await test('6. Supervisi Massal Kepala Sekolah (BULK_SAVE_JOURNAL_SUPERVISION_NOTE) & Isolasi Unit', () => {
   const kepsekSd = {
     ...initialState,
-    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Drs. H. Ahmad Fauzi, M.Pd' },
+    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Yulmaidar, S.Pd' },
   }
+  const sdTeachingIds = kepsekSd.teachingJournals.filter((j) => j.unitId === 'sd').slice(0, 2).map((j) => j.id)
+  const sdHomeroomIds = kepsekSd.homeroomJournals.filter((h) => h.unitId === 'sd').slice(0, 1).map((h) => h.id)
+  assert.equal(sdTeachingIds.length, 2)
+  assert.equal(sdHomeroomIds.length, 1)
 
   // Kepsek SD mengirim catatan pembinaan massal yang berisi jurnal SD dan mencoba menyelipkan jurnal SMP
   const afterBulk = simPresReducer(kepsekSd, {
     type: 'BULK_SAVE_JOURNAL_SUPERVISION_NOTE',
     payload: {
-      teachingIds: ['tj-seed-1', 'tj-seed-2', 'tj-seed-smp-1'],
-      homeroomIds: ['hj-seed-1'],
+      teachingIds: [...sdTeachingIds, 'tj-seed-smp-1'],
+      homeroomIds: sdHomeroomIds,
       supervisionNote: 'Pembinaan Massal: Pertahankan kedisiplinan jurnal & tindak lanjut siswa.',
-      actorName: 'Drs. H. Ahmad Fauzi, M.Pd',
+      actorName: 'Yulmaidar, S.Pd',
     },
   })
 
+  sdTeachingIds.forEach((tid) => {
+    assert.equal(
+      afterBulk.teachingJournals.find((j) => j.id === tid).supervisionNote,
+      'Pembinaan Massal: Pertahankan kedisiplinan jurnal & tindak lanjut siswa.'
+    )
+  })
   assert.equal(
-    afterBulk.teachingJournals.find((j) => j.id === 'tj-seed-1').supervisionNote,
-    'Pembinaan Massal: Pertahankan kedisiplinan jurnal & tindak lanjut siswa.'
-  )
-  assert.equal(
-    afterBulk.teachingJournals.find((j) => j.id === 'tj-seed-2').supervisionNote,
-    'Pembinaan Massal: Pertahankan kedisiplinan jurnal & tindak lanjut siswa.'
-  )
-  assert.equal(
-    afterBulk.homeroomJournals.find((h) => h.id === 'hj-seed-1').supervisionNote,
+    afterBulk.homeroomJournals.find((h) => h.id === sdHomeroomIds[0]).supervisionNote,
     'Pembinaan Massal: Pertahankan kedisiplinan jurnal & tindak lanjut siswa.'
   )
   // Jurnal SMP tidak boleh tersentuh oleh Kepsek SD!
@@ -284,7 +286,10 @@ await test('6. Supervisi Massal Kepala Sekolah (BULK_SAVE_JOURNAL_SUPERVISION_NO
 
 await test('7. Rekonsiliasi Live Kehadiran Siswa pada Jurnal & Ekspor Mendetail', () => {
   const studentMap = new Map(initialState.students.map((s) => [s.id, s]))
-  const hj = initialState.homeroomJournals.find((h) => h.id === 'hj-seed-1')
+  const hj = initialState.homeroomJournals.find(
+    (h) => h.unitId === 'sd' && h.classId === 'cls-sd-6a' && h.journalDate === '2026-12-07'
+  )
+  assert.ok(hj, 'Jurnal wali kelas 6A tanggal 2026-12-07 tersedia')
   const live = enrichJournalWithLiveAttendance(hj, {
     kind: 'homeroom',
     studentAttendances: initialState.studentAttendances,
@@ -299,8 +304,8 @@ await test('7. Rekonsiliasi Live Kehadiran Siswa pada Jurnal & Ekspor Mendetail'
   const sheets = buildSchoolJournalExcelSheets({
     teachingJournals: initialState.teachingJournals.filter((j) => j.unitId === 'sd'),
     homeroomJournals: initialState.homeroomJournals.filter((h) => h.unitId === 'sd'),
-    complianceRows: [{ unitId: 'sd', niy: '049097021', name: 'Bustanul Abidin, S.Pd', weeklySchedules: 2, expectedTeachingSessions: 2, teachingCount: 1, substituteCount: 0, homeroomCount: 1, missingTeachingSessions: 1, totalJournals: 2, complianceRate: 50, supervisedCount: 1 }],
-    unfilledSchedules: [{ unitId: 'sd', missingDate: '2026-12-07', dayName: 'Senin', startTime: '07:30', endTime: '09:00', teacherName: 'Bustanul Abidin, S.Pd', classId: 'cls-sd-6a', subjectId: 'sub-sd-mtk' }],
+    complianceRows: [{ unitId: 'sd', niy: '021718010', name: 'Aprilia Sri Wayhuni, S.Pd', weeklySchedules: 2, expectedTeachingSessions: 2, teachingCount: 1, substituteCount: 0, homeroomCount: 1, missingTeachingSessions: 1, totalJournals: 2, complianceRate: 50, supervisedCount: 1 }],
+    unfilledSchedules: [{ unitId: 'sd', missingDate: '2026-12-14', dayName: 'Senin', startTime: '07:30', endTime: '09:00', teacherName: 'Aprilia Sri Wayhuni, S.Pd', classId: 'cls-sd-6a', subjectId: 'sub-sd-mtk' }],
     studentAttendances: initialState.studentAttendances,
     studentMap,
     detailMode: 'detailed',
@@ -314,7 +319,7 @@ await test('7. Rekonsiliasi Live Kehadiran Siswa pada Jurnal & Ekspor Mendetail'
     unitId: 'sd',
     periodLabel: 'Semester Ganjil TA 2026/2027',
     detailMode: 'detailed',
-    complianceRows: [{ unitId: 'sd', niy: '049097021', name: 'Bustanul Abidin, S.Pd', weeklySchedules: 2, expectedTeachingSessions: 2, teachingCount: 1, homeroomCount: 1, missingTeachingSessions: 1, totalJournals: 2, complianceRate: 50 }],
+    complianceRows: [{ unitId: 'sd', niy: '021718010', name: 'Aprilia Sri Wayhuni, S.Pd', weeklySchedules: 2, expectedTeachingSessions: 2, teachingCount: 1, homeroomCount: 1, missingTeachingSessions: 1, totalJournals: 2, complianceRate: 50 }],
     teachingJournals: initialState.teachingJournals.filter((j) => j.unitId === 'sd'),
     homeroomJournals: initialState.homeroomJournals.filter((h) => h.unitId === 'sd'),
     studentAttendances: initialState.studentAttendances,

@@ -113,7 +113,7 @@ export function resolveOfficialKopData({
     settingKepsek ||
     unitObj?.kepalaSekolah ||
     settings?.institusi?.kepalaSekolah ||
-    'Drs. H. Ahmad Fauzi, M.Pd'
+    'Yulmaidar, S.Pd'
 
   const city = settings?.kotaCetak || settings?.kota || 'Pariaman'
   const logoUrl = getLogoForUnit(resolvedUnitId || cleanLabel, settings)

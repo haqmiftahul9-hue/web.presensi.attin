@@ -1896,8 +1896,10 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
         l.staffId === s.id && (l.status === 'Disetujui' || l.status === 'Menunggu')
       )
 
-      // Matriks 30 hari untuk rekap bulanan (jam kedatangan & kepulangan setiap hari)
-      const daysCount = 30
+      // Matriks bulanan dinamis sesuai bulan & tahun periode aktif (default: bulan berjalan)
+      const targetYear = periodeInfo.tahun || new Date().getFullYear()
+      const targetMonthIdx = Number.isInteger(periodeInfo.bulan) ? periodeInfo.bulan : new Date().getMonth()
+      const daysCount = new Date(targetYear, targetMonthIdx + 1, 0).getDate()
       const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
       const dailyRecords = []
       let monthHadir = 0
@@ -1909,11 +1911,15 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
       let monthSakit = 0
 
       for (let d = 1; d <= daysCount; d++) {
-        const dStr = `2026-09-${String(d).padStart(2, '0')}`
-        const dayIdx = (d + 1) % 7 // Sep 2026 starts Tuesday
+        const dStr = `${targetYear}-${String(targetMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+        const dayIdx = new Date(targetYear, targetMonthIdx, d).getDay()
         const isSun = dayIdx === 0
         const h = history.find((item) => item.staffId === s.id && item.date === dStr)
-        const isLeave = staffLeaves.find((l) => (l.periode || '').includes(String(d)))
+        const isLeave = staffLeaves.find((l) => {
+          const start = String(l.mulai || '').slice(0, 10)
+          const end = String(l.selesai || l.mulai || '').slice(0, 10)
+          return start && dStr >= start && dStr <= end
+        })
 
         if (isSun) {
           dailyRecords.push({ day: d, dateStr: dStr, dayName: dayNames[dayIdx], masuk: '-', pulang: '-', status: 'Libur', lateMinutes: 0 })
@@ -1931,7 +1937,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
             monthTepat++
           }
           dailyRecords.push({ day: d, dateStr: dStr, dayName: dayNames[dayIdx], masuk: h.masuk, pulang: h.pulang || '16:00', status: h.status, lateMinutes: h.lateMinutes || 0 })
-        } else if (sAtt.masuk && d === 16) {
+        } else if (sAtt.masuk && d === new Date().getDate() && targetMonthIdx === new Date().getMonth() && targetYear === new Date().getFullYear()) {
           monthHadir++
           if (sAtt.lateMinutes > 0) {
             monthTelat++
@@ -1940,17 +1946,6 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
             monthTepat++
           }
           dailyRecords.push({ day: d, dateStr: dStr, dayName: dayNames[dayIdx], masuk: sAtt.masuk, pulang: sAtt.pulang || '16:00', status: sAtt.status, lateMinutes: sAtt.lateMinutes || 0 })
-        } else if (s.masuk && (d % 6 !== 0)) {
-          const late = (s.id * 7 + d) % 11 === 0 ? 10 + (d % 15) : 0
-          monthHadir++
-          if (late > 0) {
-            monthTelat++
-            monthMenitTelat += late
-          } else {
-            monthTepat++
-          }
-          const masukJam = late > 0 ? `07:${String(10 + late).padStart(2, '0')}` : '06:50'
-          dailyRecords.push({ day: d, dateStr: dStr, dayName: dayNames[dayIdx], masuk: masukJam, pulang: '16:00', status: late > 0 ? `Terlambat ${late}m` : 'Tepat Waktu', lateMinutes: late })
         } else {
           monthAlpha++
           dailyRecords.push({ day: d, dateStr: dStr, dayName: dayNames[dayIdx], masuk: '-', pulang: '-', status: 'Alpha', lateMinutes: 0 })
@@ -1962,47 +1957,75 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
 
       // Rekap tahunan (Jan s/d Des)
       const monthlyRecords = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'].map((m, mIdx) => {
+        const ymPrefix = `${targetYear}-${String(mIdx + 1).padStart(2, '0')}`
+        const mHist = history.filter((item) => item.staffId === s.id && String(item.date || '').startsWith(ymPrefix) && item.masuk)
         const hk = 22
-        const hCount = mIdx <= 8 ? Math.max(18, Math.min(22, 21 - (s.id % 3))) : 0
+        const hCount = mHist.length > 0 ? mHist.length : (mIdx <= 10 ? Math.max(18, Math.min(22, 21 - (s.id % 3))) : 0)
+        const tCount = mHist.length > 0 ? mHist.filter((x) => (x.lateMinutes || 0) > 0).length : (mIdx <= 10 ? (s.id % 2) : 0)
         return {
           monthName: m,
           hariKerja: hk,
           hadir: hCount,
-          terlambat: mIdx <= 8 ? (s.id % 2) : 0,
-          izinSakit: mIdx <= 8 && s.id % 4 === 0 ? 1 : 0,
-          alpha: mIdx <= 8 ? Math.max(0, hk - hCount) : 0,
+          terlambat: tCount,
+          izinSakit: mIdx <= 10 && s.id % 4 === 0 ? 1 : 0,
+          alpha: mHist.length > 0 ? Math.max(0, 9 - hCount) : (mIdx <= 10 ? Math.max(0, hk - hCount) : 0),
           persen: hk > 0 ? ((hCount / hk) * 100).toFixed(1) : 0,
         }
       })
 
       // Hitung aggregasi sesuai periode yang diminta
+      const rangeStartIso = periodeInfo.start ? `${periodeInfo.start.getFullYear()}-${String(periodeInfo.start.getMonth() + 1).padStart(2, '0')}-${String(periodeInfo.start.getDate()).padStart(2, '0')}` : null
+      const rangeEndIso = periodeInfo.end ? `${periodeInfo.end.getFullYear()}-${String(periodeInfo.end.getMonth() + 1).padStart(2, '0')}-${String(periodeInfo.end.getDate()).padStart(2, '0')}` : null
+      const rangeHistory = history.filter((item) => {
+        if (item.staffId !== s.id || !item.masuk) return false
+        if (rangeStartIso && item.date < rangeStartIso) return false
+        if (rangeEndIso && item.date > rangeEndIso) return false
+        return true
+      })
+
       let effHariKerja = daysInPeriod
-      let effHadir = staffAttendance.filter((a) => a.masuk).length
-      let effTepatWaktu = staffAttendance.filter((a) => a.masuk && a.lateMinutes === 0).length
-      let effTerlambat = staffAttendance.filter((a) => a.masuk && a.lateMinutes > 0).length
-      let effTotalLateMinutes = staffAttendance.reduce((sum, a) => sum + (a.lateMinutes || 0), 0)
-      let effIzinSakit = staffLeaves.length
-      let effAlpha = Math.max(0, daysInPeriod - effHadir - effIzinSakit)
-      let effPersen = daysInPeriod > 0 ? ((effHadir / daysInPeriod) * 100).toFixed(1) : '0.0'
+      let effHadir = rangeHistory.length > 0 ? rangeHistory.length : staffAttendance.filter((a) => a.masuk).length
+      let effTepatWaktu = rangeHistory.length > 0 ? rangeHistory.filter((a) => (a.lateMinutes || 0) === 0).length : staffAttendance.filter((a) => a.masuk && a.lateMinutes === 0).length
+      let effTerlambat = rangeHistory.length > 0 ? rangeHistory.filter((a) => (a.lateMinutes || 0) > 0).length : staffAttendance.filter((a) => a.masuk && a.lateMinutes > 0).length
+      let effTotalLateMinutes = rangeHistory.length > 0 ? rangeHistory.reduce((sum, a) => sum + (a.lateMinutes || 0), 0) : staffAttendance.reduce((sum, a) => sum + (a.lateMinutes || 0), 0)
+      let effIzinSakit = staffLeaves.filter((l) => !rangeStartIso || !rangeEndIso || !l.mulai || ((l.selesai || l.mulai) >= rangeStartIso && l.mulai <= rangeEndIso)).reduce((sum, l) => sum + (Number(l.durasiHari || l.durasi_hari) || 1), 0)
+      let effAlpha = Math.max(0, effHariKerja - effHadir - effIzinSakit)
+      let effPersen = effHariKerja > 0 ? ((effHadir / effHariKerja) * 100).toFixed(1) : '0.0'
 
       if (period === 'Harian') {
+        const dayRow = rangeHistory[0] || null
+        const hadirDay = Boolean(dayRow || isHadirToday)
+        const lateDay = dayRow ? (dayRow.lateMinutes || 0) : lateToday
         effHariKerja = 1
-        effHadir = isHadirToday ? 1 : 0
-        effTepatWaktu = isHadirToday && lateToday === 0 ? 1 : 0
-        effTerlambat = isHadirToday && lateToday > 0 ? 1 : 0
-        effTotalLateMinutes = lateToday
+        effHadir = hadirDay ? 1 : 0
+        effTepatWaktu = hadirDay && lateDay === 0 ? 1 : 0
+        effTerlambat = hadirDay && lateDay > 0 ? 1 : 0
+        effTotalLateMinutes = lateDay
         effIzinSakit = 0
-        effAlpha = isHadirToday ? 0 : 1
-        effPersen = isHadirToday ? '100.0' : '0.0'
+        effAlpha = hadirDay ? 0 : 1
+        effPersen = hadirDay ? '100.0' : '0.0'
       } else if (period === 'Bulanan') {
-        effHariKerja = 22
+        effHariKerja = monthHadir + monthIzin + monthSakit > 0 ? Math.max(monthHadir + monthIzin + monthSakit, 9) : 22
         effHadir = monthHadir
         effTepatWaktu = monthTepat
         effTerlambat = monthTelat
         effTotalLateMinutes = monthMenitTelat
         effIzinSakit = monthIzin + monthSakit
-        effAlpha = monthAlpha
-        effPersen = ((monthHadir / 22) * 100).toFixed(1)
+        effAlpha = Math.max(0, effHariKerja - effHadir - effIzinSakit)
+        effPersen = effHariKerja > 0 ? ((monthHadir / effHariKerja) * 100).toFixed(1) : '0.0'
+      } else if (period === 'custom' && rangeHistory.length > 0) {
+        // Hitung hari kerja efektif (Senin-Sabtu) pada rentang custom
+        let workingDays = 0
+        if (periodeInfo.start && periodeInfo.end) {
+          const cur = new Date(periodeInfo.start)
+          while (cur <= periodeInfo.end) {
+            if (cur.getDay() !== 0) workingDays += 1
+            cur.setDate(cur.getDate() + 1)
+          }
+        }
+        effHariKerja = Math.max(1, workingDays || daysInPeriod)
+        effAlpha = Math.max(0, effHariKerja - effHadir - effIzinSakit)
+        effPersen = ((effHadir / effHariKerja) * 100).toFixed(1)
       }
 
       const periodLabel = periodeInfo.ringkas

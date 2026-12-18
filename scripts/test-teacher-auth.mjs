@@ -87,17 +87,17 @@ const profilErianto = selectSelfStaff(stateErianto)
 cek('selectSelfStaff menemukan data Erianto', profilErianto?.name, 'Erianto, S.Ag, M.Pd.I')
 cek('selectSelfStaff NIY sesuai', profilErianto?.niy, '049005069')
 
-// 2. Uji Login Guru 2: Bustanul Abidin (NIY: 049097021)
-const bustanulAuth = authenticateCredentials(state, '049097021', '049097021')
-cek('Login Bustanul Abidin NIY 049097021 ok', bustanulAuth.ok, true)
-const stateBustanul = { ...state, currentUser: bustanulAuth.user, isAuthenticated: true }
-cek('selectSelfStaff menemukan Bustanul Abidin', selectSelfStaff(stateBustanul)?.name, 'Bustanul Abidin, S.Pd')
+// 2. Uji Login Guru 2: Aprilia Sri Wayhuni (NIY: 021718010)
+const apriliaAuth = authenticateCredentials(state, '021718010', '021718010')
+cek('Login Aprilia Sri Wayhuni NIY 021718010 ok', apriliaAuth.ok, true)
+const stateAprilia = { ...state, currentUser: apriliaAuth.user, isAuthenticated: true }
+cek('selectSelfStaff menemukan Aprilia Sri Wayhuni', selectSelfStaff(stateAprilia)?.name, 'Aprilia Sri Wayhuni, S.Pd')
 
-// 3. Uji Login Guru 9: Rizal Ramli (NIY: 029045122)
-const rizalAuth = authenticateCredentials(state, '029045122', '029045122')
-cek('Login Rizal Ramli NIY 029045122 ok', rizalAuth.ok, true)
-const stateRizal = { ...state, currentUser: rizalAuth.user, isAuthenticated: true }
-cek('selectSelfStaff menemukan Rizal Ramli', selectSelfStaff(stateRizal)?.name, 'Rizal Ramli, S.Pd.I')
+// 3. Uji Login Guru 3: Nasrul (NIY: 021718013)
+const nasrulAuth = authenticateCredentials(state, '021718013', '021718013')
+cek('Login Nasrul NIY 021718013 ok', nasrulAuth.ok, true)
+const stateNasrul = { ...state, currentUser: nasrulAuth.user, isAuthenticated: true }
+cek('selectSelfStaff menemukan Nasrul', selectSelfStaff(stateNasrul)?.name, 'Nasrul, S.Pd.I.Gr')
 
 // 4. Uji Login Guru Nonaktif: Risa Fadillah (NIY: 029012056)
 const risaAuth = authenticateCredentials(state, '029012056', '029012056')
@@ -166,20 +166,20 @@ cek('Login dengan sandi hasil UPDATE_STAFF berhasil', loginSetelahEdit.ok, true)
 
 // 9. Uji Edit Password via UPDATE_ADMIN_USER (dari Manajemen Admin & User)
 const passwordAdminUser = 'AdminUserSetPass@123'
-state = simPresReducer(state, {
+const stateAdminUserTest = simPresReducer(state, {
   type: 'UPDATE_ADMIN_USER',
   payload: {
-    id: 5, // Rizal Ramli
-    niy: '029045122',
+    id: 8, // Elisa Pitriani (Admin Unit SD)
+    niy: '021720004',
     password: passwordAdminUser,
     role: 'Guru',
   },
 })
 
-const loginRizalBaru = authenticateCredentials(state, '029045122', passwordAdminUser)
-cek('Login Rizal Ramli dengan sandi dari UPDATE_ADMIN_USER berhasil', loginRizalBaru.ok, true)
-const stateRizalBaru = { ...state, currentUser: loginRizalBaru.user, isAuthenticated: true }
-cek('Profil mobile Rizal Ramli terhubung', selectSelfStaff(stateRizalBaru)?.name, 'Rizal Ramli, S.Pd.I')
+const loginElisaBaru = authenticateCredentials(stateAdminUserTest, '021720004', passwordAdminUser)
+cek('Login Elisa Pitriani dengan sandi dari UPDATE_ADMIN_USER berhasil', loginElisaBaru.ok, true)
+const stateElisaBaru = { ...stateAdminUserTest, currentUser: loginElisaBaru.user, isAuthenticated: true }
+cek('Profil mobile Elisa Pitriani terhubung', selectSelfStaff(stateElisaBaru)?.name, 'Elisa Pitriani, S.Pd')
 
 // 10. Uji Ganti Password Sendiri (CHANGE_PASSWORD) — password baru tersimpan permanen
 console.log('\n--- Uji Ganti Password Sendiri ---')

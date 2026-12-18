@@ -65,54 +65,55 @@ await test('RBAC Jurnal Mengajar (Guru Mobile vs Admin Unit Pantau vs Kepsek/Sup
 })
 
 await test('Deteksi Otomatis 3 Mode Guru (subject_only, homeroom_only, both)', () => {
-  const hendraState = {
+  const nasrulState = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 7, niy: '049033108' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 113, niy: '021718013' },
   }
-  const dewiState = {
+  const yesiHomeroomOnlyState = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 10, niy: '029056134' },
+    classSchedules: initialState.classSchedules.filter((s) => s.teacherId !== 106),
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 106, niy: '021720006' },
   }
-  const bustanulState = {
+  const apriliaState = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 110, niy: '021718010' },
   }
 
-  const mHendra = selectTeacherJournalMode(hendraState)
-  const mDewi = selectTeacherJournalMode(dewiState)
-  const mBustanul = selectTeacherJournalMode(bustanulState)
+  const mNasrul = selectTeacherJournalMode(nasrulState)
+  const mYesi = selectTeacherJournalMode(yesiHomeroomOnlyState)
+  const mAprilia = selectTeacherJournalMode(apriliaState)
 
-  assert.equal(mHendra.mode, 'subject_only')
-  assert.equal(mHendra.isHomeroom, false)
-  assert.equal(mHendra.isSubjectTeacher, true)
+  assert.equal(mNasrul.mode, 'subject_only')
+  assert.equal(mNasrul.isHomeroom, false)
+  assert.equal(mNasrul.isSubjectTeacher, true)
 
-  assert.equal(mDewi.mode, 'homeroom_only')
-  assert.equal(mDewi.isHomeroom, true)
-  assert.equal(mDewi.isSubjectTeacher, false)
-  assert.ok(mDewi.homeroomClasses.some((c) => c.id === 'cls-sd-2a'))
+  assert.equal(mYesi.mode, 'homeroom_only')
+  assert.equal(mYesi.isHomeroom, true)
+  assert.equal(mYesi.isSubjectTeacher, false)
+  assert.ok(mYesi.homeroomClasses.some((c) => c.id === 'cls-sd-2a'))
 
-  assert.equal(mBustanul.mode, 'both')
-  assert.equal(mBustanul.isHomeroom, true)
-  assert.equal(mBustanul.isSubjectTeacher, true)
+  assert.equal(mAprilia.mode, 'both')
+  assert.equal(mAprilia.isHomeroom, true)
+  assert.equal(mAprilia.isSubjectTeacher, true)
 })
 
 await test('Quick Fill Jadwal, Guard Duplikat (scheduleId + date), dan Mode Guru Pengganti (Inval)', () => {
   let st = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021', name: 'Bustanul Abidin, S.Pd' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 110, niy: '021718010', name: 'Aprilia Sri Wayhuni, S.Pd' },
   }
   const beforeCount = st.teachingJournals.length
 
   const entry1 = {
     id: 'tj-test-1',
     unitId: 'sd',
-    teacherId: 2,
-    teacherNiy: '049097021',
-    teacherName: 'Bustanul Abidin, S.Pd',
+    teacherId: 110,
+    teacherNiy: '021718010',
+    teacherName: 'Aprilia Sri Wayhuni, S.Pd',
     classId: 'cls-sd-6a',
     subjectId: 'sub-sd-mtk',
     scheduleId: 'sch-sd-1',
-    journalDate: '2026-12-08',
+    journalDate: '2026-12-14',
     timeSlot: '07:30 - 09:00',
     isSubstitute: false,
     executionStatus: 'Terlaksana',
@@ -139,8 +140,8 @@ await test('Quick Fill Jadwal, Guard Duplikat (scheduleId + date), dan Mode Guru
       scheduleId: null,
       subjectId: 'sub-sd-pai',
       isSubstitute: true,
-      replacedTeacherId: 7,
-      replacedTeacherName: 'Hendra Kurniawan, S.Pd.I',
+      replacedTeacherId: 113,
+      replacedTeacherName: 'Nasrul, S.Pd.I.Gr',
       topic: 'Tugas Menggantikan PAI',
     },
   })
@@ -161,7 +162,7 @@ await test('Tarik Otomatis Ringkasan Kehadiran Siswa ke Form Jurnal & Fallback M
     mode: 'subject',
     classId: 'cls-sd-2a',
     scheduleId: 'sch-none',
-    date: '2026-12-09',
+    date: '2026-12-14',
   })
   assert.equal(missingSum.source, 'manual')
   assert.equal(missingSum.isAttendanceComplete, false)
@@ -169,10 +170,12 @@ await test('Tarik Otomatis Ringkasan Kehadiran Siswa ke Form Jurnal & Fallback M
 })
 
 await test('Guru Bebas Edit & Hapus Jurnal Miliknya Tanpa Kunci Persetujuan + Catatan Pembinaan Kepsek', () => {
-  const jId = 'tj-seed-1'
+  const targetJ = initialState.teachingJournals.find((j) => j.teacherId === 110)
+  assert.ok(targetJ, 'Jurnal awal Aprilia harus tersedia')
+  const jId = targetJ.id
   const guruSt = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021', name: 'Bustanul Abidin, S.Pd' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 110, niy: '021718010', name: 'Aprilia Sri Wayhuni, S.Pd' },
   }
 
   // Guru dapat mengubah jurnalnya kapan saja
@@ -195,10 +198,10 @@ await test('Guru Bebas Edit & Hapus Jurnal Miliknya Tanpa Kunci Persetujuan + Ca
   assert.notEqual(afterAdminNote.teachingJournals.find((j) => j.id === jId).supervisionNote, 'Catatan tidak sah')
 
   // Kepala Sekolah dapat menyimpan catatan pembinaan opsional
-  const kepsekSt = { ...afterEdit, currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Drs. H. Ahmad Fauzi, M.Pd' } }
+  const kepsekSt = { ...afterEdit, currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', name: 'Yulmaidar, S.Pd' } }
   const afterKepsekNote = simPresReducer(kepsekSt, {
     type: 'SAVE_JOURNAL_SUPERVISION_NOTE',
-    payload: { journalType: 'teaching', id: jId, supervisionNote: 'Pertahankan metode diskusi kelompok.', actorName: 'Drs. H. Ahmad Fauzi, M.Pd' },
+    payload: { journalType: 'teaching', id: jId, supervisionNote: 'Pertahankan metode diskusi kelompok.', actorName: 'Yulmaidar, S.Pd' },
   })
   assert.equal(
     afterKepsekNote.teachingJournals.find((j) => j.id === jId).supervisionNote,
@@ -216,17 +219,17 @@ await test('Guru Bebas Edit & Hapus Jurnal Miliknya Tanpa Kunci Persetujuan + Ca
 await test('Jurnal Wali Kelas: Duplikat Tanggal Kelas Dicegah, Catatan Siswa & Kepatuhan Bulanan Akurat', () => {
   let st = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 10, niy: '029056134', name: 'Dewi Sartika, S.Pd' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 106, niy: '021720006', name: 'Yesi Dania, S.Pd' },
   }
   const beforeH = st.homeroomJournals.length
   const hPayload = {
-    id: 'hj-dewi-1',
+    id: 'hj-yesi-test-1',
     unitId: 'sd',
-    homeroomTeacherId: 10,
-    homeroomTeacherNiy: '029056134',
-    homeroomTeacherName: 'Dewi Sartika, S.Pd',
+    homeroomTeacherId: 106,
+    homeroomTeacherNiy: '021720006',
+    homeroomTeacherName: 'Yesi Dania, S.Pd',
     classId: 'cls-sd-2a',
-    journalDate: '2026-12-07',
+    journalDate: '2026-12-14',
     habituationItems: ['Apel / Doa Pagi', 'Kebersihan & Kerapian Kelas'],
     additionalHabituation: 'Senam pagi bersama.',
     classCondition: 'Anak-anak kelas 2A semangat dan tertib.',
@@ -250,18 +253,19 @@ await test('Jurnal Wali Kelas: Duplikat Tanggal Kelas Dicegah, Catatan Siswa & K
   st = simPresReducer(st, { type: 'ADD_HOMEROOM_JOURNAL', payload: { ...hPayload, id: 'hj-dewi-dup' } })
   assert.equal(st.homeroomJournals.length, beforeH + 1)
 
-  // Cek isolasi selector guru: Dewi hanya melihat jurnal miliknya sendiri
-  const dewiOnly = selectScopedHomeroomJournals(st)
-  assert.equal(dewiOnly.length, 1)
-  assert.equal(dewiOnly[0].id, 'hj-dewi-1')
+  // Cek isolasi selector guru: Yesi hanya melihat jurnal miliknya sendiri
+  const yesiOnly = selectScopedHomeroomJournals(st)
+  const expectedYesiInitial = initialState.homeroomJournals.filter((h) => h.homeroomTeacherId === 106).length
+  assert.equal(yesiOnly.length, expectedYesiInitial + 1)
+  assert.ok(yesiOnly.some((h) => h.id === 'hj-yesi-test-1'))
 
   // Tidak ada badge pending paraf
   const kepsekSt = { ...st, currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd' } }
   assert.equal(selectPendingJournalsCount(kepsekSt), 0)
   const compliance = selectMonthlyJournalCompliance(kepsekSt, '2026-12')
-  const rowDewi = compliance.find((r) => r.staffId === 10)
-  assert.ok(rowDewi && rowDewi.isHomeroom && rowDewi.homeroomCount === 1)
-  assert.equal(rowDewi.approvedCount, undefined)
+  const rowYesi = compliance.find((r) => r.staffId === 106)
+  assert.ok(rowYesi && rowYesi.isHomeroom && rowYesi.homeroomCount === expectedYesiInitial + 1)
+  assert.equal(rowYesi.approvedCount, undefined)
 
   // Cek jadwal belum diisi
   const unfilled = selectUnfilledSchedulesForDate(kepsekSt, '2026-12-07')

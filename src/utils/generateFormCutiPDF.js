@@ -77,11 +77,11 @@ export function getNamaKepalaSekolah(unitId, settings = {}, allStaff = []) {
   }
 
   // 3. Fallback bawaan Attin Sumbar
-  if (id === 'sd' || id.includes('sd')) return 'Drs. H. Ahmad Fauzi, M.Pd'
+  if (id === 'sd' || id.includes('sd')) return 'Yulmaidar, S.Pd'
   if (id === 'smp' || id.includes('smp')) return 'Dra. Hj. Nurhasanah, M.Pd'
   if (id === 'sma' || id.includes('sma')) return 'Dr. Hendri Saputra, M.Pd'
   if (id === 'tk' || id.includes('tk')) return 'Hj. Irmawati Rahayu, S.Pd'
-  return 'Drs. H. Ahmad Fauzi, M.Pd'
+  return 'Yulmaidar, S.Pd'
 }
 
 /**

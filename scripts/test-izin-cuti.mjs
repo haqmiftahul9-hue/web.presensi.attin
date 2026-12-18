@@ -188,7 +188,7 @@ function pasangSesi(niy) {
     btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
   }
 }
-pasangSesi('049001054') // Wisna Yunita, S.Pd — guru SD
+pasangSesi('021718013') // Nasrul, S.Pd.I.Gr — guru SD (punya 1 pengajuan Menunggu Kepsek)
 
 const server = await createTestServer()
 const { renderToString, createElement: h, MemoryRouter } = await loadRender(server)
@@ -215,7 +215,7 @@ ujiBenar('State store terbaca lewat Provider', ctx != null)
 const stateAwal = ctx.state
 const dispatch = ctx.dispatch
 const staff = selectSelfStaff(stateAwal)
-uji('Pegawai yang login terdeteksi', staff?.name, 'Wisna Yunita, S.Pd')
+uji('Pegawai yang login terdeteksi', staff?.name, 'Nasrul, S.Pd.I.Gr')
 
 const sebelum = selectSelfLeaves(stateAwal)
 const ringkasanSebelum = selectIzinCutiSummary(stateAwal)
@@ -248,7 +248,7 @@ uji('Tanggal mulai tersimpan', tersimpan.mulai, '2026-11-02')
 const enriched = selectLeavesEnriched(sesudah)
 const untukAdmin = enriched.find((l) => l.id === pengajuan.id)
 ujiBenar('Muncul di selectLeavesEnriched', Boolean(untukAdmin))
-uji('Nama pemohon ikut terbaca', untukAdmin.name, 'Wisna Yunita, S.Pd')
+uji('Nama pemohon ikut terbaca', untukAdmin.name, 'Nasrul, S.Pd.I.Gr')
 uji('Unit pemohon ikut terbaca', typeof untukAdmin.unitName, 'string')
 uji('Jenis utuh di tabel admin', untukAdmin.jenis, 'Cuti Melahirkan')
 

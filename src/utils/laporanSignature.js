@@ -9,14 +9,14 @@
  *   Baris 2 : Mengetahui,                          | Dikerjakan oleh,
  *   Baris 3 : ruang kosong untuk tanda tangan       | ruang kosong
  *   Baris 4 : Kepala SDIT Attin Sumbar             | Petugas Presensi SDIT
- *             (Drs. H. Ahmad Fauzi, M.Pd)           | (_______________________)
+ *             (Yulmaidar, S.Pd)                    | (_______________________)
  */
 
 export const GARIS_ISIAN = '(_______________________)'
 
 export const DEFAULT_IDENTITAS_PRESENSI = {
   jabatan: 'Kepala SDIT Attin Sumbar',
-  nama: 'Drs. H. Ahmad Fauzi, M.Pd',
+  nama: 'Yulmaidar, S.Pd',
 }
 
 export const DEFAULT_IDENTITAS_PETUGAS = {

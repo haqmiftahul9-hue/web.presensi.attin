@@ -26,7 +26,7 @@ console.log('✔ Helper data jenis izin & cuti OK')
 
 console.log('--- TEST 2: Signatories resolver ---')
 const kepsekSD = getNamaKepalaSekolah('sd')
-assert.equal(kepsekSD, 'Drs. H. Ahmad Fauzi, M.Pd')
+assert.equal(kepsekSD, 'Yulmaidar, S.Pd')
 const kepsekSMP = getNamaKepalaSekolah('smp')
 assert.equal(kepsekSMP, 'Dra. Hj. Nurhasanah, M.Pd')
 const kepsekSMA = getNamaKepalaSekolah('sma')
@@ -37,14 +37,14 @@ console.log('✔ Signatories resolver OK')
 
 console.log('--- TEST 3: Generate PDF Cuti Tahunan ---')
 const dummyStaff = {
-  id: 2,
-  name: 'Bustanul Abidin, S.Pd',
-  role: 'Guru Kelas 6 & Kurikulum',
+  id: 110,
+  name: 'Aprilia Sri Wayhuni, S.Pd',
+  role: 'Guru Kelas 6',
   unitId: 'sd',
-  bagian: 'Kurikulum SDIT',
-  tanggalMasuk: '2010-01-01',
-  kontak: '081234567891',
-  alamat: 'Jl. Cendekia No. 43, Cilandak',
+  bagian: 'Guru SDIT',
+  tanggalMasuk: '2018-07-01',
+  kontak: '081267001010',
+  alamat: 'Jl. Agus Salim No. 9, Pariaman',
 }
 
 const dummyUnit = {

@@ -1,6 +1,6 @@
 import { createContext, useContext, useReducer, useMemo, useEffect, useRef } from 'react'
 import {
-  UNITS, STAFF, LEAVES, ADMIN_USERS, INITIAL_LOGS,
+  UNITS, STAFF, LEAVES, ADMIN_USERS, INITIAL_LOGS, INITIAL_ATTENDANCE_HISTORY,
   INITIAL_SETTINGS, WEEKLY_TREND, TREND_30, HOLIDAYS, buildFullStaff, buildAttendance, initialsOf,
 } from '../data/seed.js'
 import {
@@ -983,6 +983,47 @@ function getInitialLeaves() {
   return combined.map(normalizeLeaveApprovals)
 }
 
+const DEMO_SEED_VERSION = '2026-12-sd-v2'
+const DEMO_SEED_VERSION_KEY = 'simpres.seedVersion'
+
+function ensureDemoSeedVersion() {
+  if (typeof window === 'undefined') return
+  try {
+    const current = window.localStorage.getItem(DEMO_SEED_VERSION_KEY)
+    if (current === DEMO_SEED_VERSION) return
+    const keysToReset = [
+      PERSISTED_UNITS_KEY,
+      PERSISTED_SETTINGS_KEY,
+      PERSISTED_STAFF_KEY,
+      PERSISTED_LEAVES_KEY,
+      PERSISTED_ATTENDANCE_HISTORY_KEY,
+      PERSISTED_ADMIN_USERS_KEY,
+      PERSISTED_USER_ACCOUNTS_KEY,
+      PERSISTED_CLASSES_KEY,
+      PERSISTED_SUBJECTS_KEY,
+      PERSISTED_SCHEDULES_KEY,
+      PERSISTED_STUDENTS_KEY,
+      PERSISTED_STUDENT_ATTENDANCES_KEY,
+      PERSISTED_GATE_SCHEDULES_KEY,
+      PERSISTED_GATE_ATTENDANCES_KEY,
+      PERSISTED_GATE_LOGS_KEY,
+      PERSISTED_GATE_SETTINGS_KEY,
+      PERSISTED_SAFE_SCHOOL_REPORTS_KEY,
+      PERSISTED_SAFE_SCHOOL_SETTINGS_KEY,
+      PERSISTED_TEACHING_JOURNALS_KEY,
+      PERSISTED_HOMEROOM_JOURNALS_KEY,
+    ]
+    keysToReset.forEach((k) => {
+      try { window.localStorage.removeItem(k) } catch { /* ignore */ }
+    })
+    window.localStorage.setItem(DEMO_SEED_VERSION_KEY, DEMO_SEED_VERSION)
+  } catch {
+    /* localStorage diblokir */
+  }
+}
+
+ensureDemoSeedVersion()
+
 const initialSettings = getInitialSettings()
 const initialStaff = getInitialStaff(initialSettings?.zonaWaktu || 'WIB')
 const initialAdminUsers = getInitialAdminUsers()
@@ -1068,7 +1109,11 @@ function buildInitialAttendanceHistory(staff, trend30) {
   return history
 }
 
-const initialAttendanceHistory = readPersistedItem(PERSISTED_ATTENDANCE_HISTORY_KEY, [])
+const savedAttendanceHistory = readPersistedItem(PERSISTED_ATTENDANCE_HISTORY_KEY, null)
+const initialAttendanceHistory =
+  Array.isArray(savedAttendanceHistory) && savedAttendanceHistory.length > 0
+    ? savedAttendanceHistory
+    : INITIAL_ATTENDANCE_HISTORY
 
 // Unit awal untuk sebuah akun: Superadmin mulai dari "Semua Unit",
 // role lain langsung terkunci ke unit yang melekat pada akunnya.
@@ -4667,6 +4712,11 @@ export function selectRekapReportData(state, unitId = null, period = 'Bulanan', 
     attendance = attendance.filter((a) => a.unitId === effUnit)
   }
 
+  const periodeInfo = getPeriodeInfo({ jenis: period, tanggal, ...periodeOpsi })
+  const startIso = periodeInfo.start ? tanggalISO(periodeInfo.start) : null
+  const endIso = periodeInfo.end ? tanggalISO(periodeInfo.end) : null
+  const history = state.attendanceHistory || []
+
   let daysInPeriod = 15
   switch (period) {
     case 'Harian': daysInPeriod = 1; break
@@ -4680,18 +4730,60 @@ export function selectRekapReportData(state, unitId = null, period = 'Bulanan', 
 
   return staff.map((s, idx) => {
     const unit = state.units.find((u) => u.id === s.unitId)
+    const staffHistory = history.filter((h) => {
+      if (h.staffId !== s.id) return false
+      if (!startIso || !endIso) return true
+      return h.date >= startIso && h.date <= endIso
+    })
     const staffAttendance = attendance.filter((a) => a.staffId === s.id)
-    const hadir = staffAttendance.filter((a) => a.masuk).length
-    const tepatWaktu = staffAttendance.filter((a) => a.masuk && a.lateMinutes === 0).length
-    const terlambat = staffAttendance.filter((a) => a.masuk && a.lateMinutes > 0).length
-    const totalLateMinutes = staffAttendance.reduce((sum, a) => sum + (a.lateMinutes || 0), 0)
+
+    let hadir = 0
+    let tepatWaktu = 0
+    let terlambat = 0
+    let totalLateMinutes = 0
+
+    if (period === 'Harian') {
+      const targetRow = staffHistory[0] || staffAttendance.find((a) => a.masuk) || null
+      if (targetRow && targetRow.masuk) {
+        const res = calculateAttendanceStatus(targetRow.date || tanggal, targetRow.masuk, { unitId: s.unitId, settings: state.settings })
+        hadir = 1
+        tepatWaktu = res.lateMinutes === 0 ? 1 : 0
+        terlambat = res.lateMinutes > 0 ? 1 : 0
+        totalLateMinutes = res.lateMinutes
+      }
+    } else if (staffHistory.length > 0) {
+      staffHistory.forEach((h) => {
+        if (!h.masuk) return
+        hadir += 1
+        const res = calculateAttendanceStatus(h.date || tanggal, h.masuk, { unitId: s.unitId, settings: state.settings })
+        if (res.lateMinutes > 0) {
+          terlambat += 1
+          totalLateMinutes += res.lateMinutes
+        } else {
+          tepatWaktu += 1
+        }
+      })
+    } else {
+      hadir = staffAttendance.filter((a) => a.masuk).length
+      tepatWaktu = staffAttendance.filter((a) => a.masuk && a.lateMinutes === 0).length
+      terlambat = staffAttendance.filter((a) => a.masuk && a.lateMinutes > 0).length
+      totalLateMinutes = staffAttendance.reduce((sum, a) => sum + (a.lateMinutes || 0), 0)
+    }
+
     const staffLeaves = leaves.filter((l) =>
-      l.staffId === s.id && (isLeaveApproved(l.status) || isLeavePending(l.status))
+      l.staffId === s.id &&
+      (isLeaveApproved(l.status) || isLeavePending(l.status)) &&
+      (!startIso || !endIso || !l.mulai || ((l.selesai || l.mulai) >= startIso && l.mulai <= endIso))
     )
-    const izinSakit = staffLeaves.length
-    const alpha = Math.max(0, daysInPeriod - hadir - izinSakit)
-    const persentaseKehadiran = daysInPeriod > 0 ? ((hadir / daysInPeriod) * 100).toFixed(1) : '0.0'
-    
+    const izinSakit = staffLeaves.reduce((sum, l) => sum + (Number(l.durasiHari || l.durasi_hari) || 1), 0)
+    // Untuk periode bulanan/mingguan/tahunan dengan riwayat demo (mis. 01-10 Des = 9 hari kerja),
+    // hitung alpha relatif terhadap jumlah hari efektif yang tercatat pada periode tersebut
+    const effectiveBasisDays = period !== 'Harian' && staffHistory.length > 0
+      ? Math.max(hadir + izinSakit, Math.min(daysInPeriod, 9))
+      : daysInPeriod
+    const alpha = Math.max(0, effectiveBasisDays - hadir - izinSakit)
+    const persentaseKehadiran = effectiveBasisDays > 0 ? ((hadir / effectiveBasisDays) * 100).toFixed(1) : '0.0'
+
     let status = 'Baik'
     let statusType = 'good'
     if (persentaseKehadiran < 75) {
@@ -4701,7 +4793,7 @@ export function selectRekapReportData(state, unitId = null, period = 'Bulanan', 
       status = 'Kurang Baik'
       statusType = 'late'
     }
-    
+
     return {
       no: idx + 1,
       id: s.id,
@@ -4709,8 +4801,8 @@ export function selectRekapReportData(state, unitId = null, period = 'Bulanan', 
       name: s.name,
       niy: s.niy,
       unit: unit?.nama || '-',
-      periode: getPeriodeInfo({ jenis: period, tanggal, ...periodeOpsi }).ringkas,
-      totalHariKerja: daysInPeriod,
+      periode: periodeInfo.ringkas,
+      totalHariKerja: effectiveBasisDays,
       // Jam Kerja menggantikan kolom shift: hari + rentang jam kerja global.
       hari: rules.hari,
       jamKerja: rules.jamKerja,

@@ -898,35 +898,47 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.staff (id, niy, name, role, unit_id, status, status_pegawai, pendidikan_asal, pend_terakhir, jurusan, gelar, kontak, email)
 VALUES
   (1, '049005069', 'Erianto, S.Ag, M.Pd.I', 'Guru PAI', 'smp', 'Aktif', 'Guru Tetap Yayasan', 'UIN Imam Bonjol', 'S2', 'Pendidikan Agama Islam', 'S.Ag, M.Pd.I', '081234567890', 'erianto@simpres.sch.id'),
-  (2, '049097021', 'Bustanul Abidin, S.Pd', 'Guru Kelas 6 & Kurikulum', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081234567891', 'bustanul@simpres.sch.id'),
-  (3, '049098034', 'Sulasmi, S.Pd', 'Guru Kelas 3 • Tahfidz', 'sd', 'Aktif', 'Guru Kontrak', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081234567892', 'sulasmi@simpres.sch.id'),
-  (4, '049001054', 'Wisna Yunita, S.Pd', 'Guru Kelas 1 • Tematik', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081234567893', 'wisna@simpres.sch.id'),
   (5, '029011052', 'Irmawati, S.Pd', 'Guru Sentra', 'tk', 'Aktif', 'Guru Magang', 'Universitas Negeri Padang', 'S1', 'PAUD', 'S.Pd', '081234567894', 'irmawati@simpres.sch.id'),
   (6, '029012056', 'Risa Fadillah, S.Pd', 'Guru Biologi & Laboran', 'sma', 'Nonaktif', 'Guru Kontrak', 'Universitas Andalas', 'S1', 'Biologi', 'S.Pd', '081234567895', 'risa@simpres.sch.id'),
-  (7, '049033108', 'Hendra Kurniawan, S.Pd.I', 'Guru Agama', 'sd', 'Aktif', 'Guru Magang', 'UIN Imam Bonjol', 'S1', 'Pendidikan Agama Islam', 'S.Pd.I', '081234567896', 'hendra@simpres.sch.id'),
   (8, '049023183', 'Silvana Monica, S.Ak', 'Staf Administrasi', 'sma', 'Aktif', 'Pegawai Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'Akuntansi', 'S.Ak', '081234567897', 'silvana@simpres.sch.id'),
-  (9, '029045122', 'Rizal Ramli, S.Pd.I', 'Guru PAI', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'UIN Imam Bonjol', 'S1', 'Pendidikan Agama Islam', 'S.Pd.I', '081234567898', 'rizal.r@sd.rj.sch.id')
+  (101, '021717001', 'Yulmaidar, S.Pd', 'Kepala Sekolah', 'sd', 'Aktif', 'Pegawai Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081267001001', 'yulmaidar@sdit.attinsumbar.sch.id'),
+  (102, '021719002', 'Mega Puspa Rina, S.Pd', 'Pegawai TU', 'sd', 'Aktif', 'Pegawai Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'Administrasi Pendidikan', 'S.Pd', '081267001002', 'mega.puspa@sdit.attinsumbar.sch.id'),
+  (103, '021722003', 'Gea Ovitriyani, S.Pd', 'Pegawai TU', 'sd', 'Aktif', 'Pegawai Kontrak', 'Universitas Bung Hatta', 'S1', 'Pendidikan Ekonomi', 'S.Pd', '081267001003', 'gea.ovitriyani@sdit.attinsumbar.sch.id'),
+  (104, '021720004', 'Elisa Pitriani, S.Pd', 'Operator/Pegawai', 'sd', 'Aktif', 'Pegawai Tetap Yayasan', 'STKIP PGRI Sumatera Barat', 'S1', 'Pendidikan Informatika', 'S.Pd', '081267001004', 'elisa.pitriani@sdit.attinsumbar.sch.id'),
+  (105, '021719005', 'Safira Martin, S.Pd', 'Guru Kelas 1', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081267001005', 'safira.martin@sdit.attinsumbar.sch.id'),
+  (106, '021720006', 'Yesi Dania, S.Pd', 'Guru Kelas 2', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081267001006', 'yesi.dania@sdit.attinsumbar.sch.id'),
+  (107, '021721007', 'Silfha Al Jannah, S.Pd', 'Guru Kelas 3', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'UIN Imam Bonjol Padang', 'S1', 'PGMI', 'S.Pd', '081267001007', 'silfha.jannah@sdit.attinsumbar.sch.id'),
+  (108, '021723008', 'Rahayu Nuraisyah, S.Pd', 'Guru Kelas 4', 'sd', 'Aktif', 'Guru Kontrak', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd', '081267001008', 'rahayu.nuraisyah@sdit.attinsumbar.sch.id'),
+  (109, '021720009', 'Rima Melati, S.Pd', 'Guru Kelas 5', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Bung Hatta', 'S1', 'PGSD', 'S.Pd', '081267001009', 'rima.melati@sdit.attinsumbar.sch.id'),
+  (110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', 'Guru Kelas 6', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'Pendidikan Matematika', 'S.Pd', '081267001010', 'aprilia.wayhuni@sdit.attinsumbar.sch.id'),
+  (111, '021722011', 'Nova Putri Ayu, S.Pd', 'Guru Tematik & Literasi', 'sd', 'Aktif', 'Guru Kontrak', 'STKIP PGRI Sumatera Barat', 'S1', 'Pendidikan Bahasa Indonesia', 'S.Pd', '081267001011', 'nova.putri@sdit.attinsumbar.sch.id'),
+  (112, '021723012', 'Bella Shantika, S.Pd', 'Guru Bahasa Inggris', 'sd', 'Aktif', 'Guru Kontrak', 'Universitas Negeri Padang', 'S1', 'Pendidikan Bahasa Inggris', 'S.Pd', '081267001012', 'bella.shantika@sdit.attinsumbar.sch.id'),
+  (113, '021718013', 'Nasrul, S.Pd.I.Gr', 'Guru PAI', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'UIN Imam Bonjol Padang', 'S1', 'Pendidikan Agama Islam', 'S.Pd.I.Gr', '081267001013', 'nasrul@sdit.attinsumbar.sch.id'),
+  (114, '021721014', 'Reni Defrianti, S.Pd', 'Guru Tahfidz', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'UIN Imam Bonjol Padang', 'S1', 'Ilmu Al-Quran & Tafsir', 'S.Pd', '081267001014', 'reni.defrianti@sdit.attinsumbar.sch.id'),
+  (115, '021719015', 'Diana Mardatillah, S.Pd.GSD', 'Guru Kelas', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PGSD', 'S.Pd.GSD', '081267001015', 'diana.mardatillah@sdit.attinsumbar.sch.id'),
+  (116, '021720016', 'Budi Prabowo, S.Pd.Gr', 'Guru PJOK', 'sd', 'Aktif', 'Guru Tetap Yayasan', 'Universitas Negeri Padang', 'S1', 'PJOK', 'S.Pd.Gr', '081267001016', 'budi.prabowo@sdit.attinsumbar.sch.id'),
+  (117, '021725017', 'Shinta Harzona, S.Pd', 'Guru Seni Budaya', 'sd', 'Aktif', 'Guru Magang', 'Universitas Negeri Padang', 'S1', 'Pendidikan Seni Rupa', 'S.Pd', '081267001017', 'shinta.harzona@sdit.attinsumbar.sch.id'),
+  (118, '021725018', 'Tazkia Febrina, S.Pd', 'Guru Tahfidz & Kelas', 'sd', 'Aktif', 'Guru Magang', 'UIN Imam Bonjol Padang', 'S1', 'PAI', 'S.Pd', '081267001018', 'tazkia.febrina@sdit.attinsumbar.sch.id')
 ON CONFLICT (id) DO NOTHING;
 
 -- 17.5 Data Contoh Cuti & Izin
 INSERT INTO public.leaves (id, staff_id, unit_id, jenis, tanggal_mulai, tanggal_selesai, durasi_hari, periode, alasan, status)
 VALUES
-  (1, 4, 'sd', 'Sakit', '2026-09-16', '2026-09-18', 3, '16-18 Sep 2026', 'Demam dan flu berat atas anjuran dokter', 'Menunggu'),
-  (2, 7, 'sd', 'Izin Pribadi', '2026-09-15', '2026-09-15', 1, '15 Sep 2026', 'Menghadiri acara pernikahan keluarga di kampung', 'Menunggu'),
-  (3, 6, 'sma', 'Cuti Penting', '2026-09-18', '2026-09-25', 6, '18-25 Sep 2026', 'Urusan keluarga penting di luar kota', 'Menunggu'),
-  (4, 3, 'sd', 'Sakit', '2026-09-08', '2026-09-09', 2, '08-09 Sep 2026', 'Istirahat pasca rawat inap', 'Disetujui'),
-  (5, 8, 'sma', 'Sakit', '2026-09-08', '2026-09-09', 2, '08-09 Sep 2026', 'Pemeriksaan kesehatan rumah sakit', 'Disetujui'),
-  (6, 2, 'sd', 'Izin Pribadi', '2026-09-02', '2026-09-02', 1, '02 Sep 2026', 'Keperluan administrasi kependudukan', 'Ditolak')
+  (1, 108, 'sd', 'Cuti Sakit', '2026-12-03', '2026-12-04', 2, '03 Des 2026 - 04 Des 2026', 'Demam tinggi dan radang tenggorokan, anjuran istirahat dokter', 'Disetujui'),
+  (2, 103, 'sd', 'Izin Pribadi', '2026-12-08', '2026-12-08', 1, '08 Des 2026', 'Mengurus administrasi kependudukan keluarga', 'Disetujui'),
+  (3, 112, 'sd', 'Cuti Tahunan', '2026-12-14', '2026-12-15', 2, '14 Des 2026 - 15 Des 2026', 'Keperluan keluarga penting ke luar kota', 'Menunggu Superadmin'),
+  (4, 113, 'sd', 'Izin Dinas', '2026-12-15', '2026-12-15', 1, '15 Des 2026', 'Mengikuti Workshop Kurikulum Merdeka KKG PAI', 'Menunggu Kepsek'),
+  (5, 107, 'sd', 'Cuti Menikah', '2026-12-02', '2026-12-04', 3, '02 Des 2026 - 04 Des 2026', 'Pernikahan sepupu keluarga di luar kota', 'Ditolak')
 ON CONFLICT (id) DO NOTHING;
 
 -- 17.6 Data Contoh Log Aktivitas
 INSERT INTO public.activity_logs (id, actor, role, action, target, desc_text, ip_address, unit_id, created_at)
 VALUES
-  (1, 'Bambang Hidayat', 'Superadmin', 'Ubah', 'Unit • SDIT Attin Sumbar', 'Radius geofence 50m → 75m', '103.144.12.8', 'sd', now() - interval '2 days'),
-  (2, 'Bustanul Abidin', 'Admin SD', 'Tambah', 'Pegawai • Erianto', 'Tambah NIY 049005069 Guru PAI', '103.144.12.10', 'sd', now() - interval '2 days 3 hours'),
-  (3, 'Superadmin Pusat', 'Superadmin', 'Reset Password', 'Akun • Hendra Kurniawan', 'Reset & kirim kredensial via WA', '103.144.12.8', 'sd', now() - interval '3 days'),
-  (4, 'Reki Gusman', 'Admin SMP', 'Ubah', 'Cuti • Wisna Yunita', 'Setujui izin sakit 3 hari', '103.144.12.14', 'sd', now() - interval '3 days 6 hours'),
-  (5, 'Bambang Hidayat', 'Superadmin', 'Login', 'Sesi • Console', 'Login 103.144.12.8 (Chrome Windows)', '103.144.12.8', NULL, now() - interval '4 days')
+  (1, 'Yulmaidar, S.Pd', 'Kepala Sekolah', 'Setujui Tahap 1', 'Cuti • Bella Shantika, S.Pd', 'Persetujuan tahap 1 Cuti Tahunan 14–15 Des 2026', '103.144.12.8', 'sd', now() - interval '1 days'),
+  (2, 'Elisa Pitriani, S.Pd', 'Admin Unit', 'Sinkron', 'Data Pegawai • SDIT Attin Sumbar', 'Pembaruan data 18 guru, pegawai TU, dan kepala sekolah SD', '103.144.12.10', 'sd', now() - interval '2 days'),
+  (3, 'Bambang Hidayat, S.Kom', 'Superadmin', 'Setujui', 'Izin • Gea Ovitriyani, S.Pd', 'Setujui izin pribadi tanggal 08 Des 2026', '103.144.12.8', 'sd', now() - interval '3 days'),
+  (4, 'Bambang Hidayat, S.Kom', 'Superadmin', 'Setujui', 'Sakit • Rahayu Nuraisyah, S.Pd', 'Verifikasi surat dokter & setujui cuti sakit 2 hari', '103.144.12.14', 'sd', now() - interval '5 days'),
+  (5, 'Yulmaidar, S.Pd', 'Kepala Sekolah', 'Tolak', 'Cuti • Silfha Al Jannah, S.Pd', 'Penolakan cuti menikah untuk keluarga sesuai SK Yayasan', '103.144.12.8', 'sd', now() - interval '7 days')
 ON CONFLICT (id) DO NOTHING;
 
 -- Sinkronisasi Sequence ID
@@ -2244,10 +2256,10 @@ FROM anon;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.classes) THEN
     INSERT INTO public.classes (id, unit_id, name, grade_level, academic_year, homeroom_teacher_id, homeroom_teacher_niy, homeroom_teacher_name, room_name, capacity, is_active) VALUES
-    ('921fada1-5826-5217-b262-3ca34c923654', 'sd', '6A Al-Fatih', '6', '2026/2027', 2, '049097021', 'Bustanul Abidin, S.Pd', 'Gedung A Lt. 2', 28, true),
-    ('5e170d00-ad64-5b78-8e3c-e6e6d706d595', 'sd', '3A Al-Kautsar', '3', '2026/2027', 3, '049098034', 'Sulasmi, S.Pd', 'Gedung A Lt. 1', 28, true),
-    ('9212e1ae-f6b6-5896-8c03-96c456e89393', 'sd', '1A Ar-Rahman', '1', '2026/2027', 4, '049001054', 'Wisna Yunita, S.Pd', 'Gedung B Lt. 1', 26, true),
-    ('7a14fa7d-77d9-50a3-9a76-32170c2f80d8', 'sd', '2A Al-Ikhlas', '2', '2026/2027', 10, '029056134', 'Dewi Sartika, S.Pd', 'Gedung B Lt. 2', 28, true),
+    ('921fada1-5826-5217-b262-3ca34c923654', 'sd', '6A Al-Fatih', '6', '2026/2027', 110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', 'Gedung A Lt. 2', 28, true),
+    ('5e170d00-ad64-5b78-8e3c-e6e6d706d595', 'sd', '3A Al-Kautsar', '3', '2026/2027', 107, '021721007', 'Silfha Al Jannah, S.Pd', 'Gedung A Lt. 1', 28, true),
+    ('9212e1ae-f6b6-5896-8c03-96c456e89393', 'sd', '1A Ar-Rahman', '1', '2026/2027', 105, '021719005', 'Safira Martin, S.Pd', 'Gedung B Lt. 1', 26, true),
+    ('7a14fa7d-77d9-50a3-9a76-32170c2f80d8', 'sd', '2A Al-Ikhlas', '2', '2026/2027', 106, '021720006', 'Yesi Dania, S.Pd', 'Gedung B Lt. 2', 28, true),
     ('5ba2af01-da59-523a-b884-aa088c2b3b0e', 'smp', 'VII-A Ibnu Sina', '7', '2026/2027', 1, '049005069', 'Erianto, S.Ag, M.Pd.I', 'Gedung SMP Lt. 1', 30, true),
     ('364a01a3-4505-587f-b96a-224353559952', 'tk', 'TK-B Sentra Persiapan', 'TK-B', '2026/2027', 5, '029011052', 'Irmawati, S.Pd', 'Ruang Sentra 1', 20, true)
     ON CONFLICT DO NOTHING;
@@ -2260,7 +2272,7 @@ DO $$ BEGIN
     ('59d6f6ec-f939-5a3f-aacf-c9adef174457', 'sd', 'MTK-SD', 'Matematika', 'SDIT Kelas 1-6', 'Berhitung, logika matematika dasar, dan pemecahan masalah.', true),
     ('6158ffe0-e7a4-52c9-900c-4fc3040ee31b', 'sd', 'PAI-SD', 'Pendidikan Agama Islam & Budi Pekerti', 'SDIT Kelas 1-6', 'Aqidah, akhlak, fiqih ibadah, dan pembiasaan adab Islami.', true),
     ('bc0d3624-1159-5867-af34-4225e4da9cff', 'sd', 'THF-SD', 'Tahfidz Al-Quran', 'SDIT Kelas 1-6', 'Hafalan Al-Quran juz 29-30 dan perbaikan bacaan (tahsin).', true),
-    ('bc04e75f-713a-520c-a548-5cf2a1398170', 'sd', 'TMT-SD', 'Tematik Terpadu', 'SDIT Kelas 1-3', 'Pembelajaran terpadu Bahasa Indonesia, PPKn, dan IPAS dasar.', true),
+    ('bc04e75f-713a-520c-a548-5cf2a1398170', 'sd', 'TMT-SD', 'Tematik Terpadu', 'SDIT Kelas 1-6', 'Pembelajaran terpadu Bahasa Indonesia, PPKn, dan IPAS dasar.', true),
     ('a0a229e3-4dd1-508e-a831-4ba9d3feabd6', 'smp', 'PAI-SMP', 'Pendidikan Agama Islam', 'SMPIT Kelas 7-9', 'Pendalaman syariah, sirah nabawiyah, dan akhlak remaja.', true),
     ('4392856f-51db-5970-a319-769a48f1f404', 'tk', 'STR-TK', 'Sentra Persiapan & Ibadah', 'TKIT', 'Pengembangan motorik, keaksaraan awal, dan pembiasaan doa harian.', true)
     ON CONFLICT DO NOTHING;
@@ -2270,12 +2282,12 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.class_schedules) THEN
     INSERT INTO public.class_schedules (id, unit_id, class_id, subject_id, teacher_id, teacher_niy, teacher_name, day_of_week, day_name, start_time, end_time, academic_year, notes) VALUES
-    ('189d8ce1-d80b-5fcb-ba5d-79a2c1ddfca6', 'sd', '921fada1-5826-5217-b262-3ca34c923654', '59d6f6ec-f939-5a3f-aacf-c9adef174457', 2, '049097021', 'Bustanul Abidin, S.Pd', 1, 'Senin', '07:30', '09:00', '2026/2027', 'Matematika kelas 6A'),
-    ('159d8828-521f-5560-a2a1-804d9a091177', 'sd', '921fada1-5826-5217-b262-3ca34c923654', '6158ffe0-e7a4-52c9-900c-4fc3040ee31b', 7, '049033108', 'Hendra Kurniawan, S.Pd.I', 1, 'Senin', '09:30', '11:00', '2026/2027', NULL),
-    ('169d89bb-e3e2-54a1-8999-0b7872342648', 'sd', '5e170d00-ad64-5b78-8e3c-e6e6d706d595', 'bc0d3624-1159-5867-af34-4225e4da9cff', 3, '049098034', 'Sulasmi, S.Pd', 2, 'Selasa', '07:30', '09:00', '2026/2027', 'Setoran hafalan juz 30'),
-    ('1b9d919a-5df6-5a36-9f7d-22cb89069491', 'sd', '5e170d00-ad64-5b78-8e3c-e6e6d706d595', '59d6f6ec-f939-5a3f-aacf-c9adef174457', 2, '049097021', 'Bustanul Abidin, S.Pd', 3, 'Rabu', '08:00', '09:30', '2026/2027', NULL),
-    ('1c9d932d-efba-5977-8674-adf66131a962', 'sd', '9212e1ae-f6b6-5896-8c03-96c456e89393', 'bc04e75f-713a-520c-a548-5cf2a1398170', 4, '049001054', 'Wisna Yunita, S.Pd', 4, 'Kamis', '07:30', '09:30', '2026/2027', NULL),
-    ('199d8e74-69ce-5f0c-9415-1ea1395cbe33', 'sd', '5e170d00-ad64-5b78-8e3c-e6e6d706d595', '6158ffe0-e7a4-52c9-900c-4fc3040ee31b', 9, '029045122', 'Rizal Ramli, S.Pd.I', 5, 'Jumat', '07:30', '09:00', '2026/2027', NULL),
+    ('189d8ce1-d80b-5fcb-ba5d-79a2c1ddfca6', 'sd', '921fada1-5826-5217-b262-3ca34c923654', '59d6f6ec-f939-5a3f-aacf-c9adef174457', 110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', 1, 'Senin', '07:30', '09:00', '2026/2027', 'Matematika kelas 6A'),
+    ('159d8828-521f-5560-a2a1-804d9a091177', 'sd', '921fada1-5826-5217-b262-3ca34c923654', '6158ffe0-e7a4-52c9-900c-4fc3040ee31b', 113, '021718013', 'Nasrul, S.Pd.I.Gr', 1, 'Senin', '09:30', '11:00', '2026/2027', NULL),
+    ('169d89bb-e3e2-54a1-8999-0b7872342648', 'sd', '5e170d00-ad64-5b78-8e3c-e6e6d706d595', 'bc0d3624-1159-5867-af34-4225e4da9cff', 107, '021721007', 'Silfha Al Jannah, S.Pd', 2, 'Selasa', '07:30', '09:00', '2026/2027', 'Setoran hafalan juz 30'),
+    ('1b9d919a-5df6-5a36-9f7d-22cb89069491', 'sd', '5e170d00-ad64-5b78-8e3c-e6e6d706d595', '59d6f6ec-f939-5a3f-aacf-c9adef174457', 110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', 3, 'Rabu', '08:00', '09:30', '2026/2027', NULL),
+    ('1c9d932d-efba-5977-8674-adf66131a962', 'sd', '9212e1ae-f6b6-5896-8c03-96c456e89393', 'bc04e75f-713a-520c-a548-5cf2a1398170', 105, '021719005', 'Safira Martin, S.Pd', 1, 'Senin', '07:30', '09:30', '2026/2027', NULL),
+    ('199d8e74-69ce-5f0c-9415-1ea1395cbe33', 'sd', '5e170d00-ad64-5b78-8e3c-e6e6d706d595', '6158ffe0-e7a4-52c9-900c-4fc3040ee31b', 113, '021718013', 'Nasrul, S.Pd.I.Gr', 5, 'Jumat', '07:30', '09:00', '2026/2027', NULL),
     ('9d36f58a-b390-5e0e-8301-fd60dc96f0fb', 'smp', '5ba2af01-da59-523a-b884-aa088c2b3b0e', 'a0a229e3-4dd1-508e-a831-4ba9d3feabd6', 1, '049005069', 'Erianto, S.Ag, M.Pd.I', 1, 'Senin', '08:00', '09:30', '2026/2027', NULL),
     ('56ebf00f-fef6-5a7f-b682-55d681e72398', 'tk', '364a01a3-4505-587f-b96a-224353559952', '4392856f-51db-5970-a319-769a48f1f404', 5, '029011052', 'Irmawati, S.Pd', 2, 'Selasa', '08:00', '10:00', '2026/2027', NULL)
     ON CONFLICT DO NOTHING;
@@ -2303,9 +2315,9 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.student_attendances) THEN
     INSERT INTO public.student_attendances (id, unit_id, student_id, class_id, attendance_mode, schedule_id, subject_id, attendance_date, status, notes, recorded_by_staff_id, recorded_by_name, attendance_key) VALUES
-    ('009bf297-0391-5a28-8e0d-fb4a2db289c8', 'sd', '952013ea-6c60-5d4c-a2fb-53060f368d7b', '921fada1-5826-5217-b262-3ca34c923654', 'homeroom_daily', NULL, NULL, '2026-12-07', 'Hadir', NULL, 2, 'Bustanul Abidin, S.Pd', 'homeroom_daily:952013ea-6c60-5d4c-a2fb-53060f368d7b:-:2026-12-07'),
-    ('019bf42a-897c-5493-89a6-74b5a5314b55', 'sd', '94201257-fe23-5c8d-853c-b1f1370b78aa', '921fada1-5826-5217-b262-3ca34c923654', 'homeroom_daily', NULL, NULL, '2026-12-07', 'Hadir', NULL, 2, 'Bustanul Abidin, S.Pd', 'homeroom_daily:94201257-fe23-5c8d-853c-b1f1370b78aa:-:2026-12-07'),
-    ('029bf5bd-f7b9-5552-9d49-8d207d5c6026', 'sd', '932010c4-7837-5222-98df-ca5c5ee063d9', '921fada1-5826-5217-b262-3ca34c923654', 'homeroom_daily', NULL, NULL, '2026-12-07', 'Sakit', 'Demam ringan, konfirmasi orang tua via WA', 2, 'Bustanul Abidin, S.Pd', 'homeroom_daily:932010c4-7837-5222-98df-ca5c5ee063d9:-:2026-12-07')
+    ('009bf297-0391-5a28-8e0d-fb4a2db289c8', 'sd', '952013ea-6c60-5d4c-a2fb-53060f368d7b', '921fada1-5826-5217-b262-3ca34c923654', 'homeroom_daily', NULL, NULL, '2026-12-07', 'Hadir', NULL, 110, 'Aprilia Sri Wayhuni, S.Pd', 'homeroom_daily:952013ea-6c60-5d4c-a2fb-53060f368d7b:-:2026-12-07'),
+    ('019bf42a-897c-5493-89a6-74b5a5314b55', 'sd', '94201257-fe23-5c8d-853c-b1f1370b78aa', '921fada1-5826-5217-b262-3ca34c923654', 'homeroom_daily', NULL, NULL, '2026-12-07', 'Hadir', NULL, 110, 'Aprilia Sri Wayhuni, S.Pd', 'homeroom_daily:94201257-fe23-5c8d-853c-b1f1370b78aa:-:2026-12-07'),
+    ('029bf5bd-f7b9-5552-9d49-8d207d5c6026', 'sd', '932010c4-7837-5222-98df-ca5c5ee063d9', '921fada1-5826-5217-b262-3ca34c923654', 'homeroom_daily', NULL, NULL, '2026-12-07', 'Sakit', 'Demam ringan, konfirmasi orang tua via WA', 110, 'Aprilia Sri Wayhuni, S.Pd', 'homeroom_daily:932010c4-7837-5222-98df-ca5c5ee063d9:-:2026-12-07')
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;
@@ -2313,14 +2325,14 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.gate_duty_schedules) THEN
     INSERT INTO public.gate_duty_schedules (id, unit_id, staff_id, staff_niy, staff_name, day_of_week, day_name, shift_name, start_time, end_time, is_active, notes) VALUES
-    ('4e572675-a81a-5767-b7a8-525b989ce454', 'sd', 2, '049097021', 'Bustanul Abidin, S.Pd', 1, 'Senin', 'Pagi', '06:30', '07:45', true, 'Penyambutan siswa gerbang utama'),
-    ('4b5721bc-2e06-51d2-8a9c-3a9c101ba5e1', 'sd', 7, '049033108', 'Hendra Kurniawan, S.Pd.I', 1, 'Senin', 'Pagi', '06:30', '07:45', true, 'Gerbang selatan'),
-    ('4c57234f-b3f2-5c3d-b6f9-2231e846bab2', 'sd', 3, '049098034', 'Sulasmi, S.Pd', 2, 'Selasa', 'Pagi', '06:30', '07:45', true, NULL),
-    ('49571e96-39dd-56a8-b1e2-6b72211e22c7', 'sd', 4, '049001054', 'Wisna Yunita, S.Pd', 3, 'Rabu', 'Pagi', '06:30', '07:45', true, NULL),
-    ('4a572029-bfc9-5113-9e3f-5307f9493798', 'sd', 9, '029045122', 'Rizal Ramli, S.Pd.I', 4, 'Kamis', 'Pagi', '06:30', '07:45', true, NULL),
-    ('47571b70-45b5-5b7e-a67a-674870c7f925', 'sd', 10, '029056134', 'Dewi Sartika, S.Pd', 5, 'Jumat', 'Pagi', '06:30', '07:45', true, NULL),
-    ('48571d03-cba1-55e9-92d7-4edd48f30df6', 'sd', 2, '049097021', 'Bustanul Abidin, S.Pd', 6, 'Sabtu', 'Pagi', '06:45', '07:45', true, NULL),
-    ('5557317a-518d-5054-b8eb-7b6e81ca760b', 'smp', 1, '049005069', 'Erianto, S.Ag, M.Pd.I', 1, 'Senin', 'Pagi', '06:30', '07:45', true, NULL)
+    ('4e572675-a81a-5767-b7a8-525b989ce454', 'sd', 116, '021720016', 'Budi Prabowo, S.Pd.Gr', 1, 'Senin', 'Pagi', '06:30', '07:15', true, 'Penyambutan siswa gerbang utama'),
+    ('4b5721bc-2e06-51d2-8a9c-3a9c101ba5e1', 'sd', 102, '021719002', 'Mega Puspa Rina, S.Pd', 1, 'Senin', 'Pagi', '06:30', '07:15', true, 'Gerbang selatan'),
+    ('4c57234f-b3f2-5c3d-b6f9-2231e846bab2', 'sd', 105, '021719005', 'Safira Martin, S.Pd', 2, 'Selasa', 'Pagi', '06:30', '07:15', true, NULL),
+    ('49571e96-39dd-56a8-b1e2-6b72211e22c7', 'sd', 106, '021720006', 'Yesi Dania, S.Pd', 3, 'Rabu', 'Pagi', '06:30', '07:15', true, NULL),
+    ('4a572029-bfc9-5113-9e3f-5307f9493798', 'sd', 113, '021718013', 'Nasrul, S.Pd.I.Gr', 4, 'Kamis', 'Pagi', '06:30', '07:15', true, NULL),
+    ('47571b70-45b5-5b7e-a67a-674870c7f925', 'sd', 109, '021720009', 'Rima Melati, S.Pd', 5, 'Jumat', 'Pagi', '06:30', '07:15', true, NULL),
+    ('48571d03-cba1-55e9-92d7-4edd48f30df6', 'sd', 110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', 6, 'Sabtu', 'Pagi', '06:30', '07:15', true, NULL),
+    ('5557317a-518d-5054-b8eb-7b6e81ca760b', 'smp', 1, '049005069', 'Erianto, S.Ag, M.Pd.I', 1, 'Senin', 'Pagi', '06:30', '07:15', true, NULL)
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;
@@ -2328,8 +2340,8 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.gate_duty_logs) THEN
     INSERT INTO public.gate_duty_logs (id, unit_id, duty_schedule_id, log_date, event_time, log_type, student_id, student_name, class_id, class_name, late_minutes, reason, follow_up, recorded_by_staff_id, recorded_by_name) VALUES
-    ('a51162e8-0b0e-5972-9119-5bf8cfae1e1d', 'sd', '4e572675-a81a-5767-b7a8-525b989ce454', '2026-12-07', '2026-12-07T07:22:00+07:00', 'Siswa Terlambat', '932010c4-7837-5222-98df-ca5c5ee063d9', 'Zaidan Hakim Pratama', '921fada1-5826-5217-b262-3ca34c923654', '6A Al-Fatih', 12, 'Ban kendaraan orang tua bocor di perjalanan', 'Sudah dicatat & diarahkan mengikuti baris masuk kelas', 2, 'Bustanul Abidin, S.Pd'),
-    ('a81167a1-8522-5f07-9d7f-35f7582f5c90', 'sd', '4e572675-a81a-5767-b7a8-525b989ce454', '2026-12-07', '2026-12-07T07:40:00+07:00', 'Kejadian Harian', NULL, NULL, NULL, NULL, 0, 'Arus antar jemput pagi berjalan tertib, gerbang ditutup pukul 07:40 WIB.', 'Kondusif', 2, 'Bustanul Abidin, S.Pd')
+    ('a51162e8-0b0e-5972-9119-5bf8cfae1e1d', 'sd', '4e572675-a81a-5767-b7a8-525b989ce454', '2026-12-07', '2026-12-07T07:12:00+07:00', 'Siswa Terlambat', '932010c4-7837-5222-98df-ca5c5ee063d9', 'Zaidan Hakim Pratama', '921fada1-5826-5217-b262-3ca34c923654', '6A Al-Fatih', 12, 'Ban kendaraan orang tua bocor di perjalanan', 'Sudah dicatat & diarahkan mengikuti baris masuk kelas', 116, 'Budi Prabowo, S.Pd.Gr'),
+    ('a81167a1-8522-5f07-9d7f-35f7582f5c90', 'sd', '4e572675-a81a-5767-b7a8-525b989ce454', '2026-12-07', '2026-12-07T07:15:00+07:00', 'Kejadian Harian', NULL, NULL, NULL, NULL, 0, 'Arus antar jemput pagi berjalan tertib hingga batas piket pukul 07:15 WIB.', 'Kondusif', 102, 'Mega Puspa Rina, S.Pd')
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;
@@ -2337,8 +2349,8 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.teaching_journals) THEN
     INSERT INTO public.teaching_journals (id, unit_id, teacher_id, teacher_niy, teacher_name, class_id, subject_id, schedule_id, journal_date, time_slot, is_substitute, replaced_teacher_id, replaced_teacher_name, execution_status, topic, activities_methods, learning_outcome, attendance_summary, notes_obstacles, photo_urls, supervision_note, note_author) VALUES
-    ('3985ac71-aaed-582f-b67a-d4d70aa4eae8', 'sd', 2, '049097021', 'Bustanul Abidin, S.Pd', '921fada1-5826-5217-b262-3ca34c923654', '59d6f6ec-f939-5a3f-aacf-c9adef174457', '189d8ce1-d80b-5fcb-ba5d-79a2c1ddfca6', '2026-12-05', '07:30 - 09:00', false, NULL, NULL, 'Terlaksana', 'Operasi Hitung Campuran Bilangan Bulat & Soal Cerita', 'Apersepsi kontekstual, diskusi kelompok 4 siswa, dan latihan 5 soal HOTS.', 'Tercapai', '{"hadir":2,"sakit":1,"izin":0,"alpa":0,"source":"manual","isAttendanceComplete":false}'::jsonb, '2 siswa masih perlu bimbingan perkalian bilangan negatif.', '[]'::jsonb, 'Rencana pembelajaran berjalan baik dan terstruktur.', NULL),
-    ('3685a7b8-30d9-529a-896e-bd188223ac75', 'sd', 7, '049033108', 'Hendra Kurniawan, S.Pd.I', '921fada1-5826-5217-b262-3ca34c923654', '6158ffe0-e7a4-52c9-900c-4fc3040ee31b', '159d8828-521f-5560-a2a1-804d9a091177', '2026-12-07', '09:30 - 11:00', false, NULL, NULL, 'Terlaksana', 'Adab Menghormati Orang Tua dan Guru (QS. Luqman: 14)', 'Tadarus bersama, kisah teladan sahabat, dan refleksi sikap harian.', 'Tercapai', '{"hadir":3,"sakit":0,"izin":0,"alpa":0,"source":"manual","isAttendanceComplete":false}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)
+    ('3985ac71-aaed-582f-b67a-d4d70aa4eae8', 'sd', 110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', '921fada1-5826-5217-b262-3ca34c923654', '59d6f6ec-f939-5a3f-aacf-c9adef174457', '189d8ce1-d80b-5fcb-ba5d-79a2c1ddfca6', '2026-12-07', '07:30 - 09:00', false, NULL, NULL, 'Terlaksana', 'Operasi Hitung Campuran Bilangan Bulat & Soal Cerita', 'Apersepsi kontekstual, diskusi kelompok 4 siswa, dan latihan 5 soal HOTS.', 'Tercapai', '{"hadir":2,"sakit":1,"izin":0,"alpa":0,"source":"auto","isAttendanceComplete":true}'::jsonb, NULL, '[]'::jsonb, 'Pelaksanaan pembelajaran tertib, metode variatif dan siswa aktif.', 'Yulmaidar, S.Pd'),
+    ('3685a7b8-30d9-529a-896e-bd188223ac75', 'sd', 113, '021718013', 'Nasrul, S.Pd.I.Gr', '921fada1-5826-5217-b262-3ca34c923654', '6158ffe0-e7a4-52c9-900c-4fc3040ee31b', '159d8828-521f-5560-a2a1-804d9a091177', '2026-12-07', '09:30 - 11:00', false, NULL, NULL, 'Terlaksana', 'Adab Menghormati Orang Tua dan Guru (QS. Luqman: 14)', 'Tadarus bersama, kisah teladan sahabat, dan refleksi sikap harian.', 'Tercapai', '{"hadir":2,"sakit":1,"izin":0,"alpa":0,"source":"auto","isAttendanceComplete":true}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;
@@ -2346,7 +2358,7 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.homeroom_journals) THEN
     INSERT INTO public.homeroom_journals (id, unit_id, homeroom_teacher_id, homeroom_teacher_niy, homeroom_teacher_name, class_id, journal_date, habituation_items, additional_habituation, class_condition, attendance_summary, photo_urls, supervision_note, note_author) VALUES
-    ('588cb84d-cb32-52e3-80a6-7bbb1ba6694c', 'sd', 2, '049097021', 'Bustanul Abidin, S.Pd', '921fada1-5826-5217-b262-3ca34c923654', '2026-12-07', '["Apel / Doa Pagi","Kebersihan & Kerapian Kelas","Literasi / Pembiasaan Ibadah","Pengecekan Atribut / Seragam"]'::jsonb, 'Murojaah Surah Al-Mulk ayat 1-15 bersama sebelum jam pertama.', 'Suasana kelas kondusif, piket kebersihan pagi sudah tuntas sebelum bel masuk.', '{"hadir":2,"sakit":1,"izin":0,"alpa":0,"totalActive":3,"source":"auto","isAttendanceComplete":true}'::jsonb, '[]'::jsonb, NULL, NULL)
+    ('588cb84d-cb32-52e3-80a6-7bbb1ba6694c', 'sd', 110, '021718010', 'Aprilia Sri Wayhuni, S.Pd', '921fada1-5826-5217-b262-3ca34c923654', '2026-12-07', '["Apel / Doa Pagi","Kebersihan & Kerapian Kelas","Literasi / Pembiasaan Ibadah","Pengecekan Atribut / Seragam"]'::jsonb, 'Murojaah Surah Al-Mulk ayat 1-15 bersama sebelum jam pertama.', 'Suasana kelas kondusif, piket kebersihan pagi sudah tuntas sebelum bel masuk.', '{"hadir":2,"sakit":1,"izin":0,"alpa":0,"totalActive":3,"source":"auto","isAttendanceComplete":true}'::jsonb, '[]'::jsonb, 'Pembiasaan pagi berjalan disiplin dan catatan siswa tertata baik.', 'Yulmaidar, S.Pd')
     ON CONFLICT DO NOTHING;
   END IF;
 END $$;

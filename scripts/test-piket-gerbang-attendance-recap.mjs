@@ -69,19 +69,19 @@ await test('1. Wakil Kepala Sekolah berwenang kelola piket & rekap tanpa membuka
   // Guru biasa yang ditunjuk di gateDutySettings.vicePrincipalStaffIds juga mendapat akses kelola piket
   const stateKepsek = {
     ...initialState,
-    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', staffId: 12, name: 'Kepsek SD' },
+    currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', staffId: 101, name: 'Yulmaidar, S.Pd' },
   }
   const updatedByKepsek = simPresReducer(stateKepsek, {
     type: 'UPDATE_GATE_DUTY_SETTINGS',
     payload: {
       unitId: 'sd',
-      vicePrincipalStaffIds: [2],
+      vicePrincipalStaffIds: [116],
       vicePrincipalTitle: 'Wakil Kepala Sekolah',
     },
   })
   const stateAppointed = {
     ...updatedByKepsek,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 116, niy: '021720016' },
   }
   assert.equal(selectCanManageGateDuty(stateAppointed), true, 'Pegawai yang ditunjuk Wakasek berwenang kelola piket')
 
@@ -89,9 +89,9 @@ await test('1. Wakil Kepala Sekolah berwenang kelola piket & rekap tanpa membuka
   const items = [1, 3, 5].map((day) => ({
     id: `gds-vp-test-${day}`,
     unitId: 'sd',
-    staffId: 9,
-    staffNiy: '029045122',
-    staffName: 'Rizal Ramli, S.Pd.I',
+    staffId: 115,
+    staffNiy: '021719015',
+    staffName: 'Diana Mardatillah, S.Pd.GSD',
     dayOfWeek: day,
     dayName: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][day],
     shiftName: 'Pagi',
@@ -100,22 +100,22 @@ await test('1. Wakil Kepala Sekolah berwenang kelola piket & rekap tanpa membuka
     isActive: true,
   }))
   const afterAssign = simPresReducer(stateVp, { type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: items })
-  const assignedRizal = afterAssign.gateDutySchedules.filter((g) => g.staffId === 9 && g.id.startsWith('gds-vp-test-'))
-  assert.equal(assignedRizal.length, 3, 'Wakasek berhasil membagi 3 hari piket dalam seminggu')
-  assert.ok(assignedRizal.every((g) => g.endTime === '07:15'), 'Batas piket dikunci maksimal 07:15 WIB tanpa toleransi')
+  const assignedDiana = afterAssign.gateDutySchedules.filter((g) => g.staffId === 115 && g.id.startsWith('gds-vp-test-'))
+  assert.equal(assignedDiana.length, 3, 'Wakasek berhasil membagi 3 hari piket dalam seminggu')
+  assert.ok(assignedDiana.every((g) => g.endTime === '07:15'), 'Batas piket dikunci maksimal 07:15 WIB tanpa toleransi')
 })
 
 await test('2. Aturan ketat jadwal harian & batas 07:15 WIB tanpa toleransi', () => {
-  // Bustanul (staffId: 2) di seed terjadwal Senin (1) dan Sabtu (6) pukul 06:30 - 07:15
-  const stateBustanul = {
+  // Budi Prabowo (staffId: 116) di seed terjadwal Senin (1) pukul 06:30 - 07:15
+  const stateBudi = {
     ...initialState,
-    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021' },
+    currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 116, niy: '021720016' },
   }
 
   // Senin 2026-12-14 jam 06:50 WIB -> DIIZINKAN
   const seninPagi = new Date('2026-12-14T06:50:00+07:00')
   const winValid = validateGateDutyCheckInWindow({
-    schedules: stateBustanul.gateDutySchedules.filter((g) => g.staffId === 2),
+    schedules: stateBudi.gateDutySchedules.filter((g) => g.staffId === 116),
     nowDate: seninPagi,
   })
   assert.equal(winValid.allowed, true)
@@ -124,7 +124,7 @@ await test('2. Aturan ketat jadwal harian & batas 07:15 WIB tanpa toleransi', ()
   // Senin 2026-12-14 tepat pukul 07:15:00 WIB -> DIIZINKAN
   const tepatBatas = new Date('2026-12-14T07:15:00+07:00')
   const winExact = validateGateDutyCheckInWindow({
-    schedules: stateBustanul.gateDutySchedules.filter((g) => g.staffId === 2),
+    schedules: stateBudi.gateDutySchedules.filter((g) => g.staffId === 116),
     nowDate: tepatBatas,
   })
   assert.equal(winExact.allowed, true, 'Tepat 07:15:00 WIB masih diizinkan')
@@ -132,18 +132,18 @@ await test('2. Aturan ketat jadwal harian & batas 07:15 WIB tanpa toleransi', ()
   // Senin 2026-12-14 pukul 07:15:01 WIB / 07:16 WIB -> DITOLAK (TANPA TOLERANSI)
   const lewatBatas = new Date('2026-12-14T07:16:00+07:00')
   const winLate = validateGateDutyCheckInWindow({
-    schedules: stateBustanul.gateDutySchedules.filter((g) => g.staffId === 2),
+    schedules: stateBudi.gateDutySchedules.filter((g) => g.staffId === 116),
     nowDate: lewatBatas,
   })
   assert.equal(winLate.allowed, false, 'Lewat 07:15 WIB wajib ditolak tanpa toleransi')
   assert.equal(winLate.code, 'PAST_CUTOFF')
 
-  // Selasa 2026-12-15 jam 06:45 WIB -> BUKAN JADWAL BUSTANUL -> DITOLAK
+  // Selasa 2026-12-15 jam 06:45 WIB -> BUKAN JADWAL BUDI -> DITOLAK
   const selasaPagi = new Date('2026-12-15T06:45:00+07:00')
-  const schedSelasa = selectSelfScheduledGateDutiesForDate(stateBustanul, selasaPagi)
-  assert.equal(schedSelasa.schedules.length, 0, 'Selasa bukan jadwal Bustanul')
+  const schedSelasa = selectSelfScheduledGateDutiesForDate(stateBudi, selasaPagi)
+  assert.equal(schedSelasa.schedules.length, 0, 'Selasa bukan jadwal Budi')
   const winWrongDay = validateGateDutyCheckInWindow({
-    schedules: stateBustanul.gateDutySchedules.filter((g) => g.staffId === 2),
+    schedules: stateBudi.gateDutySchedules.filter((g) => g.staffId === 116),
     nowDate: selasaPagi,
   })
   assert.equal(winWrongDay.allowed, false)
@@ -154,7 +154,7 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
   const customState = simPresReducer(
     {
       ...initialState,
-      currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', staffId: 12 },
+      currentUser: { role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', staffId: 101 },
     },
     {
       type: 'UPDATE_GATE_DUTY_SETTINGS',
@@ -190,7 +190,7 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
   const afterCheckIn = simPresReducer(
     {
       ...customState,
-      currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021' },
+      currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 116, niy: '021720016' },
     },
     {
       type: 'RECORD_GATE_DUTY_ATTENDANCE',
@@ -203,9 +203,9 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
         shiftName: 'Pagi',
         scheduledStart: '06:30',
         scheduledEnd: '07:15',
-        staffId: 2,
-        staffNiy: '049097021',
-        staffName: 'Bustanul Abidin, S.Pd',
+        staffId: 116,
+        staffNiy: '021720016',
+        staffName: 'Budi Prabowo, S.Pd.Gr',
         checkInTime: '2026-12-14T06:40:00+07:00',
         latitude: -6.2896,
         longitude: 106.79245,
@@ -218,7 +218,7 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
   )
 
   const statusToday = selectTodaySelfGateDutyStatus(
-    { ...afterCheckIn, currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 2, niy: '049097021' } },
+    { ...afterCheckIn, currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 116, niy: '021720016' } },
     new Date('2026-12-14T07:00:00+07:00'),
   )
   assert.equal(statusToday.isScheduledToday, true)
@@ -231,7 +231,7 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
     logs: [], // 0 kejadian gerbang
     leaves: afterCheckIn.leaves,
     holidays: afterCheckIn.holidays,
-    staff: afterCheckIn.staff.find((s) => s.id === 2),
+    staff: afterCheckIn.staff.find((s) => s.id === 116),
     periodType: 'daily',
     date: '2026-12-14',
     nowDate: new Date('2026-12-14T08:00:00+07:00'),
@@ -287,24 +287,24 @@ await test('4. Rekap Harian, Bulanan, Rentang Tanggal & Ekspor PDF Resmi tanpa e
   })
   assert.equal(unitRange.period.startDate, '2026-12-07')
   assert.equal(unitRange.period.endDate, '2026-12-12')
-  assert.equal(unitRange.dailyRows.length, 7, 'Rentang Sen-Sab memiliki 7 slot jadwal piket SD')
+  assert.equal(unitRange.dailyRows.length, 12, 'Rentang Sen-Sab memiliki 12 slot jadwal piket SD')
 
   // Uji ekspor PDF (Pribadi & Unit Harian + Bulanan) di lingkungan Node (stub save via global URL/Blob aman)
-  const bustanul = initialState.staff.find((s) => s.id === 2)
+  const budi = initialState.staff.find((s) => s.id === 116)
   const personalMonthly = buildPersonalGateDutyRecap({
     schedules: initialState.gateDutySchedules,
     attendances: initialState.gateDutyAttendances,
     logs: initialState.gateDutyLogs,
     leaves: initialState.leaves,
     holidays: initialState.holidays,
-    staff: bustanul,
+    staff: budi,
     periodType: 'monthly',
     month: '2026-12',
     nowDate: new Date('2026-12-14T08:00:00+07:00'),
   })
   exportPersonalGateDutyPdf({
     recap: personalMonthly,
-    staff: bustanul,
+    staff: budi,
     unitObj: initialState.units.find((u) => u.id === 'sd'),
     settings: initialState.settings,
   })

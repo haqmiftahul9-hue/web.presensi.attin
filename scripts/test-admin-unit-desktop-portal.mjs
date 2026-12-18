@@ -29,12 +29,13 @@ async function run() {
       ...initialState,
       currentUser: {
         id: 8,
-        name: 'Fajar Pratama, S.Kom',
+        name: 'Elisa Pitriani, S.Pd',
         username: 'adminsd1',
-        niy: '019001008',
-        email: 'admin.sd@simpres.sch.id',
+        niy: '021720004',
+        email: 'adminsd1@simpres.sch.id',
         role: ROLE_ADMIN_UNIT,
         unitId: 'sd',
+        staffId: 104,
         status: 'Aktif',
       },
       isAuthenticated: true,
@@ -166,12 +167,12 @@ async function run() {
     const displayIdentifier = stateAdmin.currentUser?.username || stateAdmin.currentUser?.niy
       || stateAdmin.currentUser?.email || '-'
 
-    assert.equal(displayName, 'Fajar Pratama, S.Kom', 'Nama akun harus nama Admin Unit')
+    assert.equal(displayName, 'Elisa Pitriani, S.Pd', 'Nama akun harus nama Admin Unit')
     assert.notEqual(displayName, 'Superadmin', 'Nama akun TIDAK boleh "Superadmin"')
     assert.equal(displayIdentifier, 'adminsd1', 'Identifier harus adminsd1 (username Admin Unit)')
     assert.ok(!displayIdentifier.includes('superadmin@'),
       'Identifier TIDAK boleh default superadmin')
-    console.log('✅ LULUS: Footer sidebar menampilkan Admin Unit (Fajar Pratama, adminsd1, ikon admin_panel_settings, biru)')
+    console.log('✅ LULUS: Footer sidebar menampilkan Admin Unit (Elisa Pitriani, adminsd1, ikon admin_panel_settings, biru)')
 
     // ─── 4. Verifikasi tombol kembali ke mobile ───
     console.log('\n--- 4. Verifikasi Opsi Kembali ke Tampilan Mobile ---')
@@ -190,7 +191,7 @@ async function run() {
     // Kepala Sekolah masih hanya 3 menu, tidak mendapat menu Admin Unit
     const stateKepsek = {
       ...initialState,
-      currentUser: { id: 13, name: 'Drs. H. Ahmad Fauzi', username: 'kepalasd', niy: '019001013', role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', status: 'Aktif' },
+      currentUser: { id: 13, name: 'Yulmaidar, S.Pd', username: 'kepalasd', niy: '021717001', role: ROLE_KEPALA_SEKOLAH, unitId: 'sd', staffId: 101, status: 'Aktif' },
       isAuthenticated: true,
     }
     const roleKS = selectCurrentUserRole(stateKepsek)
