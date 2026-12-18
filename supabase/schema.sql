@@ -29,6 +29,7 @@ END $$;
 -- Tambah nilai enum untuk database yang sudah ada (idempotent)
 DO $$ BEGIN
   ALTER TYPE public.user_role ADD VALUE IF NOT EXISTS 'Kepala Sekolah';
+  ALTER TYPE public.user_role ADD VALUE IF NOT EXISTS 'Petugas Presensi';
 EXCEPTION
   WHEN duplicate_object THEN null;
 END $$;
@@ -77,6 +78,14 @@ DO $$ BEGIN
     'Disetujui',
     'Ditolak'
   );
+EXCEPTION
+  WHEN duplicate_object THEN null;
+END $$;
+
+-- Tambah nilai enum leave_status untuk database yang sudah ada (idempotent)
+DO $$ BEGIN
+  ALTER TYPE public.leave_status ADD VALUE IF NOT EXISTS 'Menunggu Kepsek';
+  ALTER TYPE public.leave_status ADD VALUE IF NOT EXISTS 'Menunggu Superadmin';
 EXCEPTION
   WHEN duplicate_object THEN null;
 END $$;
