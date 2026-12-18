@@ -41,6 +41,29 @@ const TABS = [
   { id: 'face', label: 'Presensi Wajah', icon: 'face' },
 ]
 
+/**
+ * Batasi lama tunggu sebuah proses async. Proses yang menggantung (jaringan
+ * Supabase, unduh model AI, deteksi wajah) tidak boleh membuat validasi berputar
+ * selamanya: setelah `ms` promise ditolak dengan pesan yang bisa ditampilkan.
+ */
+function withTimeout(promise, ms, pesan) {
+  let timer
+  const batas = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(pesan)), ms)
+  })
+  return Promise.race([promise, batas]).finally(() => clearTimeout(timer))
+}
+
+/** Tunggu video kamera benar-benar punya frame (readyState >= 2 & ukuran > 0). */
+async function tungguVideoSiap(video, ms = 4000) {
+  const mulai = Date.now()
+  while (Date.now() - mulai < ms) {
+    if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) return true
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return Boolean(video && video.readyState >= 2 && video.videoWidth > 0)
+}
+
 function langkahSiaga() {
   return langkahValidasi({ lokasi: null, waktu: null, biometri: null }).map((item) => ({
     ...item,
@@ -418,7 +441,7 @@ function MobilePresensiPage() {
     ? `${Number(unit.latitude).toFixed(5)}, ${Number(unit.longitude).toFixed(5)}`
     : 'Koordinat belum diatur'
 
-  function validasiLokasi() {
+  function validasiLokasi(snapshot = null) {
     const geofenceWajib = rules.lokasiAktif && unit?.geofenceActive !== false
     if (!geofenceWajib) {
       return {
@@ -428,17 +451,30 @@ function MobilePresensiPage() {
       }
     }
 
+    // Pembacaan GPS segar saat tombol ditekan diutamakan; bila tidak ada,
+    // pakai keadaan terakhir dari hook geofence.
+    const g = snapshot && (snapshot.posisi || snapshot.isFakeGps)
+      ? snapshot
+      : {
+          posisi: geofence.posisi,
+          akurasi: geofence.akurasi,
+          jarak: geofence.jarak,
+          dalamRadius: geofence.dalamRadius,
+          isFakeGps: geofence.isFakeGps,
+          fakeReason: geofence.fakeReason,
+        }
+
     // 1. Cek Fake GPS / Mock Location
-    if (geofence.isFakeGps) {
+    if (g.isFakeGps) {
       return {
         ok: false,
         dalam: false,
-        detail: `Fake GPS Terdeteksi: ${geofence.fakeReason || 'Aplikasi pemalsu lokasi aktif'}. Matikan aplikasi untuk presensi.`,
+        detail: `Fake GPS Terdeteksi: ${g.fakeReason || 'Aplikasi pemalsu lokasi aktif'}. Matikan aplikasi untuk presensi.`,
       }
     }
 
     // 2. Cek apakah GPS aktif & ada koordinat
-    if (!geofence.posisi) {
+    if (!g.posisi) {
       return {
         ok: false,
         dalam: false,
@@ -446,28 +482,37 @@ function MobilePresensiPage() {
       }
     }
 
-    // 3. Cek batas toleransi akurasi GPS (jika > 150m, sinyal satelit belum terkunci)
-    if (geofence.akurasi != null && geofence.akurasi > 150) {
+    // 3. Titik presensi unit wajib sudah diatur
+    if (g.jarak == null) {
       return {
         ok: false,
         dalam: false,
-        detail: `Akurasi sinyal GPS lemah (±${geofence.akurasi}m). Mohon dekati area terbuka agar terkunci satelit.`,
+        detail: 'Koordinat titik presensi unit belum diatur oleh administrator',
       }
     }
 
-    // 4. Cek radius
-    if (!geofence.dalamRadius) {
+    // 4. Cek batas toleransi akurasi GPS (jika > 150m, sinyal satelit belum terkunci)
+    if (g.akurasi != null && g.akurasi > 150) {
       return {
         ok: false,
         dalam: false,
-        detail: `${formatMeter(geofence.jarak)} dari titik presensi (di luar batas radius ${rules.radius} m)`,
+        detail: `Akurasi sinyal GPS lemah (±${g.akurasi}m). Mohon dekati area terbuka agar terkunci satelit.`,
+      }
+    }
+
+    // 5. Cek radius
+    if (!g.dalamRadius) {
+      return {
+        ok: false,
+        dalam: false,
+        detail: `${formatMeter(g.jarak)} dari titik presensi (di luar batas radius ${geofence.radius} m, GPS ±${g.akurasi ?? '-'}m)`,
       }
     }
 
     return {
       ok: true,
       dalam: true,
-      detail: `${formatMeter(geofence.jarak)} dari titik presensi (radius ${rules.radius} m, GPS ±${geofence.akurasi ?? '-'}m)`,
+      detail: `${formatMeter(g.jarak)} dari titik presensi (radius ${geofence.radius} m, GPS ±${g.akurasi ?? '-'}m)`,
     }
   }
 
@@ -555,13 +600,29 @@ function MobilePresensiPage() {
 
   async function jalankanPresensi() {
     if (busy) return
-    setStatusPenutup('jalan')
-    setPesanPenutup('Memverifikasi waktu resmi server...')
+    try {
+      await jalankanPresensiInti()
+    } catch (err) {
+      // Jaring pengaman: kegagalan tak terduga tidak boleh meninggalkan
+      // validasi berputar selamanya.
+      console.error('Presensi gagal diproses:', err)
+      setLangkah((prev) => prev.map((item) => (item.status === 'berjalan' ? { ...item, status: 'gagal' } : item)))
+      setStatusPenutup('gagal')
+      setPesanPenutup(`Presensi gagal diproses: ${err?.message || 'terjadi kesalahan tak terduga'}. Silakan coba lagi.`)
+    }
+  }
 
-    // Verifikasi waktu server Just-In-Time (menolak manipulasi jam, zona waktu, maupun Mode Pesawat)
-    const timeVerify = await trustedClock.verifyNow({ gpsPosition: geofence.posisi })
+  async function jalankanPresensiInti() {
+    setStatusPenutup('jalan')
+    setPesanPenutup('Memverifikasi waktu resmi server & membaca lokasi GPS...')
+
+    // Waktu server dan GPS segar dibaca bersamaan agar tidak saling menunggu.
+    const [timeVerify, gpsSegar] = await Promise.all([
+      trustedClock.verifyNow({ gpsPosition: geofence.posisi }),
+      geofence.bacaPosisiSegar(8000),
+    ])
     if (!timeVerify.ok || !timeVerify.serverNowMs) {
-      const hasilLokasiGagal = validasiLokasi()
+      const hasilLokasiGagal = validasiLokasi(gpsSegar)
       const daftarGagal = langkahValidasi({
         lokasi: hasilLokasiGagal,
         waktu: { ok: false, detail: timeVerify.reason },
@@ -579,7 +640,7 @@ function MobilePresensiPage() {
     const tanggalServerISO = serverZoned.tanggalISO
 
     const hasilWaktu = validasiWaktu(saatPresensi, timeVerify)
-    const hasilLokasi = validasiLokasi()
+    const hasilLokasi = validasiLokasi(gpsSegar)
 
     let hasilBiometri = validasiBiometri()
 
@@ -590,7 +651,11 @@ function MobilePresensiPage() {
       // fallback ke localStorage/store.
       let curRegistered = null
       try {
-        curRegistered = await getRegisteredFaceForVerification(staff)
+        curRegistered = await withTimeout(
+          getRegisteredFaceForVerification(staff),
+          6000,
+          'Server data wajah tidak merespons',
+        )
       } catch {
         // diabaikan: dilanjutkan ke fallback lokal
       }
@@ -617,12 +682,26 @@ function MobilePresensiPage() {
       setStatusPenutup('jalan')
       setPesanPenutup('Mencocokkan wajah dengan AI Face-api.js...')
       try {
-        const det = await detectFaceRobustly(video)
+        const videoSiap = await tungguVideoSiap(video, 4000)
+        if (!videoSiap) {
+          throw new Error('Kamera belum menampilkan gambar. Tunggu sebentar lalu coba lagi')
+        }
+        // Model AI wajib siap; unduhan model dibatasi agar tidak menggantung.
+        await withTimeout(loadFaceApiModels(), 20000, 'Model pengenalan wajah belum selesai dimuat. Periksa koneksi internet')
+        const det = await withTimeout(
+          detectFaceRobustly(video),
+          15000,
+          'Deteksi wajah terlalu lama',
+        )
         if (det.detected && det.descriptor) {
           let finalComp = await verifyFaceAgainstRecord(det.descriptor, curRegistered)
           if (!finalComp.match) {
             // Retry 1x dengan frame segar + threshold toleran (pencahayaan redup/ekspresi)
-            const retryDet = await detectFaceRobustly(video, { maxRetries: 1, retryDelayMs: 120 })
+            const retryDet = await withTimeout(
+              detectFaceRobustly(video, { maxRetries: 1, retryDelayMs: 120 }),
+              10000,
+              'Deteksi wajah ulang terlalu lama',
+            ).catch(() => null)
             const liveSet = [det.descriptor, retryDet?.descriptor].filter(Boolean)
             const retry = await verifyFaceAgainstRecord(liveSet, curRegistered, 0.62)
             if (retry.match || retry.distance < finalComp.distance) {
@@ -726,6 +805,9 @@ function MobilePresensiPage() {
     let index = 0
     const tick = () => {
       if (index >= daftar.length) {
+        // Langkah terakhir masih berstatus 'berjalan' pada tick sebelumnya; tetapkan
+        // hasil akhir semua langkah supaya tidak ada ikon yang berputar selamanya.
+        setLangkah(daftar.map((item) => ({ ...item, status: item.ok ? 'berhasil' : 'gagal' })))
         if (gagal) {
           setStatusPenutup('gagal')
           if (gagal.judul === 'Akses Ditolak/Wajah Tidak Cocok' || (mode === 'face' && gagal.key === 'biometri')) {
@@ -802,6 +884,17 @@ function MobilePresensiPage() {
 
   async function jalankanPresensiPulang() {
     if (busy) return
+    try {
+      await jalankanPresensiPulangInti()
+    } catch (err) {
+      console.error('Absen pulang gagal diproses:', err)
+      setStatusPenutup('gagal')
+      setPesanPenutup(`Absen pulang gagal diproses: ${err?.message || 'terjadi kesalahan tak terduga'}. Silakan coba lagi.`)
+      setSheetTerbuka(true)
+    }
+  }
+
+  async function jalankanPresensiPulangInti() {
     setStatusPenutup('jalan')
     setPesanPenutup('Memverifikasi waktu resmi server...')
 
@@ -818,7 +911,9 @@ function MobilePresensiPage() {
     const jamPulangServer = serverZoned.jamDetik
     const tanggalServerISO = serverZoned.tanggalISO
 
-    const hasilLokasi = validasiLokasi()
+    setPesanPenutup('Membaca lokasi GPS...')
+    const gpsSegarPulang = await geofence.bacaPosisiSegar(8000)
+    const hasilLokasi = validasiLokasi(gpsSegarPulang)
     if (!hasilLokasi.ok) {
       setStatusPenutup('gagal')
       setPesanPenutup(`${hasilLokasi.detail}. Absen pulang tidak disimpan.`)
@@ -845,7 +940,11 @@ function MobilePresensiPage() {
     if (mode === 'face') {
       let curRegistered = null
       try {
-        curRegistered = await getRegisteredFaceForVerification(staff)
+        curRegistered = await withTimeout(
+          getRegisteredFaceForVerification(staff),
+          6000,
+          'Server data wajah tidak merespons',
+        )
       } catch {
         // diabaikan: dilanjutkan ke fallback lokal
       }
@@ -869,7 +968,11 @@ function MobilePresensiPage() {
       }
 
       try {
-        const det = await detectFaceRobustly(videoPulang)
+        if (!(await tungguVideoSiap(videoPulang, 4000))) {
+          throw new Error('Kamera belum menampilkan gambar. Tunggu sebentar lalu coba lagi')
+        }
+        await withTimeout(loadFaceApiModels(), 20000, 'Model pengenalan wajah belum selesai dimuat. Periksa koneksi internet')
+        const det = await withTimeout(detectFaceRobustly(videoPulang), 15000, 'Deteksi wajah terlalu lama')
         if (!det.detected || !det.descriptor) {
           setFaceStatus('idle')
           setStatusPenutup('gagal')

@@ -256,8 +256,8 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
     }
   }, [aktif, ambilPosisi, handlePositionSuccess])
 
-  const latUnit = unit?.latitude != null ? Number(unit.latitude) : null
-  const lngUnit = unit?.longitude != null ? Number(unit.longitude) : null
+  const latUnit = unit?.latitude != null && unit.latitude !== '' ? Number(unit.latitude) : null
+  const lngUnit = unit?.longitude != null && unit.longitude !== '' ? Number(unit.longitude) : null
   const unitParsed = latUnit != null && lngUnit != null ? { ...unit, latitude: latUnit, longitude: lngUnit } : unit
 
   // Kalkulasi jarak Haversine ke titik lokasi unit
@@ -267,8 +267,9 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
 
   const memakaiGps = jarakGps !== null && !isFakeGps
 
-  // Prioritas radius: unit.radius ?? settings override ?? default (50m)
-  const effectiveRadius = Number(radius ?? unit?.radius ?? 50)
+  // Prioritas radius: radius aturan presensi -> radius unit -> default 50m.
+  // Nilai 0/kosong/tidak valid dilewati agar radius tidak pernah menjadi 0 m.
+  const effectiveRadius = [radius, unit?.radius].map(Number).find((v) => Number.isFinite(v) && v > 0) ?? 50
   const jarak = memakaiGps ? jarakGps : null
 
   // Geofence valid jika memakai GPS asli dan berada di dalam batas radius meter
@@ -280,6 +281,77 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
     (akurasi == null || akurasi <= 150) &&
     isWithinGeofenceRadius(jarak, effectiveRadius, akurasi)
   )
+
+  // Referensi terbaru agar pembacaan segar (di luar siklus render) memakai
+  // koordinat/radius unit yang sama dengan tampilan, bukan nilai basi.
+  const unitRef = useRef({ unit: unitParsed, radius: effectiveRadius, geofenceWajib })
+  unitRef.current = { unit: unitParsed, radius: effectiveRadius, geofenceWajib }
+
+  /**
+   * Baca GPS segar tepat saat tombol presensi ditekan, lalu hitung ulang jarak &
+   * status radius dari bacaan itu. Bila pembacaan gagal/timeout, kembali ke
+   * posisi terakhir yang valid. Tidak pernah menggantung (selalu selesai ≤ timeoutMs).
+   */
+  const bacaPosisiSegar = useCallback((timeoutMs = 8000) => new Promise((resolve) => {
+    let selesai = false
+    const { unit: u, radius: r } = unitRef.current
+    const susun = (pos, acc, fake = false, fakeAlasan = null) => {
+      const jrk = pos && u?.latitude != null && u?.longitude != null && !fake ? jarakKeUnit(pos, u) : null
+      return {
+        posisi: pos,
+        akurasi: acc,
+        jarak: jrk,
+        dalamRadius: Number.isFinite(jrk) && (acc == null || acc <= 150) && isWithinGeofenceRadius(jrk, r, acc),
+        isFakeGps: fake,
+        fakeReason: fakeAlasan,
+        segar: true,
+      }
+    }
+    const akhiri = (hasil) => {
+      if (selesai) return
+      selesai = true
+      clearTimeout(timer)
+      resolve(hasil)
+    }
+    const cadangan = () => susun(lastPos.current, lastAccRef.current)
+    const timer = setTimeout(() => akhiri({ ...cadangan(), segar: false }), timeoutMs)
+
+    if (!SUPPORTS_GPS) {
+      akhiri({ ...cadangan(), segar: false })
+      return
+    }
+    const sukses = (hasil) => {
+      const sec = inspectGeolocationSecurity(hasil, { strictMode: false })
+      if (sec.isFake) {
+        akhiri(susun(null, null, true, sec.reason))
+        return
+      }
+      const pos = { latitude: hasil.coords.latitude, longitude: hasil.coords.longitude }
+      const acc = Number.isFinite(hasil.coords.accuracy) ? Math.round(hasil.coords.accuracy) : null
+      handlePositionSuccess(hasil)
+      akhiri(susun(pos, acc))
+    }
+    const gagal = () => akhiri({ ...cadangan(), segar: false })
+    try {
+      navigator.geolocation.getCurrentPosition(
+        sukses,
+        () => {
+          try {
+            navigator.geolocation.getCurrentPosition(
+              sukses,
+              gagal,
+              { enableHighAccuracy: false, maximumAge: 5000, timeout: Math.max(2000, timeoutMs - 3500) },
+            )
+          } catch {
+            gagal()
+          }
+        },
+        { enableHighAccuracy: true, maximumAge: 2000, timeout: Math.max(2500, timeoutMs - 4500) },
+      )
+    } catch {
+      gagal()
+    }
+  }), [handlePositionSuccess])
 
   return {
     jarak,
@@ -301,5 +373,6 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
     sumber: isFakeGps ? 'fake_gps' : memakaiGps ? 'gps' : 'tidak_tersedia',
     koordinatUnit: unitParsed ? { latitude: latUnit, longitude: lngUnit } : null,
     refresh: ambilPosisi,
+    bacaPosisiSegar,
   }
 }

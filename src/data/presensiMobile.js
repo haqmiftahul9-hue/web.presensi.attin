@@ -47,11 +47,20 @@ export function jarakKeUnit(posisi, unit) {
 /** Helper tunggal penentu radius geofence unit (Single Source of Truth) */
 export function getUnitEffectiveRadius(unit, settings) {
   const presensi = settings?.presensi || {}
-  return unit?.radius
-    ?? presensi.radiusGeofencePerUnit?.[unit?.id]
-    ?? unit?.radius_meter
-    ?? presensi.radiusGeofenceDefault
-    ?? 50
+  // Hanya nilai positif yang sah: radius 0 / kosong / teks tak valid (mis. hasil
+  // sinkron Supabase) dianggap belum diatur dan diganti nilai berikutnya,
+  // bukan dipakai sebagai radius 0 m yang membuat semua orang "di luar radius".
+  const kandidat = [
+    unit?.radius,
+    presensi.radiusGeofencePerUnit?.[unit?.id],
+    unit?.radius_meter,
+    presensi.radiusGeofenceDefault,
+  ]
+  for (const nilai of kandidat) {
+    const angka = Number(nilai)
+    if (nilai != null && nilai !== '' && Number.isFinite(angka) && angka > 0) return angka
+  }
+  return 50
 }
 
 /**
