@@ -1,5 +1,18 @@
 import { useState, useRef, useEffect } from 'react'
 import { daftarJamKerja } from '../data/jamKerja.js'
+import { captureAccuratePosition } from '../utils/gpsLocationCapture.js'
+
+const DECIMAL_COORD_RE = /^-?\d+(?:\.\d+)?$/
+
+function formatCoord(value) {
+  return Number(value).toFixed(6)
+}
+
+function parseStrictCoord(value) {
+  const str = String(value ?? '').trim()
+  if (!DECIMAL_COORD_RE.test(str)) return NaN
+  return Number(str)
+}
 
 function EditUnitModal({ unit, onClose, onSave }) {
   const [name, setName] = useState(unit?.nama || '')
@@ -11,18 +24,26 @@ function EditUnitModal({ unit, onClose, onSave }) {
   const [gpsLoading, setGpsLoading] = useState(false)
   const [gpsSuccess, setGpsSuccess] = useState(false)
   const [gpsAccuracy, setGpsAccuracy] = useState(null)
+  const [gpsFeedback, setGpsFeedback] = useState(null) // { tone: 'success'|'warning'|'error', message: string, coarseCandidate?: object }
   const [errors, setErrors] = useState({})
   const [koordinatPaste, setKoordinatPaste] = useState('')
   const [touched, setTouched] = useState({})
-  const watchRef = useRef(null)
-  const timerRef = useRef(null)
+  const abortRef = useRef(null)
+  const successTimerRef = useRef(null)
+  const mountedRef = useRef(true)
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
-      if (watchRef.current != null && typeof navigator !== 'undefined' && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchRef.current)
+      mountedRef.current = false
+      if (abortRef.current) {
+        abortRef.current.abort()
+        abortRef.current = null
       }
-      if (timerRef.current) clearTimeout(timerRef.current)
+      if (successTimerRef.current) {
+        clearTimeout(successTimerRef.current)
+        successTimerRef.current = null
+      }
     }
   }, [])
 
@@ -47,16 +68,18 @@ function EditUnitModal({ unit, onClose, onSave }) {
       case 'latitude': {
         const strVal = String(value ?? '').trim()
         if (!strVal) return 'Latitude wajib diisi'
-        const lat = parseFloat(strVal)
-        if (isNaN(lat)) return 'Latitude wajib berupa angka valid'
+        if (strVal.includes(',')) return 'Gunakan titik (.) untuk desimal, bukan koma (,)'
+        const lat = parseStrictCoord(strVal)
+        if (!Number.isFinite(lat)) return 'Latitude wajib berupa angka desimal valid (mis. -0.625123)'
         if (lat < -90 || lat > 90) return 'Latitude harus antara -90 hingga 90'
         return ''
       }
       case 'longitude': {
         const strVal = String(value ?? '').trim()
         if (!strVal) return 'Longitude wajib diisi'
-        const lng = parseFloat(strVal)
-        if (isNaN(lng)) return 'Longitude wajib berupa angka valid'
+        if (strVal.includes(',')) return 'Gunakan titik (.) untuk desimal, bukan koma (,)'
+        const lng = parseStrictCoord(strVal)
+        if (!Number.isFinite(lng)) return 'Longitude wajib berupa angka desimal valid (mis. 100.123456)'
         if (lng < -180 || lng > 180) return 'Longitude harus antara -180 hingga 180'
         return ''
       }
@@ -93,115 +116,114 @@ function EditUnitModal({ unit, onClose, onSave }) {
     }
   }
 
-  const ambilLokasiSaatIni = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      alert('Perangkat Anda tidak mendukung pembacaan GPS.')
-      return
+  const terapkanKoordinat = (latNum, lngNum, acc = null) => {
+    const latStr = formatCoord(latNum)
+    const lngStr = formatCoord(lngNum)
+    setLatitude(latStr)
+    setLongitude(lngStr)
+    if (acc != null) setGpsAccuracy(acc)
+    setTouched((prev) => ({ ...prev, latitude: true, longitude: true }))
+    setErrors((prev) => ({
+      ...prev,
+      latitude: validateField('latitude', latStr),
+      longitude: validateField('longitude', lngStr),
+    }))
+  }
+
+  const ambilLokasiSaatIni = async () => {
+    if (abortRef.current) {
+      abortRef.current.abort()
     }
-    if (watchRef.current != null) {
-      navigator.geolocation.clearWatch(watchRef.current)
-      watchRef.current = null
+    if (successTimerRef.current) {
+      clearTimeout(successTimerRef.current)
+      successTimerRef.current = null
     }
-    if (timerRef.current) clearTimeout(timerRef.current)
+
+    const controller = new AbortController()
+    abortRef.current = controller
 
     setGpsLoading(true)
     setGpsSuccess(false)
     setGpsAccuracy(null)
+    setGpsFeedback(null)
 
-    let bestPos = null
-    const applyBestPosition = (pos) => {
-      const latStr = pos.coords.latitude.toFixed(6)
-      const lngStr = pos.coords.longitude.toFixed(6)
-      const acc = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null
-      setLatitude(latStr)
-      setLongitude(lngStr)
-      setGpsAccuracy(acc)
-      handleBlur('latitude', latStr)
-      handleBlur('longitude', lngStr)
-    }
+    try {
+      const result = await captureAccuratePosition({
+        cancelSignal: controller.signal,
+        onProgress: (reading) => {
+          if (!mountedRef.current || controller.signal.aborted) return
+          terapkanKoordinat(reading.rawLatitude, reading.rawLongitude, reading.accuracy)
+        },
+      })
 
-    const finishCapture = () => {
-      if (watchRef.current != null) {
-        navigator.geolocation.clearWatch(watchRef.current)
-        watchRef.current = null
-      }
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      if (bestPos) {
-        applyBestPosition(bestPos)
-        setGpsLoading(false)
+      if (!mountedRef.current || controller.signal.aborted) return
+
+      if (result.ok) {
+        terapkanKoordinat(result.rawLatitude, result.rawLongitude, result.accuracy)
         setGpsSuccess(true)
-        setTimeout(() => setGpsSuccess(false), 5000)
+        setGpsFeedback(
+          result.quality === 'medium'
+            ? {
+                tone: 'warning',
+                message: `Koordinat terisi dengan akurasi sedang (±${result.accuracy}m). Periksa pin di Google Maps sebelum menyimpan.`,
+              }
+            : {
+                tone: 'success',
+                message: `Koordinat GPS terkini berhasil dikunci (akurasi ±${result.accuracy}m).`,
+              },
+        )
+        successTimerRef.current = setTimeout(() => {
+          if (mountedRef.current) setGpsSuccess(false)
+        }, 5000)
+      } else if (result.code !== 'CANCELLED') {
+        if (result.accuracy != null) setGpsAccuracy(result.accuracy)
+        setGpsFeedback({
+          tone: result.code === 'COARSE_SIGNAL' ? 'warning' : 'error',
+          message: result.reason,
+          coarseCandidate: result.candidate || null,
+        })
+      }
+    } catch (err) {
+      if (!mountedRef.current || controller.signal.aborted) return
+      setGpsFeedback({
+        tone: 'error',
+        message: err?.message || 'Gagal membaca lokasi GPS perangkat.',
+      })
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null
+      }
+      if (mountedRef.current) {
+        setGpsLoading(false)
       }
     }
-
-    // Sampling multi-detik high-accuracy agar perangkat mengunci satelit terbaik (bukan titik kasar cell-tower awal)
-    watchRef.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        if (!pos?.coords) return
-        const acc = Number(pos.coords.accuracy || 9999)
-        if (!bestPos || acc < Number(bestPos.coords.accuracy || 9999)) {
-          bestPos = pos
-          applyBestPosition(pos)
-        }
-        // Jika akurasi sudah sangat tajam (<= 15m), segera kunci
-        if (acc <= 15) {
-          finishCapture()
-        }
-      },
-      (err) => {
-        if (bestPos) {
-          finishCapture()
-          return
-        }
-        if (watchRef.current != null) {
-          navigator.geolocation.clearWatch(watchRef.current)
-          watchRef.current = null
-        }
-        navigator.geolocation.getCurrentPosition(
-          (fallbackPos) => {
-            bestPos = fallbackPos
-            finishCapture()
-          },
-          (fallbackErr) => {
-            setGpsLoading(false)
-            alert(`Gagal membaca GPS: ${fallbackErr?.message || err?.message || 'Izin lokasi belum diberikan'}`)
-          },
-          { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
-        )
-      },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
-    )
-
-    // Beri waktu hingga 3.5 detik untuk menyempurnakan penguncian satelit jika akurasi awal > 15m
-    timerRef.current = setTimeout(() => {
-      if (bestPos) {
-        finishCapture()
-      }
-    }, 3500)
   }
 
   const parseKoordinatPaste = (teks) => {
-    const m = String(teks || '').match(/(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)/)
-    if (!m) return false
-    const lat = parseFloat(m[1])
-    const lng = parseFloat(m[2])
-    if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return false
-    const latStr = lat.toFixed(6)
-    const lngStr = lng.toFixed(6)
-    setLatitude(latStr)
-    setLongitude(lngStr)
-    handleBlur('latitude', latStr)
-    handleBlur('longitude', lngStr)
+    const raw = String(teks || '').trim()
+    // Prioritaskan koordinat pin tempat Google Maps (!3dLAT!4dLNG) bila menempel tautan penuh
+    const pinMatch = raw.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/)
+    const coordMatch = pinMatch || raw.match(/(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)/)
+    if (!coordMatch) return false
+    const lat = Number(coordMatch[1])
+    const lng = Number(coordMatch[2])
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return false
+    }
+    terapkanKoordinat(lat, lng, null)
+    setGpsFeedback({
+      tone: 'success',
+      message: `Koordinat ${formatCoord(lat)}, ${formatCoord(lng)} diterapkan dari input tempel.`,
+    })
     return true
   }
 
   const bukaPeta = () => {
-    const lat = parseFloat(latitude) || -6.28945
-    const lng = parseFloat(longitude) || 106.79234
-    window.open(`https://www.google.com/maps/@${lat},${lng},18z`, '_blank', 'noopener')
+    const parsedLat = parseStrictCoord(latitude)
+    const parsedLng = parseStrictCoord(longitude)
+    const lat = Number.isFinite(parsedLat) ? parsedLat : -6.28945
+    const lng = Number.isFinite(parsedLng) ? parsedLng : 106.79234
+    window.open(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`, '_blank', 'noopener,noreferrer')
   }
   const validateAll = () => {
     const newErrors = {
@@ -221,9 +243,9 @@ function EditUnitModal({ unit, onClose, onSave }) {
       onSave({
         name: name.trim(),
         address: address.trim(),
-        radius: parseInt(radius) || 50,
-        latitude: parseFloat(String(latitude).trim()),
-        longitude: parseFloat(String(longitude).trim()),
+        radius: parseInt(radius, 10) || 50,
+        latitude: parseStrictCoord(latitude),
+        longitude: parseStrictCoord(longitude),
         geofenceActive,
       })
     }
@@ -355,6 +377,41 @@ function EditUnitModal({ unit, onClose, onSave }) {
             </div>
           </div>
 
+          {gpsFeedback && (
+            <div
+              className={`rounded-lg border px-3 py-2 flex items-start justify-between gap-2.5 text-[11px] leading-snug ${
+                gpsFeedback.tone === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                  : gpsFeedback.tone === 'warning'
+                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
+                    : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
+                  {gpsFeedback.tone === 'success' ? 'verified' : gpsFeedback.tone === 'warning' ? 'warning' : 'gps_off'}
+                </span>
+                <span>{gpsFeedback.message}</span>
+              </div>
+              {gpsFeedback.coarseCandidate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const c = gpsFeedback.coarseCandidate
+                    terapkanKoordinat(c.rawLatitude, c.rawLongitude, c.accuracy)
+                    setGpsFeedback({
+                      tone: 'warning',
+                      message: `Koordinat estimasi jaringan (±${c.accuracy}m) diterapkan. Pastikan pin di Google Maps sesuai lokasi sekolah!`,
+                    })
+                  }}
+                  className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold shrink-0 cursor-pointer"
+                >
+                  Pakai Tetap
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
@@ -450,6 +507,41 @@ function EditUnitModal({ unit, onClose, onSave }) {
             </div>
           </div>
 
+          {gpsFeedback && (
+            <div
+              className={`rounded-lg border px-3 py-2 flex items-start justify-between gap-2.5 text-[11px] leading-snug ${
+                gpsFeedback.tone === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                  : gpsFeedback.tone === 'warning'
+                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
+                    : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
+                  {gpsFeedback.tone === 'success' ? 'verified' : gpsFeedback.tone === 'warning' ? 'warning' : 'gps_off'}
+                </span>
+                <span>{gpsFeedback.message}</span>
+              </div>
+              {gpsFeedback.coarseCandidate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const c = gpsFeedback.coarseCandidate
+                    terapkanKoordinat(c.rawLatitude, c.rawLongitude, c.accuracy)
+                    setGpsFeedback({
+                      tone: 'warning',
+                      message: `Koordinat estimasi jaringan (±${c.accuracy}m) diterapkan. Pastikan pin di Google Maps sesuai lokasi sekolah!`,
+                    })
+                  }}
+                  className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold shrink-0 cursor-pointer"
+                >
+                  Pakai Tetap
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-foreground" htmlFor="inputRadius">Radius Presensi (Meter)</label>
@@ -486,6 +578,41 @@ function EditUnitModal({ unit, onClose, onSave }) {
               </span>
             </div>
           </div>
+
+          {gpsFeedback && (
+            <div
+              className={`rounded-lg border px-3 py-2 flex items-start justify-between gap-2.5 text-[11px] leading-snug ${
+                gpsFeedback.tone === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
+                  : gpsFeedback.tone === 'warning'
+                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
+                    : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
+              }`}
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
+                  {gpsFeedback.tone === 'success' ? 'verified' : gpsFeedback.tone === 'warning' ? 'warning' : 'gps_off'}
+                </span>
+                <span>{gpsFeedback.message}</span>
+              </div>
+              {gpsFeedback.coarseCandidate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const c = gpsFeedback.coarseCandidate
+                    terapkanKoordinat(c.rawLatitude, c.rawLongitude, c.accuracy)
+                    setGpsFeedback({
+                      tone: 'warning',
+                      message: `Koordinat estimasi jaringan (±${c.accuracy}m) diterapkan. Pastikan pin di Google Maps sesuai lokasi sekolah!`,
+                    })
+                  }}
+                  className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold shrink-0 cursor-pointer"
+                >
+                  Pakai Tetap
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-3.5 bg-muted/30 border-t border-border flex items-center justify-end gap-2.5">

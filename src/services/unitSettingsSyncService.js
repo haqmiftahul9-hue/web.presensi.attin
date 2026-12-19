@@ -44,8 +44,10 @@ export function clearUnitSyncOp(id) {
 }
 
 export function unitToRow(unit = {}) {
-  const lat = Number(unit.latitude)
-  const lng = Number(unit.longitude)
+  const hasLat = unit.latitude != null && unit.latitude !== ''
+  const hasLng = unit.longitude != null && unit.longitude !== ''
+  const lat = hasLat ? Number(unit.latitude) : NaN
+  const lng = hasLng ? Number(unit.longitude) : NaN
   const rad = Number(unit.radius ?? unit.radius_meter)
   return {
     id: String(unit.id || '').trim(),
@@ -65,8 +67,10 @@ export function unitToRow(unit = {}) {
 
 export function rowToUnit(row = {}, existing = null) {
   const rad = Number(row.radius_meter ?? row.radius)
-  const lat = Number(row.latitude)
-  const lng = Number(row.longitude)
+  const hasLat = row.latitude != null && row.latitude !== ''
+  const hasLng = row.longitude != null && row.longitude !== ''
+  const lat = hasLat ? Number(row.latitude) : NaN
+  const lng = hasLng ? Number(row.longitude) : NaN
   return {
     ...(existing || {}),
     id: row.id,
