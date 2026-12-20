@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   checkIsMockProvider,
   checkAccuracyAnomaly,
@@ -237,6 +238,29 @@ test('Mapping sinkronisasi unitToRow dan rowToUnit menjaga konsistensi koordinat
   assert.equal(hydrated.radius, 85)
   assert.equal(hydrated.geofenceActive, true)
   assert.equal(hydrated.total, 18)
+})
+
+test('Transisi fallback dari GPS satelit presisi (±12m) ke jaringan kasar (±180m) tidak salah terdeteksi sebagai teleportasi', () => {
+  const t0 = Date.now()
+  const satelliteFix = { latitude: -0.625123, longitude: 100.123456, accuracy: 12, timestamp: t0 }
+  const networkFallback = { latitude: -0.620600, longitude: 100.123456, accuracy: 180, timestamp: t0 + 3500 }
+  assert.equal(checkTeleportation(satelliteFix, networkFallback).detected, false)
+})
+
+test('Jarak 1m, 2m, 3m hingga 120m dalam radius 120m selalu dinyatakan valid', () => {
+  for (const d of [0, 1, 2, 3, 15, 50, 120]) {
+    assert.equal(isWithinGeofenceRadius(d, 120, 12), true, `Jarak ${d}m seharusnya valid pada radius 120m`)
+  }
+  assert.equal(isWithinGeofenceRadius(180, 120, 12), false)
+})
+
+test('Hook useGeofence menjaga konsistensi snapshot lokasi dan tidak memanggil inspectGeolocationSecurity dua kali', () => {
+  const hookSrc = readFileSync('src/hooks/useGeofence.js', 'utf8')
+  const pageSrc = readFileSync('src/pages/mobile/MobilePresensiPage.jsx', 'utf8')
+  assert.ok(hookSrc.includes('skipSecurityCheck: true'), 'bacaPosisiSegar harus melewati cek keamanan ganda')
+  assert.ok(hookSrc.includes('punyaLiveAkurat'), 'bacaPosisiSegar harus langsung memakai fix GPS hidup yang akurat & segar')
+  assert.ok(hookSrc.includes('radius: r'), 'Snapshot lokasi harus menyertakan radius yang dipakai')
+  assert.ok(pageSrc.includes('gpsSegar?.jarak ?? geofence.jarak'), 'Sinkronisasi presensi harus memakai jarak dari snapshot tervalidasi')
 })
 
 console.log('\n================================================================================')

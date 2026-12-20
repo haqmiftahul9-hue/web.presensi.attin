@@ -459,10 +459,14 @@ function MobilePresensiPage() {
           posisi: geofence.posisi,
           akurasi: geofence.akurasi,
           jarak: geofence.jarak,
+          radius: geofence.radius,
           dalamRadius: geofence.dalamRadius,
           isFakeGps: geofence.isFakeGps,
           fakeReason: geofence.fakeReason,
         }
+    const radiusAktif = Number.isFinite(Number(g.radius)) && Number(g.radius) > 0
+      ? Number(g.radius)
+      : geofence.radius
 
     // 1. Cek Fake GPS / Mock Location
     if (g.isFakeGps) {
@@ -505,14 +509,14 @@ function MobilePresensiPage() {
       return {
         ok: false,
         dalam: false,
-        detail: `${formatMeter(g.jarak)} dari titik presensi (di luar batas radius ${geofence.radius} m, GPS ±${g.akurasi ?? '-'}m)`,
+        detail: `${formatMeter(g.jarak)} dari titik presensi (di luar batas radius ${radiusAktif} m, GPS ±${g.akurasi ?? '-'}m)`,
       }
     }
 
     return {
       ok: true,
       dalam: true,
-      detail: `${formatMeter(g.jarak)} dari titik presensi (radius ${geofence.radius} m, GPS ±${g.akurasi ?? '-'}m)`,
+      detail: `${formatMeter(g.jarak)} dari titik presensi (radius ${radiusAktif} m, GPS ±${g.akurasi ?? '-'}m)`,
     }
   }
 
@@ -745,12 +749,12 @@ function MobilePresensiPage() {
                       faceConfidence: finalComp.confidence,
                       photoBucket: uploadRes.bucket,
                       coordinates: {
-                        latitude: geofence.posisi?.latitude ?? geofence.latitude,
-                        longitude: geofence.posisi?.longitude ?? geofence.longitude,
-                        distance: geofence.jarak,
-                        outsideRadius: !geofence.dalamRadius,
-                        accuracy: geofence.akurasi,
-                        isMockDetected: Boolean(geofence.isFakeGps),
+                        latitude: gpsSegar?.posisi?.latitude ?? geofence.posisi?.latitude ?? geofence.latitude,
+                        longitude: gpsSegar?.posisi?.longitude ?? geofence.posisi?.longitude ?? geofence.longitude,
+                        distance: gpsSegar?.jarak ?? geofence.jarak,
+                        outsideRadius: !(gpsSegar?.dalamRadius ?? geofence.dalamRadius),
+                        accuracy: gpsSegar?.akurasi ?? geofence.akurasi,
+                        isMockDetected: Boolean(gpsSegar?.isFakeGps ?? geofence.isFakeGps),
                       },
                     })
                   }
@@ -839,12 +843,12 @@ function MobilePresensiPage() {
               lateMinutes: hasilWaktu.lateMinutes || 0,
               method: methodName,
               coordinates: {
-                latitude: geofence.posisi?.latitude ?? geofence.latitude,
-                longitude: geofence.posisi?.longitude ?? geofence.longitude,
-                distance: geofence.jarak,
-                outsideRadius: !geofence.dalamRadius,
-                accuracy: geofence.akurasi,
-                isMockDetected: Boolean(geofence.isFakeGps),
+                latitude: gpsSegar?.posisi?.latitude ?? geofence.posisi?.latitude ?? geofence.latitude,
+                longitude: gpsSegar?.posisi?.longitude ?? geofence.posisi?.longitude ?? geofence.longitude,
+                distance: gpsSegar?.jarak ?? geofence.jarak,
+                outsideRadius: !(gpsSegar?.dalamRadius ?? geofence.dalamRadius),
+                accuracy: gpsSegar?.akurasi ?? geofence.akurasi,
+                isMockDetected: Boolean(gpsSegar?.isFakeGps ?? geofence.isFakeGps),
               },
             })
           }
@@ -1016,12 +1020,12 @@ function MobilePresensiPage() {
 
     const presensiId = `${staff.id}-${tanggalServerISO}`
     const coordinates = {
-      latitude: geofence.posisi?.latitude ?? geofence.latitude,
-      longitude: geofence.posisi?.longitude ?? geofence.longitude,
-      distance: geofence.jarak,
-      outsideRadius: !geofence.dalamRadius,
-      accuracy: geofence.akurasi,
-      isMockDetected: Boolean(geofence.isFakeGps),
+      latitude: gpsSegarPulang?.posisi?.latitude ?? geofence.posisi?.latitude ?? geofence.latitude,
+      longitude: gpsSegarPulang?.posisi?.longitude ?? geofence.posisi?.longitude ?? geofence.longitude,
+      distance: gpsSegarPulang?.jarak ?? geofence.jarak,
+      outsideRadius: !(gpsSegarPulang?.dalamRadius ?? geofence.dalamRadius),
+      accuracy: gpsSegarPulang?.akurasi ?? geofence.akurasi,
+      isMockDetected: Boolean(gpsSegarPulang?.isFakeGps ?? geofence.isFakeGps),
     }
 
     // Upload foto scan wajah presensi pulang jika mode face & kamera aktif

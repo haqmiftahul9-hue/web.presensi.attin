@@ -124,11 +124,12 @@ export function checkTeleportation(prevPos, currentPos) {
   // Abaikan jika jeda waktu terlalu singkat (< 0.8s burst callback OS) atau terlalu lama (> 10 menit)
   if (timeDeltaSec < 0.8 || timeDeltaSec > 600) return { detected: false }
 
-  // Jika posisi sebelumnya berasal dari estimasi kasar jaringan/cell-tower (akurasi > 65m)
-  // lalu baru terkunci ke satelit GPS akurat, perpindahan mendadak adalah penguncian GPS alami (bukan teleportasi Fake GPS).
+  // Jika salah satu pembacaan adalah estimasi kasar jaringan/cell-tower (akurasi > 65m)
+  // — baik transisi kasar -> satelit akurat maupun satelit -> fallback jaringan —
+  // perpindahan mendadak adalah fluktuasi provider OS alami, bukan teleportasi Fake GPS.
   const prevAcc = Number(prevPos.accuracy || 0)
   const currAcc = Number(currentPos.accuracy || 0)
-  if (prevAcc > 65 && currAcc <= prevAcc) {
+  if ((prevAcc > 65 && currAcc <= prevAcc) || (currAcc > 65 && currAcc > prevAcc)) {
     return { detected: false }
   }
 

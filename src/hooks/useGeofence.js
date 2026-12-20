@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { jarakKeUnit, formatMeter, isWithinGeofenceRadius } from '../data/presensiMobile.js'
-import { inspectGeolocationSecurity } from '../services/antiFakeGpsService.js'
+import { checkIsMockProvider, inspectGeolocationSecurity } from '../services/antiFakeGpsService.js'
 
 const SUPPORTS_GPS = typeof navigator !== 'undefined' && 'geolocation' in navigator
 const GPS_CACHE_KEY = 'simpres_last_gps_fix'
@@ -121,41 +121,62 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
   const lastPos = useRef(initialFix ? { latitude: initialFix.latitude, longitude: initialFix.longitude } : null)
   const lastAccRef = useRef(initialFix?.accuracy ?? null)
   const lastFixTimeRef = useRef(initialFix?.timestamp ?? 0)
+  const lastFixSourceRef = useRef(initialFix ? 'cache' : 'none')
+  const isFakeGpsRef = useRef(false)
   const isMountedRef = useRef(true)
 
-  const handlePositionSuccess = useCallback((hasil) => {
+  const handlePositionSuccess = useCallback((hasil, options = {}) => {
     if (!isMountedRef.current) return
+    const { skipSecurityCheck = false, qualityOverride = null } = options
 
-    // Jalankan inspeksi keamanan Anti-Fake GPS
-    const sec = inspectGeolocationSecurity(hasil, { strictMode: true })
-    if (sec.isFake) {
+    // Cek mock provider paling awal agar GPS tiruan tidak pernah lolos diam-diam
+    const mockEarly = checkIsMockProvider(hasil)
+    if (mockEarly.detected) {
+      isFakeGpsRef.current = true
       setIsFakeGps(true)
-      setFakeReason(sec.reason)
-      setErrorGps(sec.reason)
+      setFakeReason(mockEarly.reason)
+      setErrorGps(mockEarly.reason)
       setMembaca(false)
       return
     }
-
-    setIsFakeGps(false)
-    setFakeReason(null)
 
     const baru = { latitude: hasil.coords.latitude, longitude: hasil.coords.longitude }
     const acc = Number.isFinite(hasil.coords.accuracy) ? Math.round(hasil.coords.accuracy) : null
     const nowTs = Date.now()
 
-    // Lindungi posisi satelit presisi (mis. ±12m) agar tidak ditimpa oleh fallback cell-tower/IP kasar (mis. ±350m)
+    // Lindungi posisi satelit presisi (mis. ±12m) agar tidak ditimpa maupun memicu
+    // anomali teleportasi akibat fallback cell-tower/IP kasar (mis. ±350m)
     const prevAcc = lastAccRef.current
     const prevAgeMs = nowTs - (lastFixTimeRef.current || 0)
     if (
       lastPos.current &&
       prevAcc != null &&
       acc != null &&
-      prevAgeMs < 20000 &&
+      prevAgeMs < 25000 &&
       acc > Math.max(80, prevAcc * 2.5)
     ) {
       setMembaca(false)
       return
     }
+
+    // Jalankan inspeksi keamanan Anti-Fake GPS (kecuali sudah diperiksa oleh bacaPosisiSegar)
+    let quality = qualityOverride
+    if (!skipSecurityCheck) {
+      const sec = inspectGeolocationSecurity(hasil, { strictMode: true })
+      if (sec.isFake) {
+        isFakeGpsRef.current = true
+        setIsFakeGps(true)
+        setFakeReason(sec.reason)
+        setErrorGps(sec.reason)
+        setMembaca(false)
+        return
+      }
+      quality = sec.quality || quality
+    }
+
+    isFakeGpsRef.current = false
+    setIsFakeGps(false)
+    setFakeReason(null)
 
     // Simpan ke cache modul & localStorage (hanya bila akurasinya layak)
     saveFix(baru, acc)
@@ -175,8 +196,9 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
     }
     lastAccRef.current = acc
     lastFixTimeRef.current = nowTs
+    lastFixSourceRef.current = 'live'
     setAkurasi(acc)
-    setAccuracyQuality(sec.quality || 'sedang')
+    setAccuracyQuality(quality || (acc != null && acc <= 15 ? 'sangat_baik' : acc != null && acc <= 40 ? 'baik' : acc != null && acc <= 150 ? 'sedang' : 'lemah'))
     setErrorGps(null)
     setMembaca(false)
   }, [])
@@ -288,23 +310,34 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
   unitRef.current = { unit: unitParsed, radius: effectiveRadius, geofenceWajib }
 
   /**
-   * Baca GPS segar tepat saat tombol presensi ditekan, lalu hitung ulang jarak &
-   * status radius dari bacaan itu. Bila pembacaan gagal/timeout, kembali ke
-   * posisi terakhir yang valid. Tidak pernah menggantung (selalu selesai ≤ timeoutMs).
+   * Pastikan snapshot lokasi saat tombol presensi ditekan selalu konsisten dengan
+   * posisi GPS akurat terkini:
+   *  - Jika stream GPS hidup baru saja mengunci posisi akurat (≤ 20 detik, ≤ 150m),
+   *    langsung pakai posisi tersebut tanpa menurunkan kualitas ke lokasi jaringan.
+   *  - Jika belum ada/basi, baca GPS segar berakurasi tinggi dan lindungi dari
+   *    fallback cell-tower/Wi-Fi kasar.
+   *  - Hanya memanggil inspectGeolocationSecurity 1x per bacaan agar riwayat anti-fake bersih.
    */
   const bacaPosisiSegar = useCallback((timeoutMs = 8000) => new Promise((resolve) => {
     let selesai = false
-    const { unit: u, radius: r } = unitRef.current
-    const susun = (pos, acc, fake = false, fakeAlasan = null) => {
+    const { unit: u, radius: r, geofenceWajib: wajib } = unitRef.current
+    const susun = (pos, acc, fake = false, fakeAlasan = null, segar = true) => {
       const jrk = pos && u?.latitude != null && u?.longitude != null && !fake ? jarakKeUnit(pos, u) : null
+      const dalam = !wajib || (
+        !fake &&
+        Number.isFinite(jrk) &&
+        (acc == null || acc <= 150) &&
+        isWithinGeofenceRadius(jrk, r, acc)
+      )
       return {
         posisi: pos,
         akurasi: acc,
         jarak: jrk,
-        dalamRadius: Number.isFinite(jrk) && (acc == null || acc <= 150) && isWithinGeofenceRadius(jrk, r, acc),
+        radius: r,
+        dalamRadius: dalam,
         isFakeGps: fake,
         fakeReason: fakeAlasan,
-        segar: true,
+        segar,
       }
     }
     const akhiri = (hasil) => {
@@ -313,40 +346,100 @@ export function useGeofence({ unit, radius, staffId, aktif = true }) {
       clearTimeout(timer)
       resolve(hasil)
     }
-    const cadangan = () => susun(lastPos.current, lastAccRef.current)
-    const timer = setTimeout(() => akhiri({ ...cadangan(), segar: false }), timeoutMs)
+    const cadangan = () => susun(lastPos.current, lastAccRef.current, isFakeGpsRef.current, null, false)
 
-    if (!SUPPORTS_GPS) {
-      akhiri({ ...cadangan(), segar: false })
+    // Fast path: jika stream GPS hidup sudah punya titik akurat & segar (≤ 20 detik),
+    // gunakan langsung agar 100% konsisten dengan status radar di layar.
+    const liveAgeMs = Date.now() - (lastFixTimeRef.current || 0)
+    const punyaLiveAkurat =
+      !isFakeGpsRef.current &&
+      lastFixSourceRef.current === 'live' &&
+      Boolean(lastPos.current) &&
+      liveAgeMs <= 20000 &&
+      (lastAccRef.current == null || lastAccRef.current <= 150)
+
+    if (punyaLiveAkurat) {
+      resolve(susun(lastPos.current, lastAccRef.current, false, null, true))
       return
     }
+
+    const timer = setTimeout(() => akhiri(cadangan()), timeoutMs)
+
+    if (!SUPPORTS_GPS) {
+      akhiri(cadangan())
+      return
+    }
+
     const sukses = (hasil) => {
-      const sec = inspectGeolocationSecurity(hasil, { strictMode: false })
-      if (sec.isFake) {
-        akhiri(susun(null, null, true, sec.reason))
+      const mockEarly = checkIsMockProvider(hasil)
+      if (mockEarly.detected) {
+        isFakeGpsRef.current = true
+        setIsFakeGps(true)
+        setFakeReason(mockEarly.reason)
+        setErrorGps(mockEarly.reason)
+        akhiri(susun(null, null, true, mockEarly.reason, true))
         return
       }
+
       const pos = { latitude: hasil.coords.latitude, longitude: hasil.coords.longitude }
       const acc = Number.isFinite(hasil.coords.accuracy) ? Math.round(hasil.coords.accuracy) : null
-      handlePositionSuccess(hasil)
-      akhiri(susun(pos, acc))
+      const prevAcc = lastAccRef.current
+      const prevAgeMs = Date.now() - (lastFixTimeRef.current || 0)
+
+      // Jangan biarkan bacaan fallback jaringan kasar mengalahkan fix GPS akurat yang masih segar
+      if (
+        lastPos.current &&
+        prevAcc != null &&
+        prevAcc <= 150 &&
+        prevAgeMs < 30000 &&
+        acc != null &&
+        acc > Math.max(80, prevAcc * 2.5)
+      ) {
+        akhiri(susun(lastPos.current, prevAcc, false, null, false))
+        return
+      }
+
+      const sec = inspectGeolocationSecurity(hasil, { strictMode: false })
+      if (sec.isFake) {
+        isFakeGpsRef.current = true
+        setIsFakeGps(true)
+        setFakeReason(sec.reason)
+        setErrorGps(sec.reason)
+        akhiri(susun(null, null, true, sec.reason, true))
+        return
+      }
+
+      handlePositionSuccess(hasil, { skipSecurityCheck: true, qualityOverride: sec.quality })
+      akhiri(susun(pos, acc, false, null, true))
     }
-    const gagal = () => akhiri({ ...cadangan(), segar: false })
+
+    const punyaCadanganAkurat =
+      !isFakeGpsRef.current &&
+      Boolean(lastPos.current) &&
+      (Date.now() - (lastFixTimeRef.current || 0)) < 30000 &&
+      (lastAccRef.current == null || lastAccRef.current <= 150)
+
+    const gagal = () => akhiri(cadangan())
     try {
       navigator.geolocation.getCurrentPosition(
         sukses,
         () => {
+          // Jika sudah punya titik akurat & segar (<30s), jangan turunkan ke lokasi jaringan kasar
+          if (punyaCadanganAkurat) {
+            akhiri(susun(lastPos.current, lastAccRef.current, false, null, false))
+            return
+          }
           try {
             navigator.geolocation.getCurrentPosition(
               sukses,
               gagal,
-              { enableHighAccuracy: false, maximumAge: 5000, timeout: Math.max(2000, timeoutMs - 3500) },
+              { enableHighAccuracy: false, maximumAge: 5000, timeout: Math.max(2000, timeoutMs - 4500) },
             )
           } catch {
             gagal()
           }
         },
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: Math.max(2500, timeoutMs - 4500) },
+        { enableHighAccuracy: true, maximumAge: 3000, timeout: Math.max(3500, timeoutMs - 2000) },
       )
     } catch {
       gagal()
