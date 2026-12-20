@@ -447,6 +447,7 @@ function MobilePresensiPage() {
       return {
         ok: true,
         dalam: true,
+        dalamRadius: true,
         detail: 'Validasi radius dinonaktifkan oleh administrator unit',
       }
     }
@@ -473,6 +474,7 @@ function MobilePresensiPage() {
       return {
         ok: false,
         dalam: false,
+        dalamRadius: false,
         detail: `Fake GPS Terdeteksi: ${g.fakeReason || 'Aplikasi pemalsu lokasi aktif'}. Matikan aplikasi untuk presensi.`,
       }
     }
@@ -482,6 +484,7 @@ function MobilePresensiPage() {
       return {
         ok: false,
         dalam: false,
+        dalamRadius: false,
         detail: geofence.errorGps || 'GPS tidak aktif. Mohon aktifkan izin lokasi/GPS pada perangkat Anda.',
       }
     }
@@ -491,6 +494,7 @@ function MobilePresensiPage() {
       return {
         ok: false,
         dalam: false,
+        dalamRadius: false,
         detail: 'Koordinat titik presensi unit belum diatur oleh administrator',
       }
     }
@@ -500,6 +504,7 @@ function MobilePresensiPage() {
       return {
         ok: false,
         dalam: false,
+        dalamRadius: false,
         detail: `Akurasi sinyal GPS lemah (±${g.akurasi}m). Mohon dekati area terbuka agar terkunci satelit.`,
       }
     }
@@ -509,6 +514,7 @@ function MobilePresensiPage() {
       return {
         ok: false,
         dalam: false,
+        dalamRadius: false,
         detail: `${formatMeter(g.jarak)} dari titik presensi (di luar batas radius ${radiusAktif} m, GPS ±${g.akurasi ?? '-'}m)`,
       }
     }
@@ -516,6 +522,7 @@ function MobilePresensiPage() {
     return {
       ok: true,
       dalam: true,
+      dalamRadius: true,
       detail: `${formatMeter(g.jarak)} dari titik presensi (radius ${radiusAktif} m, GPS ±${g.akurasi ?? '-'}m)`,
     }
   }

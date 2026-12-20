@@ -13,7 +13,7 @@ import {
   hitungJarakMeter,
   inspectGeolocationSecurity,
 } from '../src/services/antiFakeGpsService.js'
-import { getUnitEffectiveRadius, isWithinGeofenceRadius, jarakMeter } from '../src/data/presensiMobile.js'
+import { getUnitEffectiveRadius, isWithinGeofenceRadius, jarakMeter, langkahValidasi } from '../src/data/presensiMobile.js'
 import { unitToRow, rowToUnit } from '../src/services/unitSettingsSyncService.js'
 
 console.log('================================================================================')
@@ -261,6 +261,31 @@ test('Hook useGeofence menjaga konsistensi snapshot lokasi dan tidak memanggil i
   assert.ok(hookSrc.includes('punyaLiveAkurat'), 'bacaPosisiSegar harus langsung memakai fix GPS hidup yang akurat & segar')
   assert.ok(hookSrc.includes('radius: r'), 'Snapshot lokasi harus menyertakan radius yang dipakai')
   assert.ok(pageSrc.includes('gpsSegar?.jarak ?? geofence.jarak'), 'Sinkronisasi presensi harus memakai jarak dari snapshot tervalidasi')
+})
+
+test('langkahValidasi membaca properti ok maupun dalamRadius pada hasil validasi lokasi', () => {
+  const lolosDariOk = langkahValidasi({
+    lokasi: { ok: true, dalam: true, detail: '0 m dari titik presensi (radius 120 m, GPS ±14m)' },
+    waktu: { ok: true, detail: 'Tepat waktu' },
+    biometri: { ok: true, detail: 'Wajah cocok' },
+  })
+  assert.equal(lolosDariOk[0].ok, true, 'lokasi.ok === true wajib menghasilkan langkah lokasi lolos')
+  assert.equal(lolosDariOk[1].ok, true)
+  assert.equal(lolosDariOk[2].ok, true)
+
+  const gagalDariOk = langkahValidasi({
+    lokasi: { ok: false, dalamRadius: true, detail: 'Gagal' },
+    waktu: { ok: true, detail: 'Tepat waktu' },
+    biometri: { ok: true, detail: 'Wajah cocok' },
+  })
+  assert.equal(gagalDariOk[0].ok, false, 'lokasi.ok === false wajib diprioritaskan')
+
+  const kompatLama = langkahValidasi({
+    lokasi: { dalamRadius: true, detail: 'Kompatibel' },
+    waktu: { ok: true, detail: 'OK' },
+    biometri: { ok: true, detail: 'OK' },
+  })
+  assert.equal(kompatLama[0].ok, true, 'fallback lokasi.dalamRadius tetap didukung')
 })
 
 console.log('\n================================================================================')

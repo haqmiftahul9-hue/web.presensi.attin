@@ -235,7 +235,7 @@ export function langkahValidasi({ lokasi, waktu, biometri }) {
       icon: 'my_location',
       judul: 'Validasi Lokasi',
       detail: lokasi?.detail || 'Mencoba membaca koordinat GPS',
-      ok: Boolean(lokasi?.dalamRadius),
+      ok: Boolean(typeof lokasi?.ok === 'boolean' ? lokasi.ok : lokasi?.dalamRadius),
     },
     {
       key: 'waktu',
