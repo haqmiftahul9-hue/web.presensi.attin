@@ -27,9 +27,10 @@ export const GATE_LOG_TYPES = [
   'Kejadian Harian',
 ]
 
-export const GATE_SHIFT_OPTIONS = ['Pagi', 'Siang/Pulang', 'Sehari Penuh']
+export const GATE_DUTY_LABEL = 'Piket'
+export const GATE_SHIFT_OPTIONS = [GATE_DUTY_LABEL]
 
-export const GATE_DUTY_DEFAULT_START_TIME = '06:30'
+export const GATE_DUTY_DEFAULT_START_TIME = '06:40'
 export const GATE_DUTY_CUTOFF_TIME = '07:15'
 
 export const GATE_QUICK_LOG_PRESETS = [
@@ -717,18 +718,18 @@ export const INITIAL_STUDENT_ATTENDANCES = [
 ]
 
 export const INITIAL_GATE_DUTY_SCHEDULES = [
-  { id: 'gds-1', unitId: 'sd', staffId: 116, staffNiy: '021720016', staffName: 'Budi Prabowo, S.Pd.Gr', dayOfWeek: 1, dayName: 'Senin', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Penyambutan siswa gerbang utama' },
-  { id: 'gds-2', unitId: 'sd', staffId: 102, staffNiy: '021719002', staffName: 'Mega Puspa Rina, S.Pd', dayOfWeek: 1, dayName: 'Senin', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
-  { id: 'gds-3', unitId: 'sd', staffId: 105, staffNiy: '021719005', staffName: 'Safira Martin, S.Pd', dayOfWeek: 2, dayName: 'Selasa', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Penyambutan siswa gerbang utama' },
-  { id: 'gds-4', unitId: 'sd', staffId: 103, staffNiy: '021722003', staffName: 'Gea Ovitriyani, S.Pd', dayOfWeek: 2, dayName: 'Selasa', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
-  { id: 'gds-5', unitId: 'sd', staffId: 106, staffNiy: '021720006', staffName: 'Yesi Dania, S.Pd', dayOfWeek: 3, dayName: 'Rabu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
-  { id: 'gds-6', unitId: 'sd', staffId: 104, staffNiy: '021720004', staffName: 'Elisa Pitriani, S.Pd', dayOfWeek: 3, dayName: 'Rabu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
-  { id: 'gds-7', unitId: 'sd', staffId: 113, staffNiy: '021718013', staffName: 'Nasrul, S.Pd.I.Gr', dayOfWeek: 4, dayName: 'Kamis', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
-  { id: 'gds-8', unitId: 'sd', staffId: 111, staffNiy: '021722011', staffName: 'Nova Putri Ayu, S.Pd', dayOfWeek: 4, dayName: 'Kamis', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
-  { id: 'gds-9', unitId: 'sd', staffId: 109, staffNiy: '021720009', staffName: 'Rima Melati, S.Pd', dayOfWeek: 5, dayName: 'Jumat', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
-  { id: 'gds-10', unitId: 'sd', staffId: 114, staffNiy: '021721014', staffName: 'Reni Defrianti, S.Pd', dayOfWeek: 5, dayName: 'Jumat', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
-  { id: 'gds-11', unitId: 'sd', staffId: 110, staffNiy: '021718010', staffName: 'Aprilia Sri Wayhuni, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
-  { id: 'gds-12', unitId: 'sd', staffId: 118, staffNiy: '021725018', staffName: 'Tazkia Febrina, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', shiftName: 'Pagi', startTime: '06:30', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-1', unitId: 'sd', staffId: 116, staffNiy: '021720016', staffName: 'Budi Prabowo, S.Pd.Gr', dayOfWeek: 1, dayName: 'Senin', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Penyambutan siswa gerbang utama' },
+  { id: 'gds-2', unitId: 'sd', staffId: 102, staffNiy: '021719002', staffName: 'Mega Puspa Rina, S.Pd', dayOfWeek: 1, dayName: 'Senin', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-3', unitId: 'sd', staffId: 105, staffNiy: '021719005', staffName: 'Safira Martin, S.Pd', dayOfWeek: 2, dayName: 'Selasa', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Penyambutan siswa gerbang utama' },
+  { id: 'gds-4', unitId: 'sd', staffId: 103, staffNiy: '021722003', staffName: 'Gea Ovitriyani, S.Pd', dayOfWeek: 2, dayName: 'Selasa', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-5', unitId: 'sd', staffId: 106, staffNiy: '021720006', staffName: 'Yesi Dania, S.Pd', dayOfWeek: 3, dayName: 'Rabu', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-6', unitId: 'sd', staffId: 104, staffNiy: '021720004', staffName: 'Elisa Pitriani, S.Pd', dayOfWeek: 3, dayName: 'Rabu', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-7', unitId: 'sd', staffId: 113, staffNiy: '021718013', staffName: 'Nasrul, S.Pd.I.Gr', dayOfWeek: 4, dayName: 'Kamis', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-8', unitId: 'sd', staffId: 111, staffNiy: '021722011', staffName: 'Nova Putri Ayu, S.Pd', dayOfWeek: 4, dayName: 'Kamis', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-9', unitId: 'sd', staffId: 109, staffNiy: '021720009', staffName: 'Rima Melati, S.Pd', dayOfWeek: 5, dayName: 'Jumat', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-10', unitId: 'sd', staffId: 114, staffNiy: '021721014', staffName: 'Reni Defrianti, S.Pd', dayOfWeek: 5, dayName: 'Jumat', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
+  { id: 'gds-11', unitId: 'sd', staffId: 110, staffNiy: '021718010', staffName: 'Aprilia Sri Wayhuni, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang utama' },
+  { id: 'gds-12', unitId: 'sd', staffId: 118, staffNiy: '021725018', staffName: 'Tazkia Febrina, S.Pd', dayOfWeek: 6, dayName: 'Sabtu', shiftName: 'Piket', startTime: '06:40', endTime: '07:15', isActive: true, notes: 'Gerbang selatan' },
   {
     id: 'gds-smp-1',
     unitId: 'smp',
@@ -737,8 +738,8 @@ export const INITIAL_GATE_DUTY_SCHEDULES = [
     staffName: 'Erianto, S.Ag, M.Pd.I',
     dayOfWeek: 1,
     dayName: 'Senin',
-    shiftName: 'Pagi',
-    startTime: '06:30',
+    shiftName: 'Piket',
+    startTime: '06:40',
     endTime: '07:15',
     isActive: true,
     notes: 'Gerbang utama SMP',
@@ -765,17 +766,17 @@ function buildDemoSdGateDutyAttendances() {
       // Gea Ovitriyani (staffId 103) izin pribadi pada 2026-12-08 -> dicatat Izin/Digantikan, sisanya Hadir < 07:15
       const isGeaLeave = sch.staffId === 103 && iso === '2026-12-08'
       if (isGeaLeave) return
-      const min = 36 + ((dIdx * 5 + sIdx * 11) % 26) // 06:36 - 07:01 WIB
-      const hhmm = `06:${String(min).padStart(2, '0')}:00`
+      const min = 41 + ((dIdx * 5 + sIdx * 11) % 31) // 06:41 - 07:11 WIB
+      const hhmm = `${min >= 60 ? '07' : '06'}:${String(min % 60).padStart(2, '0')}:00`
       out.push({
         id: `gda-${seq++}`,
         unitId: 'sd',
         dutyScheduleId: sch.id,
         dutyDate: iso,
         dayOfWeek: dow,
-        shiftName: sch.shiftName,
-        scheduledStart: sch.startTime,
-        scheduledEnd: sch.endTime,
+        shiftName: 'Piket',
+        scheduledStart: '06:40',
+        scheduledEnd: '07:15',
         staffId: sch.staffId,
         staffNiy: sch.staffNiy,
         staffName: sch.staffName,

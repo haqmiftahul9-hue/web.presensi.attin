@@ -14,6 +14,8 @@ import {
   INITIAL_STAFF_DAILY_JOURNALS,
   INITIAL_RPP_SUBMISSIONS,
   DEFAULT_GATE_DUTY_SETTINGS,
+  GATE_DUTY_LABEL,
+  GATE_DUTY_DEFAULT_START_TIME,
   GATE_DUTY_CUTOFF_TIME,
 } from '../data/academicStudentSeed.js'
 
@@ -338,8 +340,7 @@ export function computeGateDutyAttendanceKey(record = {}) {
   const unitId = String(record.unitId || record.unit_id || 'sd').trim().toLowerCase()
   const staffId = Number(record.staffId ?? record.staff_id ?? 0)
   const dutyDate = String(record.dutyDate || record.duty_date || '').slice(0, 10)
-  const shiftName = String(record.shiftName || record.shift_name || 'Pagi').trim()
-  return `${unitId}:${staffId}:${dutyDate}:${shiftName}`
+  return `${unitId}:${staffId}:${dutyDate}:${GATE_DUTY_LABEL}`
 }
 
 export function gateDutyScheduleToRow(item = {}) {
@@ -351,9 +352,9 @@ export function gateDutyScheduleToRow(item = {}) {
     staff_name: item.staffName || null,
     day_of_week: Number(item.dayOfWeek),
     day_name: item.dayName,
-    shift_name: item.shiftName || 'Pagi',
-    start_time: String(item.startTime || '06:30').slice(0, 5),
-    end_time: String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    shift_name: GATE_DUTY_LABEL,
+    start_time: GATE_DUTY_DEFAULT_START_TIME,
+    end_time: GATE_DUTY_CUTOFF_TIME,
     is_active: item.isActive !== false,
     notes: item.notes || null,
   }
@@ -368,9 +369,9 @@ export function rowToGateDutySchedule(row = {}) {
     staffName: row.staff_name || '',
     dayOfWeek: Number(row.day_of_week) || 1,
     dayName: row.day_name || 'Senin',
-    shiftName: row.shift_name || 'Pagi',
-    startTime: String(row.start_time || '06:30').slice(0, 5),
-    endTime: String(row.end_time || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    shiftName: GATE_DUTY_LABEL,
+    startTime: GATE_DUTY_DEFAULT_START_TIME,
+    endTime: GATE_DUTY_CUTOFF_TIME,
     isActive: row.is_active !== false,
     notes: row.notes || '',
   }
@@ -383,9 +384,9 @@ export function gateDutyAttendanceToRow(item = {}) {
     duty_schedule_id: item.dutyScheduleId ? toStableUuid(item.dutyScheduleId) : null,
     duty_date: String(item.dutyDate || '').slice(0, 10),
     day_of_week: Number(item.dayOfWeek) || 1,
-    shift_name: item.shiftName || 'Pagi',
-    scheduled_start: String(item.scheduledStart || '06:30').slice(0, 5),
-    scheduled_end: String(item.scheduledEnd || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    shift_name: GATE_DUTY_LABEL,
+    scheduled_start: GATE_DUTY_DEFAULT_START_TIME,
+    scheduled_end: GATE_DUTY_CUTOFF_TIME,
     staff_id: Number(item.staffId),
     staff_niy: item.staffNiy || null,
     staff_name: item.staffName || '-',
@@ -409,9 +410,9 @@ export function rowToGateDutyAttendance(row = {}) {
     dutyScheduleId: row.duty_schedule_id ? fromStableUuid(row.duty_schedule_id) : null,
     dutyDate: String(row.duty_date || '').slice(0, 10),
     dayOfWeek: Number(row.day_of_week) || 1,
-    shiftName: row.shift_name || 'Pagi',
-    scheduledStart: String(row.scheduled_start || '06:30').slice(0, 5),
-    scheduledEnd: String(row.scheduled_end || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+    shiftName: GATE_DUTY_LABEL,
+    scheduledStart: GATE_DUTY_DEFAULT_START_TIME,
+    scheduledEnd: GATE_DUTY_CUTOFF_TIME,
     staffId: row.staff_id != null ? Number(row.staff_id) : null,
     staffNiy: row.staff_niy || '',
     staffName: row.staff_name || '',
@@ -430,8 +431,8 @@ export function rowToGateDutyAttendance(row = {}) {
 export function gateDutySettingsToRow(item = {}) {
   return {
     unit_id: item.unitId,
-    gate_cutoff_time: String(item.gateCutoffTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
-    default_start_time: String(item.defaultStartTime || '06:30').slice(0, 5),
+    gate_cutoff_time: GATE_DUTY_CUTOFF_TIME,
+    default_start_time: GATE_DUTY_DEFAULT_START_TIME,
     use_custom_location: Boolean(item.useCustomLocation),
     gate_location_name: item.gateLocationName || DEFAULT_GATE_DUTY_SETTINGS.gateLocationName,
     custom_latitude: item.customLatitude != null && item.customLatitude !== '' ? Number(item.customLatitude) : null,
@@ -447,8 +448,8 @@ export function gateDutySettingsToRow(item = {}) {
 export function rowToGateDutySettings(row = {}) {
   return {
     unitId: row.unit_id || 'sd',
-    gateCutoffTime: String(row.gate_cutoff_time || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
-    defaultStartTime: String(row.default_start_time || '06:30').slice(0, 5),
+    gateCutoffTime: GATE_DUTY_CUTOFF_TIME,
+    defaultStartTime: GATE_DUTY_DEFAULT_START_TIME,
     useCustomLocation: Boolean(row.use_custom_location),
     gateLocationName: row.gate_location_name || DEFAULT_GATE_DUTY_SETTINGS.gateLocationName,
     customLatitude: row.custom_latitude != null ? Number(row.custom_latitude) : null,

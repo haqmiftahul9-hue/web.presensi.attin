@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createTestServer } from './_test-server.mjs'
 
 const server = await createTestServer()
@@ -25,13 +26,17 @@ const {
   validateGateDutyCheckInWindow,
   buildUnitGateDutyRecap,
   buildPersonalGateDutyRecap,
+  buildPersonalGateDutyWordHtml,
+  buildPersonalGateDutyExcelSheets,
+  buildUnitGateDutyWordHtml,
+  buildUnitGateDutyExcelSheets,
   exportPersonalGateDutyPdf,
   exportUnitGateDutyPdf,
 } = recapSvc
 
 await server.close()
 
-console.log('UJI PIKET GERBANG: JADWAL MULTI-HARI, BATAS 07:15 WIB TANPA TOLERANSI, LOKASI & PDF')
+console.log('UJI PIKET GERBANG: TANPA SHIFT PAGI, 06:40-07:15 WIB, CEKLIS DALAM RADIUS & PDF')
 console.log('='.repeat(85))
 
 let passed = 0
@@ -85,7 +90,7 @@ await test('1. Wakil Kepala Sekolah berwenang kelola piket & rekap tanpa membuka
   }
   assert.equal(selectCanManageGateDuty(stateAppointed), true, 'Pegawai yang ditunjuk Wakasek berwenang kelola piket')
 
-  // Wakasek membagi jadwal multi-hari (Senin, Rabu, Jumat) dengan batas 07:15 WIB
+  // Wakasek membagi jadwal multi-hari (Senin, Rabu, Jumat) — dinormalisasi menjadi 'Piket', 06:40 - 07:15 WIB
   const items = [1, 3, 5].map((day) => ({
     id: `gds-vp-test-${day}`,
     unitId: 'sd',
@@ -94,23 +99,43 @@ await test('1. Wakil Kepala Sekolah berwenang kelola piket & rekap tanpa membuka
     staffName: 'Diana Mardatillah, S.Pd.GSD',
     dayOfWeek: day,
     dayName: ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][day],
-    shiftName: 'Pagi',
-    startTime: '06:30',
-    endTime: '07:45', // Harus otomatis dikunci maksimal 07:15 oleh reducer
+    shiftName: 'Pagi', // Data lama harus otomatis dinormalisasi menjadi 'Piket'
+    startTime: '06:30', // Harus dinormalisasi menjadi '06:40'
+    endTime: '07:45', // Harus dikunci menjadi '07:15'
     isActive: true,
   }))
   const afterAssign = simPresReducer(stateVp, { type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: items })
   const assignedDiana = afterAssign.gateDutySchedules.filter((g) => g.staffId === 115 && g.id.startsWith('gds-vp-test-'))
   assert.equal(assignedDiana.length, 3, 'Wakasek berhasil membagi 3 hari piket dalam seminggu')
+  assert.ok(assignedDiana.every((g) => g.shiftName === 'Piket'), 'Seluruh jadwal dinormalisasi menjadi Piket (bukan Pagi)')
+  assert.ok(assignedDiana.every((g) => g.startTime === '06:40'), 'Jam mulai piket dikunci seragam 06:40 WIB')
   assert.ok(assignedDiana.every((g) => g.endTime === '07:15'), 'Batas piket dikunci maksimal 07:15 WIB tanpa toleransi')
 })
 
-await test('2. Aturan ketat jadwal harian & batas 07:15 WIB tanpa toleransi', () => {
-  // Budi Prabowo (staffId: 116) di seed terjadwal Senin (1) pukul 06:30 - 07:15
+await test('2. Aturan ketat jadwal harian & jendela waktu 06:40 – 07:15 WIB tanpa toleransi', () => {
+  // Budi Prabowo (staffId: 116) di seed terjadwal Senin (1) pukul 06:40 - 07:15
   const stateBudi = {
     ...initialState,
     currentUser: { role: ROLE_GURU_PEGAWAI, unitId: 'sd', staffId: 116, niy: '021720016' },
   }
+
+  // Senin 2026-12-14 jam 06:39:59 WIB -> BELUM DIBUKA (BEFORE_WINDOW)
+  const sebelumBuka = new Date('2026-12-14T06:39:59+07:00')
+  const winEarly = validateGateDutyCheckInWindow({
+    schedules: stateBudi.gateDutySchedules.filter((g) => g.staffId === 116),
+    nowDate: sebelumBuka,
+  })
+  assert.equal(winEarly.allowed, false, 'Sebelum 06:40 WIB wajib ditolak')
+  assert.equal(winEarly.code, 'BEFORE_WINDOW')
+
+  // Senin 2026-12-14 tepat pukul 06:40:00 WIB -> DIIZINKAN
+  const tepatBuka = new Date('2026-12-14T06:40:00+07:00')
+  const winOpenStart = validateGateDutyCheckInWindow({
+    schedules: stateBudi.gateDutySchedules.filter((g) => g.staffId === 116),
+    nowDate: tepatBuka,
+  })
+  assert.equal(winOpenStart.allowed, true, 'Tepat 06:40:00 WIB sudah dibuka')
+  assert.equal(winOpenStart.code, 'OPEN')
 
   // Senin 2026-12-14 jam 06:50 WIB -> DIIZINKAN
   const seninPagi = new Date('2026-12-14T06:50:00+07:00')
@@ -138,6 +163,12 @@ await test('2. Aturan ketat jadwal harian & batas 07:15 WIB tanpa toleransi', ()
   assert.equal(winLate.allowed, false, 'Lewat 07:15 WIB wajib ditolak tanpa toleransi')
   assert.equal(winLate.code, 'PAST_CUTOFF')
 
+  // Cek selector status Beranda sebelum 06:40 vs saat terbuka
+  const statusEarly = selectTodaySelfGateDutyStatus(stateBudi, sebelumBuka)
+  assert.equal(statusEarly.beforeWindow, true)
+  assert.equal(statusEarly.startTime, '06:40')
+  assert.equal(statusEarly.cutoff, '07:15')
+
   // Selasa 2026-12-15 jam 06:45 WIB -> BUKAN JADWAL BUDI -> DITOLAK
   const selasaPagi = new Date('2026-12-15T06:45:00+07:00')
   const schedSelasa = selectSelfScheduledGateDutiesForDate(stateBudi, selasaPagi)
@@ -148,6 +179,56 @@ await test('2. Aturan ketat jadwal harian & batas 07:15 WIB tanpa toleransi', ()
   })
   assert.equal(winWrongDay.allowed, false)
   assert.equal(winWrongDay.code, 'NOT_SCHEDULED_TODAY')
+})
+
+await test('2b. Normalisasi data lama (Pagi -> Piket) & verifikasi UI ceklis tanpa Shift Pagi', () => {
+  assert.ok(
+    initialState.gateDutySchedules.every((g) => g.shiftName === 'Piket' && g.startTime === '06:40' && g.endTime === '07:15'),
+    'Seluruh seed jadwal piket memakai Piket & 06:40 - 07:15 WIB'
+  )
+
+  // Data kehadiran lama berlabel 'Pagi' tetap terdeteksi hadir di rekap
+  const legacyRecap = buildUnitGateDutyRecap({
+    schedules: initialState.gateDutySchedules,
+    attendances: [
+      {
+        id: 'legacy-gda-1',
+        unitId: 'sd',
+        dutyScheduleId: 'gds-1',
+        dutyDate: '2026-12-14',
+        dayOfWeek: 1,
+        shiftName: 'Pagi',
+        scheduledStart: '06:30',
+        scheduledEnd: '07:15',
+        staffId: 116,
+        staffNiy: '021720016',
+        staffName: 'Budi Prabowo, S.Pd.Gr',
+        checkInTime: '2026-12-14T06:48:00+07:00',
+        distanceMeters: 10,
+        locationName: 'SDIT Attin Sumbar',
+      },
+    ],
+    leaves: [],
+    holidays: [],
+    staffList: initialState.staff,
+    unitId: 'sd',
+    periodType: 'daily',
+    date: '2026-12-14',
+    nowDate: new Date('2026-12-14T08:00:00+07:00'),
+  })
+  const budiRow = legacyRecap.dailyRows.find((r) => r.staffId === 116)
+  assert.equal(budiRow?.status, 'Hadir', 'Kehadiran lama berlabel Pagi tetap terbaca Hadir')
+  assert.equal(budiRow?.shiftName, 'Piket')
+  assert.equal(budiRow?.scheduledWindow, '06:40 - 07:15')
+
+  const mobileSrc = readFileSync('src/pages/mobile/MobilePiketGerbangPage.jsx', 'utf8')
+  const berandaSrc = readFileSync('src/pages/mobile/MobileBerandaPage.jsx', 'utf8')
+  const desktopSrc = readFileSync('src/pages/PiketGerbangPage.jsx', 'utf8')
+  assert.equal(/Shift Pagi/i.test(mobileSrc), false, 'Mobile Piket Gerbang bebas teks Shift Pagi')
+  assert.equal(/Shift \$\{/.test(berandaSrc), false, 'Beranda Mobile bebas teks Shift ...')
+  assert.equal(/Semua Shift/i.test(desktopSrc), false, 'Desktop Piket Gerbang bebas dropdown Semua Shift')
+  assert.ok(/type="checkbox"/.test(mobileSrc) && /Ceklis Hadir Piket Gerbang/.test(mobileSrc), 'Mobile memakai ceklis konfirmasi kehadiran')
+  assert.ok(/disabled=\{!isGeoReady \|\| !dutyChecked/.test(mobileSrc), 'Tombol simpan terkunci sebelum dalam radius & ceklis dicentang')
 })
 
 await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian opsional tetap 100% hadir', () => {
@@ -200,13 +281,13 @@ await test('3. Presensi piket berbasis lokasi (tanpa scan wajah/QR) & kejadian o
         dutyScheduleId: 'gds-1',
         dutyDate: '2026-12-14',
         dayOfWeek: 1,
-        shiftName: 'Pagi',
-        scheduledStart: '06:30',
+        shiftName: 'Piket',
+        scheduledStart: '06:40',
         scheduledEnd: '07:15',
         staffId: 116,
         staffNiy: '021720016',
         staffName: 'Budi Prabowo, S.Pd.Gr',
-        checkInTime: '2026-12-14T06:40:00+07:00',
+        checkInTime: '2026-12-14T06:45:00+07:00',
         latitude: -6.2896,
         longitude: 106.79245,
         distanceMeters: distInside,
@@ -326,6 +407,47 @@ await test('4. Rekap Harian, Bulanan, Rentang Tanggal & Ekspor PDF Resmi tanpa e
       vicePrincipalName: 'Ahmad Wakil, S.Pd',
     },
   })
+
+  // Uji pratinjau Word/PDF HTML & Excel Sheets (Pribadi & Unit)
+  const personalWordHtml = buildPersonalGateDutyWordHtml({
+    recap: personalMonthly,
+    staff: budi,
+    unitObj: initialState.units.find((u) => u.id === 'sd'),
+    settings: initialState.settings,
+  })
+  assert.ok(personalWordHtml.includes('LAPORAN REKAPITULASI PIKET GERBANG PRIBADI'))
+  assert.ok(personalWordHtml.includes('06:40 – 07:15 WIB'))
+  assert.equal(/Shift Pagi/i.test(personalWordHtml), false)
+
+  const personalSheets = buildPersonalGateDutyExcelSheets({ recap: personalMonthly })
+  assert.ok(personalSheets.some((s) => s.name === 'Rincian Kehadiran Piket'))
+
+  const unitWordDaily = buildUnitGateDutyWordHtml({
+    recap: unitDaily,
+    meta: { unitId: 'sd', unitObj: initialState.units.find((u) => u.id === 'sd'), settings: initialState.settings },
+  })
+  assert.ok(unitWordDaily.includes('REKAPITULASI KEHADIRAN PIKET GERBANG'))
+  assert.equal(/Shift Pagi/i.test(unitWordDaily), false)
+
+  const unitWordMonthly = buildUnitGateDutyWordHtml({
+    recap: unitMonthly,
+    meta: { unitId: 'sd', unitObj: initialState.units.find((u) => u.id === 'sd'), settings: initialState.settings },
+  })
+  assert.ok(unitWordMonthly.includes('Ringkasan Kepatuhan Piket per Guru / Pegawai'))
+  assert.ok(unitWordMonthly.includes('Rincian Pelaksanaan Piket Harian'))
+
+  const unitSheets = buildUnitGateDutyExcelSheets({ recap: unitMonthly, includeIncidentLogs: true })
+  assert.ok(unitSheets.length >= 2)
+  assert.equal(unitSheets[0].name, 'Rekap Kepatuhan Piket')
+  assert.equal(unitSheets[1].name, 'Rincian Kehadiran Harian')
+
+  // Pastikan Mobile & Desktop memakai DocumentPreviewPanel untuk Excel/Word/PDF
+  const mobileSrc = readFileSync('src/pages/mobile/MobilePiketGerbangPage.jsx', 'utf8')
+  const desktopSrc = readFileSync('src/pages/PiketGerbangPage.jsx', 'utf8')
+  assert.ok(mobileSrc.includes('<DocumentPreviewPanel'), 'Mobile wajib memakai DocumentPreviewPanel')
+  assert.ok(desktopSrc.includes('<DocumentPreviewPanel'), 'Desktop wajib memakai DocumentPreviewPanel')
+  assert.ok(mobileSrc.includes("togglePreview('excel')") && mobileSrc.includes("togglePreview('word')") && mobileSrc.includes("togglePreview('pdf')"))
+  assert.ok(desktopSrc.includes("togglePreview('excel')") && desktopSrc.includes("togglePreview('word')") && desktopSrc.includes("togglePreview('pdf')"))
 })
 
 console.log('\n' + '='.repeat(85))

@@ -559,7 +559,11 @@ function MobileBerandaPage() {
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
                   {todayGateDuty.isAttended
                     ? `Hadir pukul ${extractZonedParts(new Date(todayGateDuty.attendance.checkInTime).getTime(), 'WIB').jamPendek} WIB`
-                    : `Shift ${todayGateDuty.primarySchedule?.shiftName || 'Pagi'} • Batas ${todayGateDuty.cutoff} WIB (Tanpa toleransi)`}
+                    : todayGateDuty.beforeWindow
+                      ? `Piket ${todayGateDuty.startTime || '06:40'}–${todayGateDuty.cutoff} WIB • Belum dibuka`
+                      : todayGateDuty.pastCutoff
+                        ? `Batas piket ${todayGateDuty.cutoff} WIB telah berakhir`
+                        : `Piket ${todayGateDuty.startTime || '06:40'}–${todayGateDuty.cutoff} WIB • Ceklis dalam radius`}
                 </p>
               </div>
             </div>

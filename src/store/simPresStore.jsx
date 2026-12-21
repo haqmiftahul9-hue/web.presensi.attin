@@ -40,6 +40,8 @@ import {
   INITIAL_GATE_DUTY_ATTENDANCES,
   INITIAL_GATE_DUTY_LOGS,
   DEFAULT_GATE_DUTY_SETTINGS,
+  GATE_DUTY_LABEL,
+  GATE_DUTY_DEFAULT_START_TIME,
   GATE_DUTY_CUTOFF_TIME,
   INITIAL_SAFE_SCHOOL_REPORTS,
   INITIAL_SAFE_SCHOOL_SETTINGS,
@@ -2840,16 +2842,15 @@ logs: [
       if (!item) return state
       const normalizedItem = {
         ...item,
-        endTime: String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
-          ? GATE_DUTY_CUTOFF_TIME
-          : String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+        shiftName: GATE_DUTY_LABEL,
+        startTime: GATE_DUTY_DEFAULT_START_TIME,
+        endTime: GATE_DUTY_CUTOFF_TIME,
       }
       const duplicate = (state.gateDutySchedules || []).some(
         (g) =>
           g.unitId === normalizedItem.unitId &&
           String(g.staffId) === String(normalizedItem.staffId) &&
-          Number(g.dayOfWeek) === Number(normalizedItem.dayOfWeek) &&
-          g.shiftName === normalizedItem.shiftName
+          Number(g.dayOfWeek) === Number(normalizedItem.dayOfWeek)
       )
       if (duplicate) return state
       const next = [...(state.gateDutySchedules || []), normalizedItem]
@@ -2867,16 +2868,15 @@ logs: [
         if (!rawItem) return
         const item = {
           ...rawItem,
-          endTime: String(rawItem.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
-            ? GATE_DUTY_CUTOFF_TIME
-            : String(rawItem.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+          shiftName: GATE_DUTY_LABEL,
+          startTime: GATE_DUTY_DEFAULT_START_TIME,
+          endTime: GATE_DUTY_CUTOFF_TIME,
         }
         const exists = current.some(
           (g) =>
             g.unitId === item.unitId &&
             String(g.staffId) === String(item.staffId) &&
-            Number(g.dayOfWeek) === Number(item.dayOfWeek) &&
-            g.shiftName === item.shiftName
+            Number(g.dayOfWeek) === Number(item.dayOfWeek)
         )
         if (!exists) {
           current.push(item)
@@ -2892,11 +2892,13 @@ logs: [
       if (!selectCanManageGateDuty(state)) return state
       const next = (state.gateDutySchedules || []).map((g) => {
         if (g.id !== action.payload.id) return g
-        const merged = { ...g, ...action.payload }
-        if (merged.endTime && String(merged.endTime).slice(0, 5) > GATE_DUTY_CUTOFF_TIME) {
-          merged.endTime = GATE_DUTY_CUTOFF_TIME
+        return {
+          ...g,
+          ...action.payload,
+          shiftName: GATE_DUTY_LABEL,
+          startTime: GATE_DUTY_DEFAULT_START_TIME,
+          endTime: GATE_DUTY_CUTOFF_TIME,
         }
-        return merged
       })
       writePersistedItem(PERSISTED_GATE_SCHEDULES_KEY, next)
       const updated = next.find((g) => g.id === action.payload.id)
@@ -2927,10 +2929,10 @@ logs: [
       const idx = current.findIndex((a) => computeGateDutyAttendanceKey(a) === key || String(a.id) === String(record.id))
       const normalized = {
         ...record,
+        shiftName: GATE_DUTY_LABEL,
         attendanceStatus: 'Hadir',
-        scheduledEnd: String(record.scheduledEnd || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
-          ? GATE_DUTY_CUTOFF_TIME
-          : String(record.scheduledEnd || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
+        scheduledStart: GATE_DUTY_DEFAULT_START_TIME,
+        scheduledEnd: GATE_DUTY_CUTOFF_TIME,
       }
       if (idx >= 0) {
         current[idx] = { ...current[idx], ...normalized }
@@ -2958,6 +2960,7 @@ logs: [
         ...(prevMap[unitId] || {}),
         ...payload,
         unitId,
+        defaultStartTime: GATE_DUTY_DEFAULT_START_TIME,
         gateCutoffTime: GATE_DUTY_CUTOFF_TIME,
       }
       const nextMap = { ...prevMap, [unitId]: mergedUnitSettings }
@@ -6541,7 +6544,7 @@ export function selectTeacherStudents(state, staffOverride = null) {
   return (state.students || []).filter((s) => classIds.has(s.classId))
 }
 
-/** Pengaturan Piket Gerbang per unit (dengan fallback aman + batas baku 07:15 WIB). */
+/** Pengaturan Piket Gerbang per unit (waktu piket baku 06:40 – 07:15 WIB). */
 export function selectUnitGateDutySettings(state, unitId = null) {
   const resolvedUnitId = unitId || state?.currentUser?.unitId || selectSelfStaff(state)?.unitId || 'sd'
   const raw = state?.gateDutySettings?.[resolvedUnitId] || {}
@@ -6549,6 +6552,7 @@ export function selectUnitGateDutySettings(state, unitId = null) {
     ...DEFAULT_GATE_DUTY_SETTINGS,
     ...raw,
     unitId: resolvedUnitId,
+    defaultStartTime: GATE_DUTY_DEFAULT_START_TIME,
     gateCutoffTime: GATE_DUTY_CUTOFF_TIME,
   }
 }
@@ -6643,20 +6647,31 @@ export function selectSelfScheduledGateDutiesForDate(state, nowDate = new Date()
 export function selectTodaySelfGateDutyStatus(state, nowDate = new Date(), staffOverride = null) {
   const staff = staffOverride || selectSelfStaff(state)
   if (!staff) {
-    return { isScheduledToday: false, schedules: [], attendance: null, pastCutoff: false, cutoff: GATE_DUTY_CUTOFF_TIME }
+    return {
+      isScheduledToday: false,
+      schedules: [],
+      attendance: null,
+      beforeWindow: false,
+      pastCutoff: false,
+      startTime: GATE_DUTY_DEFAULT_START_TIME,
+      cutoff: GATE_DUTY_CUTOFF_TIME,
+      windowLabel: `${GATE_DUTY_DEFAULT_START_TIME} – ${GATE_DUTY_CUTOFF_TIME} WIB`,
+    }
   }
   const { todayIso, dayOfWeek, nowTime, nowSeconds, schedules } = selectSelfScheduledGateDutiesForDate(state, nowDate, staff)
   const isScheduledToday = schedules.length > 0
   const primarySchedule = schedules[0] || null
+  const startTime = GATE_DUTY_DEFAULT_START_TIME
   const cutoff = GATE_DUTY_CUTOFF_TIME
+  const startParts = startTime.split(':').map(Number)
   const cutoffParts = cutoff.split(':').map(Number)
+  const startSeconds = (startParts[0] || 6) * 3600 + (startParts[1] || 40) * 60
   const cutoffSeconds = (cutoffParts[0] || 7) * 3600 + (cutoffParts[1] || 15) * 60
   const attendance = (state.gateDutyAttendances || []).find(
     (a) =>
       a &&
       String(a.staffId) === String(staff.id) &&
-      String(a.dutyDate).slice(0, 10) === todayIso &&
-      (!primarySchedule || a.shiftName === primarySchedule.shiftName)
+      String(a.dutyDate).slice(0, 10) === todayIso
   ) || null
 
   return {
@@ -6668,8 +6683,11 @@ export function selectTodaySelfGateDutyStatus(state, nowDate = new Date(), staff
     primarySchedule,
     attendance,
     isAttended: Boolean(attendance),
+    beforeWindow: nowSeconds < startSeconds,
     pastCutoff: nowSeconds > cutoffSeconds,
+    startTime,
     cutoff,
+    windowLabel: `${startTime} – ${cutoff} WIB`,
   }
 }
 

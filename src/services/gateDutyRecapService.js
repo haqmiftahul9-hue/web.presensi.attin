@@ -9,7 +9,12 @@ import {
   drawPdfPageNumbers,
   OFFICIAL_PDF_TABLE_STYLES,
 } from '../utils/officialReportLayout.js'
-import { GATE_DUTY_CUTOFF_TIME } from '../data/academicStudentSeed.js'
+import { buildWordHtmlDocument, downloadWordDocument, escapeHtml } from '../utils/wordExport.js'
+import {
+  GATE_DUTY_LABEL,
+  GATE_DUTY_DEFAULT_START_TIME,
+  GATE_DUTY_CUTOFF_TIME,
+} from '../data/academicStudentSeed.js'
 import { extractZonedParts } from './antiFakeTimeService.js'
 import { isLeaveApproved } from '../data/jenisIzinCuti.js'
 
@@ -95,14 +100,15 @@ function formatJamWib(isoOrTime) {
 }
 
 /**
- * Validasi ketat jadwal & batas waktu presensi piket gerbang.
- * - Piket hanya berlaku di hari sesuai jadwal dari Kepsek / Wakasek.
- * - Tanpa toleransi: batas akhir presensi piket pukul 07:15 WIB (atau endTime jadwal <= 07:15).
+ * Validasi ketat jadwal & rentang waktu presensi piket gerbang.
+ * - Piket hanya berlaku di hari sesuai jadwal dari Kepala Sekolah / Wakasek.
+ * - Presensi dibuka pukul 06:40 WIB dan ditutup tepat pukul 07:15 WIB (tanpa toleransi).
  */
 export function validateGateDutyCheckInWindow({
   schedules = [],
   scheduleId = null,
   nowDate = new Date(),
+  startTime = GATE_DUTY_DEFAULT_START_TIME,
   cutoffTime = GATE_DUTY_CUTOFF_TIME,
   zonaWaktu = 'WIB',
 } = {}) {
@@ -111,6 +117,8 @@ export function validateGateDutyCheckInWindow({
   const todayIso = zoned.tanggalISO
   const nowSeconds = timeStringToSeconds(zoned.jamDetik)
   const dayOfWeek = zoned.hariIndex
+  const startLabel = String(startTime || GATE_DUTY_DEFAULT_START_TIME).slice(0, 5)
+  const cutoffLabel = GATE_DUTY_CUTOFF_TIME
 
   const activeToday = (schedules || []).filter(
     (g) => g && g.isActive !== false && Number(g.dayOfWeek) === dayOfWeek
@@ -123,7 +131,8 @@ export function validateGateDutyCheckInWindow({
       todayIso,
       dayOfWeek,
       nowTime: zoned.jamPendek,
-      cutoff: GATE_DUTY_CUTOFF_TIME,
+      startTime: startLabel,
+      cutoff: cutoffLabel,
       schedule: null,
       message: 'Hari ini bukan jadwal piket gerbang Anda.',
     }
@@ -133,9 +142,26 @@ export function validateGateDutyCheckInWindow({
     (scheduleId ? activeToday.find((g) => String(g.id) === String(scheduleId)) : null) ||
     activeToday[0]
 
-  const effectiveCutoff = String(targetSchedule.endTime || cutoffTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)
-  const cutoffLabel = effectiveCutoff > GATE_DUTY_CUTOFF_TIME ? GATE_DUTY_CUTOFF_TIME : effectiveCutoff
-  const cutoffSeconds = timeStringToSeconds(`${cutoffLabel}:00`)
+  const effectiveStart = GATE_DUTY_DEFAULT_START_TIME
+  const effectiveCutoff = String(cutoffTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
+    ? GATE_DUTY_CUTOFF_TIME
+    : String(cutoffTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)
+  const startSeconds = timeStringToSeconds(`${effectiveStart}:00`)
+  const cutoffSeconds = timeStringToSeconds(`${effectiveCutoff}:00`)
+
+  if (nowSeconds < startSeconds) {
+    return {
+      allowed: false,
+      code: 'BEFORE_WINDOW',
+      todayIso,
+      dayOfWeek,
+      nowTime: zoned.jamPendek,
+      startTime: effectiveStart,
+      cutoff: effectiveCutoff,
+      schedule: targetSchedule,
+      message: `Presensi piket gerbang dibuka pukul ${effectiveStart} – ${effectiveCutoff} WIB.`,
+    }
+  }
 
   if (nowSeconds > cutoffSeconds) {
     return {
@@ -144,9 +170,10 @@ export function validateGateDutyCheckInWindow({
       todayIso,
       dayOfWeek,
       nowTime: zoned.jamPendek,
-      cutoff: cutoffLabel,
+      startTime: effectiveStart,
+      cutoff: effectiveCutoff,
       schedule: targetSchedule,
-      message: `Batas waktu presensi piket pukul ${cutoffLabel} WIB telah berakhir (tanpa toleransi).`,
+      message: `Batas waktu presensi piket pukul ${effectiveCutoff} WIB telah berakhir (tanpa toleransi).`,
     }
   }
 
@@ -156,9 +183,10 @@ export function validateGateDutyCheckInWindow({
     todayIso,
     dayOfWeek,
     nowTime: zoned.jamPendek,
-    cutoff: cutoffLabel,
+    startTime: effectiveStart,
+    cutoff: effectiveCutoff,
     schedule: targetSchedule,
-    message: `Presensi piket terbuka hingga pukul ${cutoffLabel} WIB.`,
+    message: `Presensi piket terbuka pukul ${effectiveStart} – ${effectiveCutoff} WIB.`,
   }
 }
 
@@ -303,17 +331,17 @@ export function buildUnitGateDutyRecap({
   const scopedSchedules = (schedules || []).filter((g) => {
     if (!g || g.isActive === false) return false
     if (unitId && unitId !== 'all' && g.unitId !== unitId) return false
-    if (shiftFilter !== 'all' && g.shiftName !== shiftFilter) return false
+    if (shiftFilter !== 'all' && GATE_DUTY_LABEL !== shiftFilter && g.shiftName !== shiftFilter) return false
     if (staffFilter !== 'all' && String(g.staffId) !== String(staffFilter)) return false
     return true
   })
 
-  // Indeks kehadiran aktual berdasarkan unitId:staffId:dutyDate:shiftName
+  // Indeks kehadiran aktual berdasarkan unitId:staffId:dutyDate (normalisasi data lama 'Pagi' -> 'Piket')
   const attendanceMap = new Map()
   ;(attendances || []).forEach((a) => {
     if (!a) return
     if (unitId && unitId !== 'all' && a.unitId !== unitId) return
-    const key = `${a.unitId}:${a.staffId}:${String(a.dutyDate).slice(0, 10)}:${a.shiftName || 'Pagi'}`
+    const key = `${a.unitId}:${a.staffId}:${String(a.dutyDate).slice(0, 10)}`
     attendanceMap.set(key, a)
   })
 
@@ -382,11 +410,9 @@ export function buildUnitGateDutyRecap({
 
     daySchedules.forEach((sch) => {
       const staffEntry = ensureStaffEntry(sch)
-      const attKey = `${sch.unitId}:${sch.staffId}:${isoDate}:${sch.shiftName || 'Pagi'}`
+      const attKey = `${sch.unitId}:${sch.staffId}:${isoDate}`
       const att = attendanceMap.get(attKey) || null
-      const effectiveCutoff = String(sch.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5) > GATE_DUTY_CUTOFF_TIME
-        ? GATE_DUTY_CUTOFF_TIME
-        : String(sch.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)
+      const effectiveCutoff = GATE_DUTY_CUTOFF_TIME
       const cutoffSec = timeStringToSeconds(`${effectiveCutoff}:00`)
 
       let status = 'Belum Piket'
@@ -415,8 +441,8 @@ export function buildUnitGateDutyRecap({
         dayName: HARI_INDO[dow] || sch.dayName,
         unitId: sch.unitId,
         scheduleId: sch.id,
-        shiftName: sch.shiftName || 'Pagi',
-        scheduledWindow: `${String(sch.startTime || '06:30').slice(0, 5)} - ${effectiveCutoff}`,
+        shiftName: GATE_DUTY_LABEL,
+        scheduledWindow: `${GATE_DUTY_DEFAULT_START_TIME} - ${effectiveCutoff}`,
         staffId: sch.staffId,
         staffName: staffEntry.staffName,
         staffNiy: staffEntry.staffNiy,
@@ -542,7 +568,7 @@ export function exportPersonalGateDutyPdf({
       { label: 'Jabatan', value: staff.role || 'Guru / Pegawai' },
       { label: 'Unit Sekolah', value: kop.unitNama },
       { label: 'Jadwal Piket', value: summary ? `${summary.weeklyFrequency}x/minggu (${summary.scheduledDaysLabel})` : '-' },
-      { label: 'Batas Waktu', value: `${gateSettings?.gateCutoffTime || GATE_DUTY_CUTOFF_TIME} WIB (Tanpa Toleransi)` },
+      { label: 'Waktu Piket', value: `${GATE_DUTY_DEFAULT_START_TIME} – ${GATE_DUTY_CUTOFF_TIME} WIB (Ceklis Radius)` },
       { label: 'Kehadiran Piket', value: `${recap?.totals?.totalHadir ?? 0} dari ${recap?.totals?.totalRequired ?? 0} jadwal (${recap?.totals?.compliancePct ?? 0}%)` },
       { label: 'Izin / Tidak Hadir', value: `Izin: ${recap?.totals?.totalIzin ?? 0} • Tidak Hadir: ${recap?.totals?.totalAbsent ?? 0}` },
     ],
@@ -656,7 +682,7 @@ export function exportUnitGateDutyPdf({
     metaPairs: [
       { label: 'Unit Sekolah', value: kop.unitNama },
       { label: 'Periode', value: recap?.period?.label || '-' },
-      { label: 'Batas Jam Piket', value: `${meta.gateSettings?.gateCutoffTime || GATE_DUTY_CUTOFF_TIME} WIB (Tanpa Toleransi)` },
+      { label: 'Waktu Piket', value: `${GATE_DUTY_DEFAULT_START_TIME} – ${GATE_DUTY_CUTOFF_TIME} WIB (Ceklis Radius)` },
       { label: 'Jumlah Petugas', value: `${totals.totalStaff ?? 0} guru/pegawai` },
       { label: 'Rekap Kehadiran', value: `Hadir: ${totals.totalHadir ?? 0} • Izin: ${totals.totalIzin ?? 0} • Tidak Hadir: ${totals.totalAbsent ?? 0}` },
       { label: 'Kepatuhan Unit', value: `${totals.compliancePct ?? 0}%` },
@@ -843,11 +869,457 @@ export function exportUnitGateDutyPdf({
 }
 
 /**
- * Ekspor Excel multi-sheet untuk rekap kepatuhan piket guru/pegawai.
+ * Membangun HTML Word/Pratinjau A4 Portrait untuk Rekap Piket Gerbang Pribadi.
  */
-export function exportUnitGateDutyExcel({ recap, meta = {} } = {}) {
-  const wb = XLSX.utils.book_new()
+export function buildPersonalGateDutyWordHtml({
+  recap,
+  staff = {},
+  unitObj = null,
+  settings = {},
+} = {}) {
+  const kop = resolveOfficialKopData({
+    settings,
+    unitObj,
+    unitId: staff.unitId || unitObj?.id,
+    unitLabel: unitObj?.nama,
+  })
+  const summary = recap?.staffSummaryRows?.[0]
+  const rows = recap?.dailyRows || []
+  const logs = recap?.filteredLogs || []
 
+  const bodyRowsHtml = rows.length > 0
+    ? rows
+        .map(
+          (r, i) => `
+          <tr class="${i % 2 === 1 ? 'alt' : ''}">
+            <td style="text-align:center;">${i + 1}</td>
+            <td>${escapeHtml(r.dayName)}, ${escapeHtml(formatTanggalShort(r.dutyDate))}</td>
+            <td style="text-align:center;">${escapeHtml(r.scheduledWindow)}</td>
+            <td style="text-align:center;">${r.checkInTimeLabel !== '-' ? `${escapeHtml(r.checkInTimeLabel)} WIB` : '-'}</td>
+            <td style="text-align:center;">${r.distanceMeters != null ? `${r.distanceMeters} m` : '-'}</td>
+            <td style="text-align:center;font-weight:bold;">${escapeHtml(r.status)}</td>
+            <td>${escapeHtml(r.notes || '-')}</td>
+          </tr>
+        `,
+        )
+        .join('')
+    : '<tr><td colspan="7" style="text-align:center;">Tidak ada jadwal piket pada periode ini.</td></tr>'
+
+  const parts = [
+    `
+    <table class="data-table">
+      <colgroup>
+        <col style="width:6%;" />
+        <col style="width:19%;" />
+        <col style="width:14%;" />
+        <col style="width:12%;" />
+        <col style="width:10%;" />
+        <col style="width:14%;" />
+        <col style="width:25%;" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th style="text-align:center;">No</th>
+          <th>Hari &amp; Tanggal</th>
+          <th style="text-align:center;">Waktu Piket</th>
+          <th style="text-align:center;">Jam Hadir</th>
+          <th style="text-align:center;">Jarak GPS</th>
+          <th style="text-align:center;">Status</th>
+          <th>Catatan</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRowsHtml}</tbody>
+    </table>
+    `,
+  ]
+
+  if (logs.length > 0) {
+    const logRowsHtml = logs
+      .map(
+        (l, idx) => `
+        <tr class="${idx % 2 === 1 ? 'alt' : ''}">
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="text-align:center;">${escapeHtml(formatTanggalShort(l.logDate))}</td>
+          <td>${escapeHtml(l.logType)}</td>
+          <td>${escapeHtml(l.studentName ? `${l.studentName} (${l.className || '-'})` : '-')}</td>
+          <td>${escapeHtml(l.reason || '-')}</td>
+        </tr>
+      `,
+      )
+      .join('')
+    parts.push(`
+      <h2 class="sec-title">Catatan Kejadian Gerbang (Opsional)</h2>
+      <table class="data-table">
+        <colgroup>
+          <col style="width:6%;" />
+          <col style="width:14%;" />
+          <col style="width:18%;" />
+          <col style="width:24%;" />
+          <col style="width:38%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">No</th>
+            <th style="text-align:center;">Tanggal</th>
+            <th>Kategori</th>
+            <th>Siswa / Kelas</th>
+            <th>Keterangan</th>
+          </tr>
+        </thead>
+        <tbody>${logRowsHtml}</tbody>
+      </table>
+    `)
+  }
+
+  const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+  return buildWordHtmlDocument({
+    kopData: kop,
+    title: 'LAPORAN REKAPITULASI PIKET GERBANG PRIBADI',
+    subtitle: recap?.period?.label || 'Rekap Piket Gerbang',
+    orientation: 'portrait',
+    metaPairs: [
+      { label: 'Nama Pegawai', value: staff.name || '-' },
+      { label: 'NIY', value: staff.niy || '-' },
+      { label: 'Jabatan', value: staff.role || 'Guru / Pegawai' },
+      { label: 'Unit Sekolah', value: kop.unitNama },
+      { label: 'Jadwal Piket', value: summary ? `${summary.weeklyFrequency}x/minggu (${summary.scheduledDaysLabel})` : '-' },
+      { label: 'Waktu Piket', value: `${GATE_DUTY_DEFAULT_START_TIME} – ${GATE_DUTY_CUTOFF_TIME} WIB (Ceklis Radius)` },
+      { label: 'Kehadiran Piket', value: `${recap?.totals?.totalHadir ?? 0} dari ${recap?.totals?.totalRequired ?? 0} jadwal (${recap?.totals?.compliancePct ?? 0}%)` },
+      { label: 'Izin / Tidak Hadir', value: `Izin: ${recap?.totals?.totalIzin ?? 0} • Tidak Hadir: ${recap?.totals?.totalAbsent ?? 0}` },
+    ],
+    bodyHtml: parts.join(''),
+    signature: {
+      leftTop: 'Mengetahui,',
+      leftRole: `Kepala ${kop.unitNama},`,
+      leftName: kop.principalName,
+      rightTop: `${kop.city}, ${tglCetak}`,
+      rightRole: 'Guru / Pegawai Petugas Piket,',
+      rightName: staff.name || '_______________________',
+    },
+  })
+}
+
+export function exportPersonalGateDutyWord(params = {}) {
+  const html = buildPersonalGateDutyWordHtml(params)
+  const staffTag = sanitizeFilename(params?.staff?.name || 'Pegawai')
+  const startTag = sanitizeFilename(params?.recap?.period?.startDate || 'rekap')
+  downloadWordDocument({
+    html,
+    filename: `Rekap_Piket_Pribadi_${staffTag}_${startTag}.doc`,
+  })
+}
+
+export function buildPersonalGateDutyExcelSheets({ recap } = {}) {
+  const dailyCols = ['No', 'Tanggal', 'Hari', 'Jenis', 'Waktu Piket (WIB)', 'Jam Hadir', 'Jarak GPS (m)', 'Status', 'Catatan']
+  const dailyRows = (recap?.dailyRows || []).map((r, idx) => ({
+    No: idx + 1,
+    Tanggal: r.dutyDate,
+    Hari: r.dayName,
+    Jenis: GATE_DUTY_LABEL,
+    'Waktu Piket (WIB)': r.scheduledWindow,
+    'Jam Hadir': r.checkInTimeLabel,
+    'Jarak GPS (m)': r.distanceMeters ?? '-',
+    Status: r.status,
+    Catatan: r.notes || '-',
+  }))
+
+  const sheets = [
+    { name: 'Rincian Kehadiran Piket', columns: dailyCols, rows: dailyRows },
+  ]
+
+  if ((recap?.filteredLogs || []).length > 0) {
+    const logCols = ['No', 'Tanggal', 'Kategori', 'Siswa', 'Kelas', 'Terlambat (mnt)', 'Keterangan', 'Tindak Lanjut']
+    sheets.push({
+      name: 'Catatan Kejadian Opsional',
+      columns: logCols,
+      rows: recap.filteredLogs.map((l, idx) => ({
+        No: idx + 1,
+        Tanggal: l.logDate,
+        Kategori: l.logType,
+        Siswa: l.studentName || '-',
+        Kelas: l.className || '-',
+        'Terlambat (mnt)': l.lateMinutes || 0,
+        Keterangan: l.reason || '-',
+        'Tindak Lanjut': l.followUp || '-',
+      })),
+    })
+  }
+  return sheets
+}
+
+export function exportPersonalGateDutyExcel({ recap, staff = {} } = {}) {
+  const wb = XLSX.utils.book_new()
+  const sheets = buildPersonalGateDutyExcelSheets({ recap })
+  sheets.forEach((sh) => {
+    const data = sh.rows.length > 0 ? sh.rows : [{ Keterangan: `Tidak ada data pada sheet ${sh.name}` }]
+    const ws = XLSX.utils.json_to_sheet(data)
+    XLSX.utils.book_append_sheet(wb, ws, sh.name)
+  })
+  const staffTag = sanitizeFilename(staff.name || 'Pegawai')
+  const startTag = sanitizeFilename(recap?.period?.startDate || new Date().toISOString().slice(0, 10))
+  XLSX.writeFile(wb, `Rekap_Piket_Pribadi_${staffTag}_${startTag}.xlsx`)
+}
+
+/**
+ * Membangun HTML Word/Pratinjau A4 Portrait untuk Rekap Piket Gerbang Unit.
+ */
+export function buildUnitGateDutyWordHtml({
+  recap,
+  meta = {},
+  includeIncidentLogs = true,
+} = {}) {
+  const isDaily = recap?.period?.periodType === 'daily'
+  const kop = resolveOfficialKopData({
+    settings: meta.settings,
+    unitObj: meta.unitObj,
+    unitId: meta.unitId,
+    unitLabel: meta.unitName,
+    principalName: meta.principalName,
+  })
+  const totals = recap?.totals || {}
+  const vpName = meta.vicePrincipalName || meta.gateSettings?.vicePrincipalName || ''
+  const vpTitle = meta.vicePrincipalTitle || meta.gateSettings?.vicePrincipalTitle || 'Wakil Kepala Sekolah'
+  const parts = []
+
+  if (isDaily) {
+    const dailyHtml = (recap?.dailyRows || []).length > 0
+      ? recap.dailyRows
+          .map(
+            (r, idx) => `
+            <tr class="${idx % 2 === 1 ? 'alt' : ''}">
+              <td style="text-align:center;">${idx + 1}</td>
+              <td>${escapeHtml(r.staffName)}</td>
+              <td style="text-align:center;">${escapeHtml(r.staffNiy)}</td>
+              <td style="text-align:center;">${escapeHtml(r.scheduledWindow)}</td>
+              <td style="text-align:center;">${r.checkInTimeLabel !== '-' ? `${escapeHtml(r.checkInTimeLabel)} WIB` : '-'}</td>
+              <td style="text-align:center;">${r.distanceMeters != null ? `${r.distanceMeters} m` : '-'}</td>
+              <td style="text-align:center;font-weight:bold;">${escapeHtml(r.status)}</td>
+              <td>${escapeHtml(r.notes || '-')}</td>
+            </tr>
+          `,
+          )
+          .join('')
+      : '<tr><td colspan="8" style="text-align:center;">Tidak ada petugas piket terjadwal pada tanggal ini.</td></tr>'
+    parts.push(`
+      <table class="data-table">
+        <colgroup>
+          <col style="width:5%;" />
+          <col style="width:24%;" />
+          <col style="width:12%;" />
+          <col style="width:12%;" />
+          <col style="width:10%;" />
+          <col style="width:9%;" />
+          <col style="width:12%;" />
+          <col style="width:16%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">No</th>
+            <th>Nama Guru / Pegawai</th>
+            <th style="text-align:center;">NIY</th>
+            <th style="text-align:center;">Waktu Piket</th>
+            <th style="text-align:center;">Jam Hadir</th>
+            <th style="text-align:center;">Jarak GPS</th>
+            <th style="text-align:center;">Status</th>
+            <th>Catatan</th>
+          </tr>
+        </thead>
+        <tbody>${dailyHtml}</tbody>
+      </table>
+    `)
+  } else {
+    const summaryHtml = (recap?.staffSummaryRows || []).length > 0
+      ? recap.staffSummaryRows
+          .map(
+            (r, idx) => `
+            <tr class="${idx % 2 === 1 ? 'alt' : ''}">
+              <td style="text-align:center;">${r.no}</td>
+              <td>${escapeHtml(r.staffName)}</td>
+              <td style="text-align:center;">${escapeHtml(r.staffNiy)}</td>
+              <td>${r.weeklyFrequency}x (${escapeHtml(r.scheduledDaysLabel)})</td>
+              <td style="text-align:center;">${r.requiredCount}</td>
+              <td style="text-align:center;">${r.hadirCount}</td>
+              <td style="text-align:center;">${r.izinCount}</td>
+              <td style="text-align:center;">${r.absentCount}</td>
+              <td style="text-align:center;font-weight:bold;">${r.compliancePct}%</td>
+            </tr>
+          `,
+          )
+          .join('')
+      : '<tr><td colspan="9" style="text-align:center;">Belum ada jadwal piket yang ditetapkan.</td></tr>'
+    parts.push(`
+      <h2 class="sec-title">I. Ringkasan Kepatuhan Piket per Guru / Pegawai</h2>
+      <table class="data-table">
+        <colgroup>
+          <col style="width:5%;" />
+          <col style="width:24%;" />
+          <col style="width:12%;" />
+          <col style="width:23%;" />
+          <col style="width:7%;" />
+          <col style="width:7%;" />
+          <col style="width:6%;" />
+          <col style="width:9%;" />
+          <col style="width:7%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">No</th>
+            <th>Nama Guru / Pegawai</th>
+            <th style="text-align:center;">NIY</th>
+            <th>Jadwal / Minggu</th>
+            <th style="text-align:center;">Wajib</th>
+            <th style="text-align:center;">Hadir</th>
+            <th style="text-align:center;">Izin</th>
+            <th style="text-align:center;">Tidak Hadir</th>
+            <th style="text-align:center;">%</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${summaryHtml}
+          <tr style="background:#f1f5f9;font-weight:bold;">
+            <td></td>
+            <td colspan="3">TOTAL UNIT</td>
+            <td style="text-align:center;">${totals.totalRequired ?? 0}</td>
+            <td style="text-align:center;">${totals.totalHadir ?? 0}</td>
+            <td style="text-align:center;">${totals.totalIzin ?? 0}</td>
+            <td style="text-align:center;">${totals.totalAbsent ?? 0}</td>
+            <td style="text-align:center;">${totals.compliancePct ?? 0}%</td>
+          </tr>
+        </tbody>
+      </table>
+    `)
+
+    if ((recap?.dailyRows || []).length > 0) {
+      const detailHtml = recap.dailyRows
+        .map(
+          (r, idx) => `
+          <tr class="${idx % 2 === 1 ? 'alt' : ''}">
+            <td style="text-align:center;">${idx + 1}</td>
+            <td>${escapeHtml(r.dayName)}, ${escapeHtml(formatTanggalShort(r.dutyDate))}</td>
+            <td>${escapeHtml(r.staffName)}</td>
+            <td style="text-align:center;">${escapeHtml(r.scheduledWindow)}</td>
+            <td style="text-align:center;">${r.checkInTimeLabel !== '-' ? `${escapeHtml(r.checkInTimeLabel)} WIB` : '-'}</td>
+            <td style="text-align:center;">${r.distanceMeters != null ? `${r.distanceMeters} m` : '-'}</td>
+            <td style="text-align:center;font-weight:bold;">${escapeHtml(r.status)}</td>
+          </tr>
+        `,
+        )
+        .join('')
+      parts.push(`
+        <h2 class="sec-title">II. Rincian Pelaksanaan Piket Harian</h2>
+        <table class="data-table">
+          <colgroup>
+            <col style="width:5%;" />
+            <col style="width:18%;" />
+            <col style="width:27%;" />
+            <col style="width:14%;" />
+            <col style="width:12%;" />
+            <col style="width:10%;" />
+            <col style="width:14%;" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th style="text-align:center;">No</th>
+              <th>Tanggal</th>
+              <th>Petugas Piket</th>
+              <th style="text-align:center;">Waktu Piket</th>
+              <th style="text-align:center;">Jam Hadir</th>
+              <th style="text-align:center;">Jarak</th>
+              <th style="text-align:center;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${detailHtml}</tbody>
+        </table>
+      `)
+    }
+  }
+
+  if (includeIncidentLogs && (recap?.filteredLogs || []).length > 0) {
+    const logRowsHtml = recap.filteredLogs
+      .map(
+        (l, idx) => `
+        <tr class="${idx % 2 === 1 ? 'alt' : ''}">
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="text-align:center;">${escapeHtml(formatTanggalShort(l.logDate))}</td>
+          <td>${escapeHtml(l.logType)}</td>
+          <td>${escapeHtml(l.studentName ? `${l.studentName} (${l.className || '-'})` : '-')}</td>
+          <td>${escapeHtml(l.reason || '-')}</td>
+          <td>${escapeHtml(l.recordedByName || '-')}</td>
+        </tr>
+      `,
+      )
+      .join('')
+    parts.push(`
+      <h2 class="sec-title">${isDaily ? 'II' : 'III'}. Catatan Kejadian Gerbang (Opsional)</h2>
+      <table class="data-table">
+        <colgroup>
+          <col style="width:5%;" />
+          <col style="width:12%;" />
+          <col style="width:15%;" />
+          <col style="width:20%;" />
+          <col style="width:30%;" />
+          <col style="width:18%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">No</th>
+            <th style="text-align:center;">Tanggal</th>
+            <th>Kategori</th>
+            <th>Siswa / Kelas</th>
+            <th>Keterangan</th>
+            <th>Petugas</th>
+          </tr>
+        </thead>
+        <tbody>${logRowsHtml}</tbody>
+      </table>
+    `)
+  }
+
+  const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+  const rightRoleLabel = meta.signerRightRole || (vpName ? `${vpTitle},` : 'Koordinator Piket Gerbang,')
+  const rightNameLabel = meta.signerRightName || vpName || meta.actorName || '_______________________'
+
+  return buildWordHtmlDocument({
+    kopData: kop,
+    title: 'REKAPITULASI KEHADIRAN PIKET GERBANG',
+    subtitle: recap?.period?.label || 'Rekap Piket Gerbang Sekolah',
+    orientation: 'portrait',
+    metaPairs: [
+      { label: 'Unit Sekolah', value: kop.unitNama },
+      { label: 'Periode', value: recap?.period?.label || '-' },
+      { label: 'Waktu Piket', value: `${GATE_DUTY_DEFAULT_START_TIME} – ${GATE_DUTY_CUTOFF_TIME} WIB (Ceklis Radius)` },
+      { label: 'Jumlah Petugas', value: `${totals.totalStaff ?? 0} guru/pegawai` },
+      { label: 'Rekap Kehadiran', value: `Hadir: ${totals.totalHadir ?? 0} • Izin: ${totals.totalIzin ?? 0} • Tidak Hadir: ${totals.totalAbsent ?? 0}` },
+      { label: 'Kepatuhan Unit', value: `${totals.compliancePct ?? 0}%` },
+    ],
+    bodyHtml: parts.join(''),
+    signature: {
+      leftTop: 'Mengetahui,',
+      leftRole: `Kepala ${kop.unitNama},`,
+      leftName: kop.principalName,
+      rightTop: `${kop.city}, ${tglCetak}`,
+      rightRole: rightRoleLabel,
+      rightName: rightNameLabel,
+    },
+  })
+}
+
+export function exportUnitGateDutyWord(params = {}) {
+  const html = buildUnitGateDutyWordHtml(params)
+  const unitTag = sanitizeFilename(params?.meta?.unitName || params?.meta?.unitId || 'Unit')
+  const periodTag = sanitizeFilename(params?.recap?.period?.periodType || 'rekap')
+  const dateTag = sanitizeFilename(params?.recap?.period?.startDate || 'tanggal')
+  downloadWordDocument({
+    html,
+    filename: `Rekap_Piket_Gerbang_${unitTag}_${periodTag}_${dateTag}.doc`,
+  })
+}
+
+/**
+ * Membangun struktur sheet Excel untuk pratinjau di layar maupun ekspor XLSX.
+ */
+export function buildUnitGateDutyExcelSheets({ recap, includeIncidentLogs = true } = {}) {
+  const summaryCols = ['No', 'Nama Guru / Pegawai', 'NIY', 'Frekuensi / Minggu', 'Wajib Piket', 'Hadir', 'Izin / Cuti', 'Tidak Hadir', 'Kepatuhan (%)', 'Catatan Kejadian (Opsional)']
   const summaryRows = (recap?.staffSummaryRows || []).map((r) => ({
     No: r.no,
     'Nama Guru / Pegawai': r.staffName,
@@ -860,40 +1332,60 @@ export function exportUnitGateDutyExcel({ recap, meta = {} } = {}) {
     'Kepatuhan (%)': `${r.compliancePct}%`,
     'Catatan Kejadian (Opsional)': r.incidentLogsCount,
   }))
-  const wsSummary = XLSX.utils.json_to_sheet(summaryRows)
-  XLSX.utils.book_append_sheet(wb, wsSummary, 'Rekap Kepatuhan Piket')
 
+  const dailyCols = ['No', 'Tanggal', 'Hari', 'Nama Guru / Pegawai', 'NIY', 'Jenis', 'Waktu Piket (WIB)', 'Jam Hadir', 'Jarak GPS (m)', 'Status', 'Catatan']
   const dailyRows = (recap?.dailyRows || []).map((r, idx) => ({
     No: idx + 1,
     Tanggal: r.dutyDate,
     Hari: r.dayName,
     'Nama Guru / Pegawai': r.staffName,
     NIY: r.staffNiy,
-    Shift: r.shiftName,
-    'Jadwal (WIB)': r.scheduledWindow,
+    Jenis: GATE_DUTY_LABEL,
+    'Waktu Piket (WIB)': r.scheduledWindow,
     'Jam Hadir': r.checkInTimeLabel,
     'Jarak GPS (m)': r.distanceMeters ?? '-',
     Status: r.status,
     Catatan: r.notes || '-',
   }))
-  const wsDaily = XLSX.utils.json_to_sheet(dailyRows)
-  XLSX.utils.book_append_sheet(wb, wsDaily, 'Rincian Kehadiran Harian')
 
-  if ((recap?.filteredLogs || []).length > 0) {
-    const logRows = recap.filteredLogs.map((l, idx) => ({
-      No: idx + 1,
-      Tanggal: l.logDate,
-      Kategori: l.logType,
-      Siswa: l.studentName || '-',
-      Kelas: l.className || '-',
-      'Terlambat (mnt)': l.lateMinutes || 0,
-      Keterangan: l.reason || '-',
-      'Tindak Lanjut': l.followUp || '-',
-      Petugas: l.recordedByName || '-',
-    }))
-    const wsLogs = XLSX.utils.json_to_sheet(logRows)
-    XLSX.utils.book_append_sheet(wb, wsLogs, 'Catatan Kejadian Opsional')
+  const sheets = [
+    { name: 'Rekap Kepatuhan Piket', columns: summaryCols, rows: summaryRows },
+    { name: 'Rincian Kehadiran Harian', columns: dailyCols, rows: dailyRows },
+  ]
+
+  if (includeIncidentLogs && (recap?.filteredLogs || []).length > 0) {
+    const logCols = ['No', 'Tanggal', 'Kategori', 'Siswa', 'Kelas', 'Terlambat (mnt)', 'Keterangan', 'Tindak Lanjut', 'Petugas']
+    sheets.push({
+      name: 'Catatan Kejadian Opsional',
+      columns: logCols,
+      rows: recap.filteredLogs.map((l, idx) => ({
+        No: idx + 1,
+        Tanggal: l.logDate,
+        Kategori: l.logType,
+        Siswa: l.studentName || '-',
+        Kelas: l.className || '-',
+        'Terlambat (mnt)': l.lateMinutes || 0,
+        Keterangan: l.reason || '-',
+        'Tindak Lanjut': l.followUp || '-',
+        Petugas: l.recordedByName || '-',
+      })),
+    })
   }
+
+  return sheets
+}
+
+/**
+ * Ekspor Excel multi-sheet untuk rekap kepatuhan piket guru/pegawai.
+ */
+export function exportUnitGateDutyExcel({ recap, meta = {}, includeIncidentLogs = true } = {}) {
+  const wb = XLSX.utils.book_new()
+  const sheets = buildUnitGateDutyExcelSheets({ recap, includeIncidentLogs })
+  sheets.forEach((sh) => {
+    const data = sh.rows.length > 0 ? sh.rows : [{ Keterangan: `Tidak ada data pada sheet ${sh.name}` }]
+    const ws = XLSX.utils.json_to_sheet(data)
+    XLSX.utils.book_append_sheet(wb, ws, sh.name)
+  })
 
   const unitTag = sanitizeFilename(meta.unitName || meta.unitId || 'Unit')
   const dateTag = sanitizeFilename(recap?.period?.startDate || new Date().toISOString().slice(0, 10))

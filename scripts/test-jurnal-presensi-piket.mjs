@@ -128,8 +128,8 @@ await test('Piket gerbang: reducer hanya menerima hari ini menurut jam server (m
     syncedAtDeviceMs: Date.now(),
   })
   const payload = (dutyDate, id) => ({
-    id, unitId: 'sd', dutyScheduleId: 'gds-1', dutyDate, dayOfWeek: 1, shiftName: 'Pagi',
-    scheduledStart: '06:30', scheduledEnd: '07:15', staffId: 2, staffNiy: '049097021', staffName: 'Bustanul',
+    id, unitId: 'sd', dutyScheduleId: 'gds-1', dutyDate, dayOfWeek: 1, shiftName: 'Piket',
+    scheduledStart: '06:40', scheduledEnd: '07:15', staffId: 2, staffNiy: '049097021', staffName: 'Bustanul',
     checkInTime: '2026-12-14T06:40:00+07:00', latitude: 0, longitude: 0, distanceMeters: 5, radiusMeters: 60,
   })
   const before = base.gateDutyAttendances.length

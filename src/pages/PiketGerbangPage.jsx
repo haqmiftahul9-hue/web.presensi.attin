@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
+import DocumentPreviewPanel from '../components/DocumentPreviewPanel.jsx'
 import {
   useSimPres,
   selectScopedGateDutySchedules,
@@ -19,7 +20,7 @@ import {
 import {
   DAYS_OF_WEEK,
   GATE_LOG_TYPES,
-  GATE_SHIFT_OPTIONS,
+  GATE_DUTY_LABEL,
   GATE_DUTY_DEFAULT_START_TIME,
   GATE_DUTY_CUTOFF_TIME,
   GATE_QUICK_LOG_PRESETS,
@@ -29,7 +30,10 @@ import { extractZonedParts } from '../services/antiFakeTimeService.js'
 import {
   GATE_RECAP_PERIODS,
   buildUnitGateDutyRecap,
+  buildUnitGateDutyWordHtml,
+  buildUnitGateDutyExcelSheets,
   exportUnitGateDutyPdf,
+  exportUnitGateDutyWord,
   exportUnitGateDutyExcel,
   formatTanggalShort,
 } from '../services/gateDutyRecapService.js'
@@ -67,9 +71,6 @@ function PiketGerbangPage() {
     unitId: defaultUnitId,
     staffId: '',
     selectedDays: [1, 3, 5],
-    shiftName: 'Pagi',
-    startTime: GATE_DUTY_DEFAULT_START_TIME,
-    endTime: GATE_DUTY_CUTOFF_TIME,
     notes: '',
   })
 
@@ -91,8 +92,8 @@ function PiketGerbangPage() {
   const [filterStartDate, setFilterStartDate] = useState(`${zonedToday.tanggalISO.slice(0, 7)}-01`)
   const [filterEndDate, setFilterEndDate] = useState(zonedToday.tanggalISO)
   const [filterStaffId, setFilterStaffId] = useState('all')
-  const [filterShift, setFilterShift] = useState('all')
   const [includeLogsPdf, setIncludeLogsPdf] = useState(true)
+  const [previewFormat, setPreviewFormat] = useState(null) // null | 'excel' | 'word' | 'pdf'
 
   // Modal Pengaturan Pos Gerbang & Wakasek
   const [showSettingsModal, setShowSettingsModal] = useState(false)
@@ -149,10 +150,9 @@ function PiketGerbangPage() {
         month: filterMonth,
         startDate: filterStartDate,
         endDate: filterEndDate,
-        shiftFilter: filterShift,
         staffFilter: filterStaffId,
       }),
-    [state.gateDutySchedules, state.gateDutyAttendances, state.gateDutyLogs, state.leaves, state.holidays, state.staff, activeUnitId, defaultUnitId, periodType, filterDate, filterMonth, filterStartDate, filterEndDate, filterShift, filterStaffId],
+    [state.gateDutySchedules, state.gateDutyAttendances, state.gateDutyLogs, state.leaves, state.holidays, state.staff, activeUnitId, defaultUnitId, periodType, filterDate, filterMonth, filterStartDate, filterEndDate, filterStaffId],
   )
 
   const weeklyStaffSummary = useMemo(() => {
@@ -185,9 +185,6 @@ function PiketGerbangPage() {
       unitId: defaultUnitId,
       staffId: prefillStaffId ? String(prefillStaffId) : '',
       selectedDays: [1, 3, 5],
-      shiftName: 'Pagi',
-      startTime: GATE_DUTY_DEFAULT_START_TIME,
-      endTime: GATE_DUTY_CUTOFF_TIME,
       notes: '',
     })
     setShowScheduleModal(true)
@@ -199,9 +196,6 @@ function PiketGerbangPage() {
       unitId: item.unitId || defaultUnitId,
       staffId: String(item.staffId || ''),
       selectedDays: [Number(item.dayOfWeek) || 1],
-      shiftName: item.shiftName || 'Pagi',
-      startTime: String(item.startTime || GATE_DUTY_DEFAULT_START_TIME).slice(0, 5),
-      endTime: String(item.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5),
       notes: item.notes || '',
     })
     setShowScheduleModal(true)
@@ -234,14 +228,6 @@ function PiketGerbangPage() {
       toast.error('Pilih minimal 1 hari piket.')
       return
     }
-    if (schForm.endTime > GATE_DUTY_CUTOFF_TIME) {
-      toast.error(`Batas jam piket maksimal pukul ${GATE_DUTY_CUTOFF_TIME} WIB (tanpa toleransi).`)
-      return
-    }
-    if (schForm.endTime <= schForm.startTime) {
-      toast.error('Jam selesai harus lebih besar dari jam mulai.')
-      return
-    }
 
     const staffObj = (state.staff || []).find((s) => String(s.id) === String(schForm.staffId))
 
@@ -256,13 +242,13 @@ function PiketGerbangPage() {
         staffName: staffObj?.name || editingSchedule.staffName || '-',
         dayOfWeek: dayVal,
         dayName: dayObj?.label || 'Senin',
-        shiftName: schForm.shiftName,
-        startTime: schForm.startTime,
-        endTime: schForm.endTime,
+        shiftName: GATE_DUTY_LABEL,
+        startTime: GATE_DUTY_DEFAULT_START_TIME,
+        endTime: GATE_DUTY_CUTOFF_TIME,
         notes: schForm.notes.trim(),
       }
       dispatch({ type: 'UPDATE_GATE_DUTY_SCHEDULE', payload })
-      addActivityLog(dispatch, state, 'Ubah', `Piket Gerbang • ${payload.staffName}`, `Mengubah jadwal piket gerbang hari ${payload.dayName} (${payload.shiftName}) s/d ${payload.endTime} WIB`, currentUser?.name, currentRole, payload.unitId)
+      addActivityLog(dispatch, state, 'Ubah', `Piket Gerbang • ${payload.staffName}`, `Mengubah jadwal piket gerbang hari ${payload.dayName} (${GATE_DUTY_DEFAULT_START_TIME}–${GATE_DUTY_CUTOFF_TIME} WIB)`, currentUser?.name, currentRole, payload.unitId)
       toast.success(`Jadwal piket ${payload.staffName} (${payload.dayName}) diperbarui.`)
       setShowScheduleModal(false)
       return
@@ -278,9 +264,9 @@ function PiketGerbangPage() {
         staffName: staffObj?.name || '-',
         dayOfWeek: Number(dayVal),
         dayName: dayObj?.label || 'Senin',
-        shiftName: schForm.shiftName,
-        startTime: schForm.startTime,
-        endTime: schForm.endTime,
+        shiftName: GATE_DUTY_LABEL,
+        startTime: GATE_DUTY_DEFAULT_START_TIME,
+        endTime: GATE_DUTY_CUTOFF_TIME,
         isActive: true,
         notes: schForm.notes.trim(),
       }
@@ -288,21 +274,21 @@ function PiketGerbangPage() {
 
     const existingSet = new Set(
       (state.gateDutySchedules || []).map(
-        (g) => `${g.unitId}|${g.staffId}|${g.dayOfWeek}|${g.shiftName}`,
+        (g) => `${g.unitId}|${g.staffId}|${g.dayOfWeek}`,
       ),
     )
     const freshItems = itemsToCreate.filter(
-      (it) => !existingSet.has(`${it.unitId}|${it.staffId}|${it.dayOfWeek}|${it.shiftName}`),
+      (it) => !existingSet.has(`${it.unitId}|${it.staffId}|${it.dayOfWeek}`),
     )
 
     if (freshItems.length === 0) {
-      toast.error('Seluruh hari & shift yang dipilih sudah ada untuk pegawai tersebut.')
+      toast.error('Seluruh hari yang dipilih sudah ada untuk pegawai tersebut.')
       return
     }
 
     dispatch({ type: 'BULK_ADD_GATE_DUTY_SCHEDULES', payload: freshItems })
     const dayLabels = freshItems.map((i) => i.dayName).join(', ')
-    addActivityLog(dispatch, state, 'Tambah', `Piket Gerbang • ${freshItems[0].staffName}`, `Menjadwalkan piket ${freshItems.length} hari (${dayLabels}) s/d ${schForm.endTime} WIB`, currentUser?.name, currentRole, schForm.unitId)
+    addActivityLog(dispatch, state, 'Tambah', `Piket Gerbang • ${freshItems[0].staffName}`, `Menjadwalkan piket ${freshItems.length} hari (${dayLabels}) pukul ${GATE_DUTY_DEFAULT_START_TIME}–${GATE_DUTY_CUTOFF_TIME} WIB`, currentUser?.name, currentRole, schForm.unitId)
     toast.success(`${freshItems.length} jadwal piket (${dayLabels}) untuk ${freshItems[0].staffName} berhasil disimpan.`)
     setShowScheduleModal(false)
   }
@@ -368,34 +354,56 @@ function PiketGerbangPage() {
     setShowSettingsModal(false)
   }
 
-  const handleExportPdf = () => {
+  const exportMeta = useMemo(() => {
     const vpStaff = unitStaffForRecap.find((s) => (unitSettings.vicePrincipalStaffIds || []).includes(Number(s.id)))
-    exportUnitGateDutyPdf({
-      recap,
-      includeIncidentLogs: includeLogsPdf,
-      meta: {
-        unitId: defaultUnitId,
-        unitObj,
-        unitName: activeUnitId === ALL_UNITS ? 'Seluruh Unit Sekolah' : unitObj?.nama,
-        settings: state.settings,
-        gateSettings: unitSettings,
-        vicePrincipalName: vpStaff?.name || unitSettings.vicePrincipalName,
-        vicePrincipalTitle: unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah',
-        actorName: currentUser?.name || selfStaff?.name,
-      },
-    })
-    toast.success('PDF Rekap Piket Gerbang resmi berhasil diunduh.')
+    return {
+      unitId: defaultUnitId,
+      unitObj,
+      unitName: activeUnitId === ALL_UNITS ? 'Seluruh Unit Sekolah' : unitObj?.nama,
+      settings: state.settings,
+      gateSettings: unitSettings,
+      vicePrincipalName: vpStaff?.name || unitSettings.vicePrincipalName,
+      vicePrincipalTitle: unitSettings.vicePrincipalTitle || 'Wakil Kepala Sekolah',
+      actorName: currentUser?.name || selfStaff?.name,
+    }
+  }, [unitStaffForRecap, unitSettings, defaultUnitId, unitObj, activeUnitId, state.settings, currentUser?.name, selfStaff?.name])
+
+  const togglePreview = (fmt) => {
+    setPreviewFormat((prev) => (prev === fmt ? null : fmt))
   }
 
-  const handleExportExcel = () => {
-    exportUnitGateDutyExcel({
+  const previewHtml = useMemo(() => {
+    if (previewFormat !== 'word' && previewFormat !== 'pdf') return ''
+    return buildUnitGateDutyWordHtml({
       recap,
-      meta: {
-        unitId: defaultUnitId,
-        unitName: activeUnitId === ALL_UNITS ? 'Seluruh Unit' : unitObj?.nama,
-      },
+      meta: exportMeta,
+      includeIncidentLogs: includeLogsPdf,
     })
-    toast.success('Rekap piket gerbang diekspor ke Excel.')
+  }, [previewFormat, recap, exportMeta, includeLogsPdf])
+
+  const previewExcelSheets = useMemo(() => {
+    if (previewFormat !== 'excel') return []
+    return buildUnitGateDutyExcelSheets({ recap, includeIncidentLogs: includeLogsPdf })
+  }, [previewFormat, recap, includeLogsPdf])
+
+  const handleConfirmDownload = () => {
+    if (previewFormat === 'excel') {
+      exportUnitGateDutyExcel({
+        recap,
+        meta: {
+          unitId: defaultUnitId,
+          unitName: activeUnitId === ALL_UNITS ? 'Seluruh Unit' : unitObj?.nama,
+        },
+        includeIncidentLogs: includeLogsPdf,
+      })
+      toast.success('Rekap Excel Piket Gerbang berhasil diunduh.')
+    } else if (previewFormat === 'word') {
+      exportUnitGateDutyWord({ recap, meta: exportMeta, includeIncidentLogs: includeLogsPdf })
+      toast.success('Rekap Word Piket Gerbang berhasil diunduh.')
+    } else if (previewFormat === 'pdf') {
+      exportUnitGateDutyPdf({ recap, meta: exportMeta, includeIncidentLogs: includeLogsPdf })
+      toast.success('PDF Rekap Piket Gerbang resmi berhasil diunduh.')
+    }
   }
 
   return (
@@ -416,7 +424,7 @@ function PiketGerbangPage() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Pembagian jadwal multi-hari oleh Kepala/Wakil Kepala Sekolah, presensi wajib berbasis lokasi (batas {GATE_DUTY_CUTOFF_TIME} WIB tanpa toleransi), dan rekap PDF resmi
+            Jadwal piket mingguan menyambut siswa diatur oleh Kepala Sekolah dengan waktu piket <strong>{GATE_DUTY_DEFAULT_START_TIME} – {GATE_DUTY_CUTOFF_TIME} WIB</strong> (presensi ceklis dalam radius GPS, tanpa scan wajah/QR)
           </p>
         </div>
 
@@ -498,17 +506,6 @@ function PiketGerbangPage() {
               )}
 
               <select
-                value={filterShift}
-                onChange={(e) => setFilterShift(e.target.value)}
-                className="h-9 px-3 rounded-xl border border-input bg-background"
-              >
-                <option value="all">Semua Shift</option>
-                {GATE_SHIFT_OPTIONS.map((sh) => (
-                  <option key={sh} value={sh}>{sh}</option>
-                ))}
-              </select>
-
-              <select
                 value={filterStaffId}
                 onChange={(e) => setFilterStaffId(e.target.value)}
                 className="h-9 px-3 rounded-xl border border-input bg-background"
@@ -532,21 +529,54 @@ function PiketGerbangPage() {
               </label>
               <button
                 type="button"
-                onClick={handleExportExcel}
-                className="h-9 px-3 rounded-xl border border-border bg-background hover:bg-accent text-xs font-semibold cursor-pointer"
+                onClick={() => togglePreview('excel')}
+                className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  previewFormat === 'excel'
+                    ? 'bg-[#323d8f] border-[#323d8f] text-white'
+                    : 'border-border bg-background hover:bg-accent text-foreground'
+                }`}
               >
-                Ekspor Excel
+                <span className="material-symbols-outlined text-[16px]">table_rows</span>
+                <span>Pratinjau Excel</span>
               </button>
               <button
                 type="button"
-                onClick={handleExportPdf}
-                className="h-9 px-3.5 rounded-xl bg-[#323d8f] hover:bg-[#273075] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                onClick={() => togglePreview('word')}
+                className={`h-9 px-3 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  previewFormat === 'word'
+                    ? 'bg-[#323d8f] border-[#323d8f] text-white'
+                    : 'border-border bg-background hover:bg-accent text-foreground'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">description</span>
+                <span>Pratinjau Word</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => togglePreview('pdf')}
+                className={`h-9 px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  previewFormat === 'pdf'
+                    ? 'bg-[#273075] ring-2 ring-[#323d8f]/40 text-white'
+                    : 'bg-[#323d8f] hover:bg-[#273075] text-white'
+                }`}
               >
                 <span className="material-symbols-outlined text-[16px]">picture_as_pdf</span>
-                <span>Unduh PDF Resmi</span>
+                <span>Pratinjau PDF</span>
               </button>
             </div>
           </div>
+
+          {previewFormat && (
+            <DocumentPreviewPanel
+              format={previewFormat}
+              orientation="portrait"
+              previewHtml={previewHtml}
+              excelSheets={previewExcelSheets}
+              fileNameLabel={`${activeUnitId === ALL_UNITS ? 'Seluruh Unit' : (unitObj?.nama || 'Unit')} • ${recap.period.label}`}
+              onDownload={handleConfirmDownload}
+              onClose={() => setPreviewFormat(null)}
+            />
+          )}
 
           {/* Kartu KPI Kepatuhan Piket */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -555,7 +585,7 @@ function PiketGerbangPage() {
               <div className="text-2xl font-bold text-foreground mt-1">{recap.totals.totalRequired}</div>
             </div>
             <div className="p-4 rounded-2xl bg-card border border-border">
-              <span className="text-[11px] font-semibold text-emerald-600">Hadir (&le; {GATE_DUTY_CUTOFF_TIME} WIB)</span>
+              <span className="text-[11px] font-semibold text-emerald-600">Hadir ({GATE_DUTY_DEFAULT_START_TIME}–{GATE_DUTY_CUTOFF_TIME})</span>
               <div className="text-2xl font-bold text-emerald-600 mt-1">{recap.totals.totalHadir}</div>
             </div>
             <div className="p-4 rounded-2xl bg-card border border-border">
@@ -698,7 +728,7 @@ function PiketGerbangPage() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Ditetapkan oleh <strong>Kepala Sekolah / Wakil Kepala Sekolah / Admin</strong>. Batas akhir piket pukul <strong>{GATE_DUTY_CUTOFF_TIME} WIB</strong> tanpa toleransi.
+              Diatur oleh <strong>Kepala Sekolah</strong> (serta delegasi Wakasek/Admin). Waktu piket menyambut siswa: <strong>{GATE_DUTY_DEFAULT_START_TIME} – {GATE_DUTY_CUTOFF_TIME} WIB</strong> (ceklis dalam radius GPS).
             </p>
             {canManageSchedule && (
               <div className="flex items-center gap-2">
@@ -738,7 +768,7 @@ function PiketGerbangPage() {
                   <div className="flex flex-wrap gap-1">
                     {entry.items.map((it) => (
                       <span key={it.id} className="px-2 py-0.5 rounded-md bg-muted text-[10.5px] font-semibold text-foreground">
-                        {it.dayName} (s/d {String(it.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)})
+                        {it.dayName} ({GATE_DUTY_DEFAULT_START_TIME}–{GATE_DUTY_CUTOFF_TIME})
                       </span>
                     ))}
                   </div>
@@ -762,7 +792,7 @@ function PiketGerbangPage() {
                 <thead>
                   <tr className="border-b border-border bg-muted/40 text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     <th className="py-3 px-4">Hari</th>
-                    <th className="py-3 px-4">Shift & Jam (WIB)</th>
+                    <th className="py-3 px-4">Waktu Piket (WIB)</th>
                     <th className="py-3 px-4">Petugas Piket</th>
                     <th className="py-3 px-4">Catatan</th>
                     {canManageSchedule && <th className="py-3 px-4 text-right">Aksi</th>}
@@ -776,9 +806,9 @@ function PiketGerbangPage() {
                       <tr key={g.id} className="hover:bg-muted/25">
                         <td className="py-3 px-4 font-bold text-[#323d8f] dark:text-primary">{g.dayName}</td>
                         <td className="py-3 px-4">
-                          <span className="font-semibold text-foreground">{g.shiftName}</span>
+                          <span className="font-semibold text-foreground">{GATE_DUTY_LABEL}</span>
                           <span className="ml-2 font-mono text-muted-foreground">
-                            {String(g.startTime).slice(0, 5)} – {String(g.endTime || GATE_DUTY_CUTOFF_TIME).slice(0, 5)}
+                            {GATE_DUTY_DEFAULT_START_TIME} – {GATE_DUTY_CUTOFF_TIME}
                           </span>
                         </td>
                         <td className="py-3 px-4">
@@ -1092,27 +1122,11 @@ function PiketGerbangPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Shift</label>
-                  <select
-                    value={schForm.shiftName}
-                    onChange={(e) => setSchForm({ ...schForm, shiftName: e.target.value })}
-                    className="w-full h-9 px-3 rounded-xl border border-input bg-background"
-                  >
-                    {GATE_SHIFT_OPTIONS.map((sh) => (
-                      <option key={sh} value={sh}>{sh}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Jam Mulai</label>
-                  <input type="time" value={schForm.startTime} onChange={(e) => setSchForm({ ...schForm, startTime: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
-                </div>
-                <div>
-                  <label className="block font-semibold text-foreground mb-1">Batas (maks {GATE_DUTY_CUTOFF_TIME})</label>
-                  <input type="time" max={GATE_DUTY_CUTOFF_TIME} value={schForm.endTime} onChange={(e) => setSchForm({ ...schForm, endTime: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-input bg-background" />
-                </div>
+              <div className="rounded-xl bg-[#323d8f]/8 border border-[#323d8f]/20 px-3.5 py-2.5 flex items-center justify-between text-xs">
+                <span className="font-semibold text-foreground">{GATE_DUTY_LABEL} Gerbang (Menyambut Siswa)</span>
+                <span className="font-mono font-bold text-[#323d8f] dark:text-primary">
+                  {GATE_DUTY_DEFAULT_START_TIME} – {GATE_DUTY_CUTOFF_TIME} WIB
+                </span>
               </div>
               <div>
                 <label className="block font-semibold text-foreground mb-1">Catatan (Opsional)</label>
@@ -1141,7 +1155,7 @@ function PiketGerbangPage() {
             </div>
             <form onSubmit={handleSaveSettings} className="p-5 flex flex-col gap-3.5 text-xs">
               <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[11.5px] text-foreground">
-                Batas waktu presensi piket terkunci pada <strong>{GATE_DUTY_CUTOFF_TIME} WIB (tanpa toleransi)</strong>.
+                Waktu presensi ceklis piket gerbang terkunci pada <strong>{GATE_DUTY_DEFAULT_START_TIME} – {GATE_DUTY_CUTOFF_TIME} WIB (tanpa toleransi)</strong>.
               </div>
 
               <label className="flex items-center gap-2 font-semibold text-foreground cursor-pointer">
