@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
 import DocumentPreviewPanel from '../../components/DocumentPreviewPanel.jsx'
@@ -13,6 +13,7 @@ import {
   useSimPres,
   selectSelfStaff,
   selectTeacherJournalMode,
+  selectStaffJournalKind,
   selectAttendanceSummaryForJournal,
   selectResolvedClassAttendance,
   selectScopedTeachingJournals,
@@ -101,6 +102,7 @@ function MobileJurnalMengajarPage() {
   const currentUser = selectCurrentUser(state)
   const currentRole = selectCurrentUserRole(state)
   const journalModeInfo = selectTeacherJournalMode(state)
+  const staffJournalKind = selectStaffJournalKind(state)
   const { mode: detectedMode, homeroomClasses, schedules } = journalModeInfo
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
@@ -744,6 +746,12 @@ function MobileJurnalMengajarPage() {
         : detectedMode === 'subject_only'
           ? 'Guru Mapel'
           : 'Mode Inval'
+
+  // Pegawai non-guru (Tata Usaha, Operator, Staf Administrasi, dll.) tidak mengisi
+  // Jurnal Mengajar melainkan Jurnal Harian kerja.
+  if (staffJournalKind === 'staff_daily') {
+    return <Navigate to="/mobile/jurnal-harian" replace />
+  }
 
   return (
     <div className="sp-page pb-24">

@@ -38,6 +38,7 @@ import MobileQrPage from './pages/mobile/MobileQrPage.jsx'
 import MobileAkademikPage from './pages/mobile/MobileAkademikPage.jsx'
 import MobileKehadiranSiswaPage from './pages/mobile/MobileKehadiranSiswaPage.jsx'
 import MobileJurnalMengajarPage from './pages/mobile/MobileJurnalMengajarPage.jsx'
+import MobileJurnalHarianPage from './pages/mobile/MobileJurnalHarianPage.jsx'
 import MobileRppRpmPage from './pages/mobile/MobileRppRpmPage.jsx'
 import MobilePiketGerbangPage from './pages/mobile/MobilePiketGerbangPage.jsx'
 import AkademikKelasPage from './pages/akademik/AkademikKelasPage.jsx'
@@ -108,6 +109,7 @@ function App() {
           <Route path="/mobile/akademik" element={<MobileAkademikPage />} />
           <Route path="/mobile/kehadiran-siswa" element={<MobileKehadiranSiswaPage />} />
           <Route path="/mobile/jurnal-mengajar" element={<MobileJurnalMengajarPage />} />
+          <Route path="/mobile/jurnal-harian" element={<MobileJurnalHarianPage />} />
           <Route path="/mobile/supervisi-jurnal" element={<JurnalMengajarAdminPage compactMobile />} />
           <Route path="/mobile/rpp-rpm" element={<MobileRppRpmPage />} />
           <Route path="/mobile/supervisi-rpp-rpm" element={<RppRpmAdminPage compactMobile />} />

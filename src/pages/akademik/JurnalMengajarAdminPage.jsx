@@ -26,10 +26,13 @@ import {
   selectScopedSchedules,
   selectScopedTeachingJournals,
   selectScopedHomeroomJournals,
+  selectScopedStaffDailyJournals,
   selectUnfilledSchedulesForRange,
   selectPeriodJournalCompliance,
+  selectPeriodStaffDailyCompliance,
   selectSelfStaff,
   selectTeacherJournalMode,
+  selectStaffJournalKind,
 } from '../../store/simPresStore.jsx'
 import {
   JOURNAL_PERIOD_OPTIONS,
@@ -51,6 +54,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   const unitLabel = selectActiveUnitLabel(state)
   const selfStaff = selectSelfStaff(state)
   const selfMode = selectTeacherJournalMode(state)
+  const selfJournalKind = selectStaffJournalKind(state)
 
   // Kepala Sekolah & Superadmin dapat menambahkan catatan pembinaan (individual maupun massal).
   const canWriteNote = currentRole === ROLE_SUPERADMIN || currentRole === ROLE_KEPALA_SEKOLAH
@@ -61,6 +65,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   const scopedSchedules = selectScopedSchedules(state)
   const teachingJournals = selectScopedTeachingJournals(state)
   const homeroomJournals = selectScopedHomeroomJournals(state)
+  const staffDailyJournals = selectScopedStaffDailyJournals(state)
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
@@ -130,8 +135,12 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   )
 
   const allUnitJournalsForCounter = useMemo(
-    () => [...(state.teachingJournals || []), ...(state.homeroomJournals || [])],
-    [state.teachingJournals, state.homeroomJournals],
+    () => [
+      ...(state.teachingJournals || []),
+      ...(state.homeroomJournals || []),
+      ...(state.staffDailyJournals || []),
+    ],
+    [state.teachingJournals, state.homeroomJournals, state.staffDailyJournals],
   )
 
   const inPeriod = (dateStr) => {
@@ -165,30 +174,43 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
     [state, periodRange.startDate, periodRange.endDate, filterTeacherId, today],
   )
 
+  const staffComplianceRows = useMemo(
+    () =>
+      selectPeriodStaffDailyCompliance(state, {
+        startDate: periodRange.startDate,
+        endDate: periodRange.endDate,
+        staffId: filterTeacherId,
+        maxDate: today,
+      }),
+    [state, periodRange.startDate, periodRange.endDate, filterTeacherId, today],
+  )
+
   const kpi = useMemo(() => {
     const totalExpected = complianceRows.reduce((s, c) => s + (c.expectedTeachingSessions || 0), 0)
     const totalMissing = complianceRows.reduce((s, c) => s + (c.missingTeachingSessions || 0), 0)
     const totalMatched = Math.max(0, totalExpected - totalMissing)
     const periodT = teachingJournals.filter((j) => inPeriod(j.journalDate) && (filterTeacherId === 'all' || String(j.teacherId) === String(filterTeacherId)))
     const periodH = homeroomJournals.filter((h) => inPeriod(h.journalDate) && (filterTeacherId === 'all' || String(h.homeroomTeacherId) === String(filterTeacherId)))
-    const supervisedCount = [...periodT, ...periodH].filter((x) => String(x.supervisionNote || '').trim().length > 0).length
+    const periodS = staffDailyJournals.filter((s) => inPeriod(s.journalDate) && (filterTeacherId === 'all' || String(s.staffId) === String(filterTeacherId)))
+    const supervisedCount = [...periodT, ...periodH, ...periodS].filter((x) => String(x.supervisionNote || '').trim().length > 0).length
     const compliancePct =
       totalExpected > 0
         ? Math.min(100, Math.round((totalMatched / totalExpected) * 100))
-        : periodT.length + periodH.length > 0
+        : periodT.length + periodH.length + periodS.length > 0
           ? 100
           : 0
     return {
       compliancePct,
       totalExpected,
       totalMatched,
-      periodReports: periodT.length + periodH.length,
+      periodReports: periodT.length + periodH.length + periodS.length,
       teachingCount: periodT.length,
       homeroomCount: periodH.length,
+      staffDailyCount: periodS.length,
       unfilledCount: unfilledInPeriod.length,
       supervisedCount,
     }
-  }, [complianceRows, teachingJournals, homeroomJournals, unfilledInPeriod.length, periodRange, filterTeacherId])
+  }, [complianceRows, teachingJournals, homeroomJournals, staffDailyJournals, unfilledInPeriod.length, periodRange, filterTeacherId])
 
   const activeFilterCount = useMemo(() => {
     let count = 0
@@ -253,12 +275,24 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
         })
       })
     }
+    if (filterKind === 'all' || filterKind === 'staff_daily') {
+      staffDailyJournals.forEach((s) => {
+        merged.push({
+          ...s,
+          timeSlot: `${s.startTime || '07:10'} - ${s.endTime || '16:00'}`,
+          _kind: 'staff_daily',
+          _teacherId: s.staffId,
+          _teacherName: s.staffName,
+          _summaryText: s.activityTitle,
+        })
+      })
+    }
     const q = searchQuery.trim().toLowerCase()
     return merged
       .filter((row) => {
         if (!inPeriod(row.journalDate)) return false
         if (filterTeacherId !== 'all' && String(row._teacherId) !== String(filterTeacherId)) return false
-        if (filterClassId !== 'all' && row.classId !== filterClassId) return false
+        if (filterClassId !== 'all' && (row._kind === 'staff_daily' || row.classId !== filterClassId)) return false
         if (filterSubjectId !== 'all') {
           if (row._kind !== 'teaching' || row.subjectId !== filterSubjectId) return false
         }
@@ -275,6 +309,12 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
             row._teacherName,
             row.teacherNiy,
             row.homeroomTeacherNiy,
+            row.staffNiy,
+            row.staffPosition,
+            row.workCategory,
+            row.activityTitle,
+            row.activityDetails,
+            row.outputResult,
             classMap.get(row.classId)?.name,
             subjectMap.get(row.subjectId)?.name,
             row._summaryText,
@@ -293,6 +333,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   }, [
     teachingJournals,
     homeroomJournals,
+    staffDailyJournals,
     state.studentAttendances,
     studentMap,
     filterKind,
@@ -339,10 +380,12 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
     }
     const teachingIds = []
     const homeroomIds = []
+    const staffDailyIds = []
     selectedKeys.forEach((k) => {
       const [kind, id] = k.split(':')
       if (kind === 'teaching') teachingIds.push(id)
       else if (kind === 'homeroom') homeroomIds.push(id)
+      else if (kind === 'staff_daily') staffDailyIds.push(id)
     })
     const actorName = currentUser?.name || selfStaff?.name || currentRole
     dispatch({
@@ -350,6 +393,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
       payload: {
         teachingIds,
         homeroomIds,
+        staffDailyIds,
         supervisionNote: bulkNoteText.trim(),
         actorName,
       },
@@ -384,6 +428,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   const buildSchoolExportPayload = () => {
     const tList = filteredJournals.filter((r) => r._kind === 'teaching')
     const hList = filteredJournals.filter((r) => r._kind === 'homeroom')
+    const sList = filteredJournals.filter((r) => r._kind === 'staff_daily')
     const resolvedUnitId = activeUnitId !== ALL_UNITS ? activeUnitId : (selfStaff?.unitId || 'all')
     const activeUnitObj = resolvedUnitId !== 'all' ? unitMap.get(resolvedUnitId) : null
     return {
@@ -397,9 +442,11 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
       selectedTeacherName: selectedTeacher?.name || '',
       detailMode,
       complianceRows,
+      staffComplianceRows,
       unfilledSchedules: unfilledInPeriod,
       teachingJournals: tList,
       homeroomJournals: hList,
+      staffDailyJournals: sList,
       classMap,
       subjectMap,
       unitMap,
@@ -410,7 +457,11 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   }
 
   const hasExportableData = (payload) =>
-    payload.complianceRows.length > 0 || payload.teachingJournals.length > 0 || payload.homeroomJournals.length > 0
+    payload.complianceRows.length > 0 ||
+    payload.staffComplianceRows.length > 0 ||
+    payload.teachingJournals.length > 0 ||
+    payload.homeroomJournals.length > 0 ||
+    payload.staffDailyJournals.length > 0
 
   const handleExportExcel = () => {
     const payload = buildSchoolExportPayload()
@@ -455,7 +506,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
     if (previewFormat !== 'word' && previewFormat !== 'pdf') return ''
     return buildSchoolComplianceWordHtml(buildSchoolExportPayload())
   }, [
-    previewFormat, periodRange.label, complianceRows, filteredJournals, selectedTeacher, detailMode,
+    previewFormat, periodRange.label, complianceRows, staffComplianceRows, filteredJournals, selectedTeacher, detailMode,
     unitLabel, activeUnitId, selfStaff?.unitId, state.settings, state.studentAttendances, classMap, subjectMap, studentMap,
   ])
 
@@ -463,7 +514,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
     if (previewFormat !== 'excel') return []
     return buildSchoolJournalExcelSheets(buildSchoolExportPayload())
   }, [
-    previewFormat, complianceRows, filteredJournals, unfilledInPeriod, detailMode,
+    previewFormat, complianceRows, staffComplianceRows, filteredJournals, unfilledInPeriod, detailMode,
     state.studentAttendances, classMap, subjectMap, unitMap, studentMap,
   ])
 
@@ -505,6 +556,12 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
             {currentRole === ROLE_KEPALA_SEKOLAH && selfMode.mode !== 'none' && (
               <Button size="sm" onClick={() => navigate('/mobile/jurnal-mengajar')} className="shrink-0">
                 <Icon name="edit_note" className="text-[15px]" />
+                Isi Jurnal
+              </Button>
+            )}
+            {selfJournalKind === 'staff_daily' && (
+              <Button size="sm" onClick={() => navigate('/mobile/jurnal-harian')} className="shrink-0">
+                <Icon name="assignment" className="text-[15px]" />
                 Isi Jurnal
               </Button>
             )}
@@ -555,14 +612,14 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
               <span>Jurnal Mengajar &amp; Supervisi</span>
               <span className="px-2 py-0.5 rounded-full bg-white/15 text-white font-semibold">{unitLabel}</span>
             </div>
-            <h1 className="text-xl font-bold mt-1 tracking-tight">Monitoring &amp; Supervisi Jurnal Guru</h1>
+            <h1 className="text-xl font-bold mt-1 tracking-tight">Monitoring &amp; Supervisi Jurnal Guru &amp; Pegawai</h1>
             <p className="text-xs text-white/85 mt-1 max-w-2xl">
-              Filter laporan per guru atau secara massal mendetail pada periode Harian, Mingguan, Bulanan, hingga Semester Ganjil/Genap.
+              Filter laporan Jurnal Mengajar guru maupun Jurnal Harian pegawai non-guru (TU, Operator, Staf) pada periode Harian hingga Semester.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {currentRole === ROLE_KEPALA_SEKOLAH && selfMode.mode !== 'none' && (
+            {(currentRole === ROLE_KEPALA_SEKOLAH && selfMode.mode !== 'none') && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -570,6 +627,16 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                 className="bg-white/15 text-white hover:bg-white/25 border-0"
               >
                 Isi Jurnal Saya
+              </Button>
+            )}
+            {selfJournalKind === 'staff_daily' && (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => navigate('/mobile/jurnal-harian')}
+                className="bg-white/15 text-white hover:bg-white/25 border-0"
+              >
+                Isi Jurnal Harian
               </Button>
             )}
             <Button
@@ -764,7 +831,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
               {kpi.periodReports}
             </span>
             <span className="text-[11px] text-muted-foreground tabular-nums">
-              {kpi.teachingCount} Mapel • {kpi.homeroomCount} Wali
+              {kpi.teachingCount} Mapel • {kpi.homeroomCount} Wali • {kpi.staffDailyCount} Pegawai
             </span>
           </Card>
 
@@ -852,6 +919,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                     <option value="teaching">Jurnal Mapel</option>
                     <option value="homeroom">Jurnal Wali Kelas</option>
                     <option value="substitute">Hanya Guru Pengganti (Inval)</option>
+                    <option value="staff_daily">Jurnal Harian Pegawai (Non-Guru)</option>
                   </Select>
                   <Select value={filterClassId} onChange={(e) => setFilterClassId(e.target.value)} aria-label="Filter Kelas">
                     <option value="all">Semua Kelas</option>
@@ -965,16 +1033,38 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                               </div>
                               <h3 className="text-[13px] font-bold text-foreground truncate">{item._teacherName}</h3>
                               <p className="text-xs text-muted-foreground">
-                                Kelas {cls} • {sub}
+                                {item._kind === 'staff_daily'
+                                  ? `${item.staffPosition || 'Pegawai'} • ${item.workCategory || 'Lainnya'}`
+                                  : `Kelas ${cls} • ${sub}`}
                               </p>
                             </div>
                           </div>
 
-                          <Badge variant={item._kind === 'teaching' ? 'success' : 'default'} className="shrink-0">
-                            {item._kind === 'teaching' ? (item.executionStatus || 'Terlaksana') : 'Wali Kelas'}
+                          <Badge
+                            variant={
+                              item._kind === 'staff_daily'
+                                ? item.workStatus === 'Selesai'
+                                  ? 'success'
+                                  : item.workStatus === 'Tertunda'
+                                    ? 'destructive'
+                                    : 'warning'
+                                : item._kind === 'teaching'
+                                  ? 'success'
+                                  : 'default'
+                            }
+                            className="shrink-0"
+                          >
+                            {item._kind === 'staff_daily'
+                              ? (item.workStatus || 'Selesai')
+                              : item._kind === 'teaching'
+                                ? (item.executionStatus || 'Terlaksana')
+                                : 'Wali Kelas'}
                           </Badge>
                         </div>
 
+                        {item._kind === 'staff_daily' && (
+                          <Badge variant="secondary">Jurnal Harian Pegawai</Badge>
+                        )}
                         {item.isSubstitute && (
                           <Badge variant="purple">Inval: {item.replacedTeacherName || '-'}</Badge>
                         )}
@@ -982,6 +1072,20 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                         <p className={`text-xs text-foreground/90 leading-relaxed ${detailMode === 'compact' ? 'line-clamp-2' : ''}`}>
                           {item._summaryText}
                         </p>
+
+                        {detailMode === 'detailed' && item._kind === 'staff_daily' && (
+                          <div className="space-y-1 text-[11px] text-muted-foreground bg-muted/40 rounded-xl p-2.5">
+                            {item.activityDetails && (
+                              <p><strong className="text-foreground">Rincian:</strong> {item.activityDetails}</p>
+                            )}
+                            {item.outputResult && (
+                              <p className="text-emerald-700 dark:text-emerald-300"><strong>Hasil/Output:</strong> {item.outputResult}</p>
+                            )}
+                            {item.notesObstacles && (
+                              <p className="text-amber-700 dark:text-amber-300"><strong>Kendala:</strong> {item.notesObstacles}</p>
+                            )}
+                          </div>
+                        )}
 
                         {detailMode === 'detailed' && item._kind === 'teaching' && (
                           <div className="space-y-1 text-[11px] text-muted-foreground bg-muted/40 rounded-xl p-2.5">
@@ -1008,12 +1112,18 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                         )}
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/60">
-                          <div className="inline-flex items-center gap-1.5 rounded-lg bg-muted/70 px-2.5 py-1 text-[11px] font-mono tabular-nums text-muted-foreground">
-                            <span>H:{att.hadir}</span>
-                            <span>S:{att.sakit}</span>
-                            <span>I:{att.izin}</span>
-                            <span>A:{att.alpa}</span>
-                          </div>
+                          {item._kind === 'staff_daily' ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-muted/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                              {item.workCategory || 'Tugas Harian'}
+                            </span>
+                          ) : (
+                            <div className="inline-flex items-center gap-1.5 rounded-lg bg-muted/70 px-2.5 py-1 text-[11px] font-mono tabular-nums text-muted-foreground">
+                              <span>H:{att.hadir}</span>
+                              <span>S:{att.sakit}</span>
+                              <span>I:{att.izin}</span>
+                              <span>A:{att.alpa}</span>
+                            </div>
+                          )}
                           <Button variant="outline" size="sm" onClick={() => openDetailModal(item)}>
                             Detail
                           </Button>
@@ -1108,13 +1218,35 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                                 )}
                               </td>
                               <td className="p-3">
-                                <div className="font-semibold text-foreground">Kelas {cls}</div>
-                                <div className="text-[11px] text-muted-foreground">{sub}</div>
+                                {item._kind === 'staff_daily' ? (
+                                  <>
+                                    <div className="font-semibold text-foreground">{item.staffPosition || 'Pegawai'}</div>
+                                    <div className="text-[11px] text-muted-foreground">{item.workCategory || 'Lainnya'}</div>
+                                  </>
+                                ) : (
+                                  <>
+                                    <div className="font-semibold text-foreground">Kelas {cls}</div>
+                                    <div className="text-[11px] text-muted-foreground">{sub}</div>
+                                  </>
+                                )}
                               </td>
                               <td className="p-3 max-w-[380px] space-y-1.5">
                                 <p className={`text-foreground font-medium ${detailMode === 'compact' ? 'line-clamp-2' : ''}`}>
                                   {item._summaryText}
                                 </p>
+                                {detailMode === 'detailed' && item._kind === 'staff_daily' && (
+                                  <div className="text-[11px] text-muted-foreground space-y-0.5">
+                                    {item.activityDetails && (
+                                      <p><span className="font-semibold text-foreground/80">Rincian:</span> {item.activityDetails}</p>
+                                    )}
+                                    {item.outputResult && (
+                                      <p className="text-emerald-700 dark:text-emerald-300"><span className="font-semibold">Output:</span> {item.outputResult}</p>
+                                    )}
+                                    {item.notesObstacles && (
+                                      <p className="text-amber-700 dark:text-amber-300"><span className="font-semibold">Kendala:</span> {item.notesObstacles}</p>
+                                    )}
+                                  </div>
+                                )}
                                 {detailMode === 'detailed' && item._kind === 'teaching' && (
                                   <div className="text-[11px] text-muted-foreground space-y-0.5">
                                     {item.activitiesMethods && (
@@ -1145,23 +1277,45 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                                 )}
                               </td>
                               <td className="p-3">
-                                <span className="font-mono text-[11px] tabular-nums font-semibold">
-                                  H:{att.hadir} / S:{att.sakit} / I:{att.izin} / A:{att.alpa}
-                                </span>
-                                <div className="text-[10px] text-muted-foreground">
-                                  {att.isAttendanceComplete ? 'Sinkron Absensi' : 'Input Manual'}
-                                </div>
-                                {detailMode === 'detailed' && item._absentStudents?.length > 0 && (
-                                  <div className="mt-1 text-[10.5px] text-rose-700 dark:text-rose-300 space-y-0.5">
-                                    {item._absentStudents.map((a) => (
-                                      <div key={a.studentId}>• {a.name} ({a.status})</div>
-                                    ))}
-                                  </div>
+                                {item._kind === 'staff_daily' ? (
+                                  <span className="text-[11px] text-muted-foreground italic">Non-Guru</span>
+                                ) : (
+                                  <>
+                                    <span className="font-mono text-[11px] tabular-nums font-semibold">
+                                      H:{att.hadir} / S:{att.sakit} / I:{att.izin} / A:{att.alpa}
+                                    </span>
+                                    <div className="text-[10px] text-muted-foreground">
+                                      {att.isAttendanceComplete ? 'Sinkron Absensi' : 'Input Manual'}
+                                    </div>
+                                    {detailMode === 'detailed' && item._absentStudents?.length > 0 && (
+                                      <div className="mt-1 text-[10.5px] text-rose-700 dark:text-rose-300 space-y-0.5">
+                                        {item._absentStudents.map((a) => (
+                                          <div key={a.studentId}>• {a.name} ({a.status})</div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </>
                                 )}
                               </td>
                               <td className="p-3 whitespace-nowrap">
-                                <Badge variant={item._kind === 'teaching' ? 'success' : 'default'}>
-                                  {item._kind === 'teaching' ? (item.executionStatus || 'Terlaksana') : 'Wali Kelas'}
+                                <Badge
+                                  variant={
+                                    item._kind === 'staff_daily'
+                                      ? item.workStatus === 'Selesai'
+                                        ? 'success'
+                                        : item.workStatus === 'Tertunda'
+                                          ? 'destructive'
+                                          : 'warning'
+                                      : item._kind === 'teaching'
+                                        ? 'success'
+                                        : 'default'
+                                  }
+                                >
+                                  {item._kind === 'staff_daily'
+                                    ? (item.workStatus || 'Selesai')
+                                    : item._kind === 'teaching'
+                                      ? (item.executionStatus || 'Terlaksana')
+                                      : 'Wali Kelas'}
                                 </Badge>
                               </td>
                               <td className="p-3 text-right whitespace-nowrap">
@@ -1372,6 +1526,65 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                 </div>
               </Card>
             )}
+
+            {/* Kepatuhan Jurnal Harian Pegawai (Non-Guru) */}
+            {staffComplianceRows.length > 0 && (
+              <div className="space-y-2.5 pt-2">
+                <Card className="p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <div>
+                    <h2 className="text-sm font-bold text-foreground">Kepatuhan Jurnal Harian Pegawai (Non-Guru) — {periodRange.label}</h2>
+                    <p className="text-[11px] text-muted-foreground">
+                      Pegawai TU, Operator, &amp; Staf Administrasi dihitung per hari kerja efektif dengan minimal 1 catatan kegiatan
+                    </p>
+                  </div>
+                  <Badge variant="secondary">{staffComplianceRows.length} Pegawai</Badge>
+                </Card>
+
+                <Card className="overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead className="bg-muted/60 text-muted-foreground border-b border-border">
+                        <tr>
+                          <th className="p-3 text-left font-semibold">Nama Pegawai / Jabatan</th>
+                          <th className="p-3 text-center font-semibold">Hari Efektif</th>
+                          <th className="p-3 text-center font-semibold">Hari Terisi</th>
+                          <th className="p-3 text-center font-semibold">Total Kegiatan</th>
+                          <th className="p-3 text-center font-semibold">Selesai</th>
+                          <th className="p-3 text-center font-semibold">Kepatuhan</th>
+                          <th className="p-3 text-right font-semibold">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {staffComplianceRows.map((row) => (
+                          <tr key={row.staffId} className="hover:bg-muted/30">
+                            <td className="p-3">
+                              <div className="font-semibold text-foreground">{row.name}</div>
+                              <div className="text-[10px] text-muted-foreground tabular-nums">
+                                NIY {row.niy} • {row.role}
+                              </div>
+                            </td>
+                            <td className="p-3 text-center tabular-nums">{row.expectedDays}</td>
+                            <td className="p-3 text-center font-semibold tabular-nums">{row.filledDays}</td>
+                            <td className="p-3 text-center font-semibold tabular-nums">{row.totalEntries}</td>
+                            <td className="p-3 text-center tabular-nums">{row.completedCount}</td>
+                            <td className="p-3 text-center">
+                              <Badge variant={row.complianceRate >= 80 ? 'success' : row.complianceRate >= 50 ? 'warning' : 'destructive'}>
+                                {row.complianceRate}%
+                              </Badge>
+                            </td>
+                            <td className="p-3 text-right">
+                              <Button variant="outline" size="sm" onClick={() => inspectTeacherInJournal(row.staffId)}>
+                                Tinjau Jurnal
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -1440,21 +1653,42 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
               <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Badge variant="default">
-                      {detailItem._kind === 'teaching' ? 'Jurnal Mata Pelajaran' : 'Jurnal Wali Kelas'}
+                    <Badge variant={detailItem._kind === 'staff_daily' ? 'secondary' : 'default'}>
+                      {detailItem._kind === 'staff_daily'
+                        ? 'Jurnal Harian Pegawai'
+                        : detailItem._kind === 'teaching'
+                          ? 'Jurnal Mata Pelajaran'
+                          : 'Jurnal Wali Kelas'}
                     </Badge>
                     {detailItem._kind === 'teaching' && (
                       <Badge variant="success">{detailItem.executionStatus || 'Terlaksana'}</Badge>
                     )}
+                    {detailItem._kind === 'staff_daily' && (
+                      <Badge
+                        variant={
+                          detailItem.workStatus === 'Selesai'
+                            ? 'success'
+                            : detailItem.workStatus === 'Tertunda'
+                              ? 'destructive'
+                              : 'warning'
+                        }
+                      >
+                        {detailItem.workStatus || 'Selesai'}
+                      </Badge>
+                    )}
                   </div>
                   <h3 className="text-base font-bold text-foreground mt-1.5">
-                    {detailItem._teacherName} • Kelas {classMap.get(detailItem.classId)?.name || '-'}
+                    {detailItem._kind === 'staff_daily'
+                      ? `${detailItem._teacherName} • ${detailItem.staffPosition || 'Pegawai'}`
+                      : `${detailItem._teacherName} • Kelas ${classMap.get(detailItem.classId)?.name || '-'}`}
                   </h3>
                   <p className="text-xs text-muted-foreground tabular-nums mt-0.5">
                     {detailItem.journalDate}
-                    {detailItem._kind === 'teaching'
-                      ? ` • ${subjectMap.get(detailItem.subjectId)?.name || '-'} (${detailItem.timeSlot || '-'})`
-                      : ''}
+                    {detailItem._kind === 'staff_daily'
+                      ? ` • ${detailItem.startTime || '07:10'} - ${detailItem.endTime || '16:00'} • ${detailItem.workCategory || 'Lainnya'}`
+                      : detailItem._kind === 'teaching'
+                        ? ` • ${subjectMap.get(detailItem.subjectId)?.name || '-'} (${detailItem.timeSlot || '-'})`
+                        : ''}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={() => setDetailItem(null)} className="shrink-0">
@@ -1462,7 +1696,42 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                 </Button>
               </div>
 
-              {detailItem._kind === 'teaching' ? (
+              {detailItem._kind === 'staff_daily' ? (
+                <div className="space-y-3 text-xs">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-xl bg-muted/50 border border-border/60 p-3">
+                      <p className="text-[10px] text-muted-foreground">Kategori Tugas</p>
+                      <p className="font-bold text-foreground mt-0.5">{detailItem.workCategory || 'Lainnya'}</p>
+                    </div>
+                    <div className="rounded-xl bg-muted/50 border border-border/60 p-3">
+                      <p className="text-[10px] text-muted-foreground">Status Pekerjaan</p>
+                      <p className="font-bold text-foreground mt-0.5">{detailItem.workStatus || 'Selesai'}</p>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-muted-foreground">Kegiatan / Pekerjaan Utama</p>
+                    <p className="text-foreground font-semibold mt-1 leading-relaxed">{detailItem.activityTitle}</p>
+                  </div>
+                  {detailItem.activityDetails && (
+                    <div>
+                      <p className="font-semibold text-muted-foreground">Rincian Pekerjaan</p>
+                      <p className="text-foreground mt-1 whitespace-pre-line leading-relaxed">{detailItem.activityDetails}</p>
+                    </div>
+                  )}
+                  {detailItem.outputResult && (
+                    <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3">
+                      <p className="font-semibold text-emerald-700 dark:text-emerald-300">Hasil / Output Pekerjaan</p>
+                      <p className="text-foreground mt-0.5 leading-relaxed">{detailItem.outputResult}</p>
+                    </div>
+                  )}
+                  {detailItem.notesObstacles && (
+                    <div>
+                      <p className="font-semibold text-muted-foreground">Kendala / Tindak Lanjut</p>
+                      <p className="text-amber-700 dark:text-amber-300 mt-1 whitespace-pre-line leading-relaxed">{detailItem.notesObstacles}</p>
+                    </div>
+                  )}
+                </div>
+              ) : detailItem._kind === 'teaching' ? (
                 <div className="space-y-3 text-xs">
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="rounded-xl bg-muted/50 border border-border/60 p-3">
@@ -1539,26 +1808,28 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                 </div>
               )}
 
-              <div className="rounded-xl bg-muted/50 border border-border p-3 space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">Ringkasan Kehadiran Siswa</span>
-                  <span className="font-mono font-bold tabular-nums">
-                    H:{detailItem.attendanceSummary?.hadir ?? 0} • S:{detailItem.attendanceSummary?.sakit ?? 0} • I:
-                    {detailItem.attendanceSummary?.izin ?? 0} • A:{detailItem.attendanceSummary?.alpa ?? 0} (
-                    {detailItem.attendanceSummary?.isAttendanceComplete ? 'Sinkron Absensi' : 'Manual'})
-                  </span>
-                </div>
-                {detailItem._absentStudents?.length > 0 && (
-                  <div className="pt-1.5 border-t border-border/60 text-[11px] space-y-0.5">
-                    <p className="font-semibold text-rose-700 dark:text-rose-300">Daftar Siswa Tidak Hadir:</p>
-                    {detailItem._absentStudents.map((a) => (
-                      <p key={a.studentId} className="text-foreground">
-                        • {a.name} (NIS {a.nis}) — <strong>{a.status}</strong>{a.notes ? `: ${a.notes}` : ''}
-                      </p>
-                    ))}
+              {detailItem._kind !== 'staff_daily' && (
+                <div className="rounded-xl bg-muted/50 border border-border p-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">Ringkasan Kehadiran Siswa</span>
+                    <span className="font-mono font-bold tabular-nums">
+                      H:{detailItem.attendanceSummary?.hadir ?? 0} • S:{detailItem.attendanceSummary?.sakit ?? 0} • I:
+                      {detailItem.attendanceSummary?.izin ?? 0} • A:{detailItem.attendanceSummary?.alpa ?? 0} (
+                      {detailItem.attendanceSummary?.isAttendanceComplete ? 'Sinkron Absensi' : 'Manual'})
+                    </span>
                   </div>
-                )}
-              </div>
+                  {detailItem._absentStudents?.length > 0 && (
+                    <div className="pt-1.5 border-t border-border/60 text-[11px] space-y-0.5">
+                      <p className="font-semibold text-rose-700 dark:text-rose-300">Daftar Siswa Tidak Hadir:</p>
+                      {detailItem._absentStudents.map((a) => (
+                        <p key={a.studentId} className="text-foreground">
+                          • {a.name} (NIS {a.nis}) — <strong>{a.status}</strong>{a.notes ? `: ${a.notes}` : ''}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {(detailItem.photoUrls || []).length > 0 && (
                 <div className="space-y-2">
@@ -1585,7 +1856,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
                     rows={2}
                     value={modalNote}
                     onChange={(e) => setModalNote(e.target.value)}
-                    placeholder="Tulis apresiasi atau arahan pembinaan untuk guru…"
+                    placeholder="Tulis apresiasi atau arahan pembinaan untuk guru / pegawai…"
                   />
                   <div className="flex items-center justify-end">
                     <Button size="sm" onClick={handleSaveSupervisionNote}>

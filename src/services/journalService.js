@@ -444,12 +444,99 @@ export async function deleteHomeroomJournalFromSupabase(id, { queueOnError = tru
   }
 }
 
+export function staffDailyJournalToRow(item = {}) {
+  return {
+    id: toStableUuid(item.id),
+    unit_id: item.unitId,
+    staff_id: Number(item.staffId),
+    staff_niy: item.staffNiy || null,
+    staff_name: item.staffName,
+    staff_position: item.staffPosition || null,
+    journal_date: String(item.journalDate || '').slice(0, 10),
+    start_time: String(item.startTime || '07:10').slice(0, 5),
+    end_time: String(item.endTime || '16:00').slice(0, 5),
+    work_category: item.workCategory || 'Lainnya',
+    activity_title: item.activityTitle || '',
+    activity_details: item.activityDetails || null,
+    output_result: item.outputResult || null,
+    work_status: item.workStatus || 'Selesai',
+    notes_obstacles: item.notesObstacles || null,
+    photo_urls: Array.isArray(item.photoUrls) ? item.photoUrls.slice(0, 2) : [],
+    supervision_note: item.supervisionNote || null,
+    note_author: item.noteAuthor || null,
+  }
+}
+
+export function rowToStaffDailyJournal(row = {}) {
+  return {
+    id: fromStableUuid(row.id),
+    unitId: row.unit_id || 'sd',
+    staffId: row.staff_id != null ? Number(row.staff_id) : null,
+    staffNiy: row.staff_niy || '',
+    staffName: row.staff_name || '',
+    staffPosition: row.staff_position || '',
+    journalDate: String(row.journal_date || '').slice(0, 10),
+    startTime: String(row.start_time || '07:10').slice(0, 5),
+    endTime: String(row.end_time || '16:00').slice(0, 5),
+    workCategory: row.work_category || 'Lainnya',
+    activityTitle: row.activity_title || '',
+    activityDetails: row.activity_details || '',
+    outputResult: row.output_result || '',
+    workStatus: row.work_status || 'Selesai',
+    notesObstacles: row.notes_obstacles || '',
+    photoUrls: Array.isArray(row.photo_urls) ? row.photo_urls : [],
+    supervisionNote: row.supervision_note || '',
+    noteAuthor: row.note_author || '',
+    createdAt: row.created_at || null,
+    updatedAt: row.updated_at || null,
+  }
+}
+
+export async function syncStaffDailyJournalToSupabase(item, { queueOnError = true } = {}) {
+  const row = item ? staffDailyJournalToRow(item) : null
+  if (!isSupabaseConfigured || !supabase || !row?.id) return false
+  try {
+    const { error } = await supabase.from('staff_daily_journals').upsert(row)
+    if (error) {
+      console.warn('[syncStaffDailyJournalToSupabase]', error.message)
+      if (queueOnError) enqueueModuleSyncOp('staffDailyJournals', 'upsert', item.id, item)
+      return false
+    }
+    clearModuleSyncOp('staffDailyJournals', item.id)
+    return true
+  } catch (err) {
+    console.warn('[syncStaffDailyJournalToSupabase]', err?.message || err)
+    if (queueOnError) enqueueModuleSyncOp('staffDailyJournals', 'upsert', item.id, item)
+    return false
+  }
+}
+
+export async function deleteStaffDailyJournalFromSupabase(id, { queueOnError = true } = {}) {
+  const uuid = toStableUuid(id)
+  if (!isSupabaseConfigured || !supabase || !uuid) return false
+  try {
+    const { error } = await supabase.from('staff_daily_journals').delete().eq('id', uuid)
+    if (error) {
+      console.warn('[deleteStaffDailyJournalFromSupabase]', error.message)
+      if (queueOnError) enqueueModuleSyncOp('staffDailyJournals', 'delete', id, null)
+      return false
+    }
+    clearModuleSyncOp('staffDailyJournals', id)
+    return true
+  } catch (err) {
+    console.warn('[deleteStaffDailyJournalFromSupabase]', err?.message || err)
+    if (queueOnError) enqueueModuleSyncOp('staffDailyJournals', 'delete', id, null)
+    return false
+  }
+}
+
 export async function fetchJournalsFromSupabase() {
   if (!isSupabaseConfigured || !supabase) return null
   try {
-    const [tjRes, hjRes] = await Promise.all([
+    const [tjRes, hjRes, sdjRes] = await Promise.all([
       supabase.from('teaching_journals').select('*').order('journal_date', { ascending: false }),
       supabase.from('homeroom_journals').select('*, homeroom_journal_student_notes(*)').order('journal_date', { ascending: false }),
+      supabase.from('staff_daily_journals').select('*').order('journal_date', { ascending: false }),
     ])
     return {
       teachingJournals: (!tjRes.error && Array.isArray(tjRes.data))
@@ -457,6 +544,9 @@ export async function fetchJournalsFromSupabase() {
         : { ok: false, rows: [] },
       homeroomJournals: (!hjRes.error && Array.isArray(hjRes.data))
         ? { ok: true, rows: hjRes.data.map(rowToHomeroomJournal) }
+        : { ok: false, rows: [] },
+      staffDailyJournals: (!sdjRes.error && Array.isArray(sdjRes.data))
+        ? { ok: true, rows: sdjRes.data.map(rowToStaffDailyJournal) }
         : { ok: false, rows: [] },
     }
   } catch {
@@ -807,13 +897,216 @@ export function exportPersonalJournalWord(params) {
 }
 
 /**
+ * Cetak / Unduh Buku Jurnal Harian Kerja Pribadi Pegawai (Non-Guru) PDF Landscape berkop surat resmi.
+ */
+export function exportPersonalStaffJournalPdf({
+  staffName,
+  staffNiy,
+  staffPosition = 'Pegawai',
+  unitName,
+  unitId = '',
+  unitObj = null,
+  settings = {},
+  yayasanName = '',
+  principalName = '',
+  yearMonth = '',
+  periodLabel = '',
+  staffDailyJournals = [],
+}) {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' })
+  const kop = resolveOfficialKopData({
+    settings: yayasanName ? { ...settings, namaYayasan: yayasanName } : settings,
+    unitObj,
+    unitId,
+    unitLabel: unitName,
+    principalName,
+  })
+  const resolvedPeriodText = periodLabel || formatBulanIndo(yearMonth)
+
+  let cursorY = drawOfficialKopSuratPdf(doc, kop)
+  cursorY = drawOfficialTitleAndMetaPdf(doc, {
+    title: 'BUKU JURNAL HARIAN KERJA PEGAWAI',
+    subtitle: `Periode: ${resolvedPeriodText}`,
+    startY: cursorY,
+    metaPairs: [
+      { label: 'Nama Pegawai', value: staffName || '-' },
+      { label: 'Unit Sekolah', value: kop.unitNama },
+      { label: 'NIY / Jabatan', value: `${staffNiy || '-'} / ${staffPosition || 'Pegawai'}` },
+      { label: 'Total Kegiatan', value: `${staffDailyJournals.length} Entri Pekerjaan` },
+    ],
+  })
+
+  autoTable(doc, {
+    ...OFFICIAL_PDF_TABLE_STYLES,
+    startY: cursorY,
+    margin: { left: 15, right: 15 },
+    tableWidth: 267,
+    head: [['No', 'Tanggal / Waktu', 'Kategori Tugas', 'Kegiatan & Rincian Pekerjaan', 'Hasil / Output Pekerjaan', 'Status', 'Catatan / Pembinaan']],
+    body: staffDailyJournals.map((item, i) => {
+      const workLines = [
+        item.activityTitle || '-',
+        item.activityDetails ? `Rincian: ${item.activityDetails}` : '',
+      ].filter(Boolean).join('\n')
+      const noteLines = [
+        item.notesObstacles ? `Kendala: ${item.notesObstacles}` : '',
+        item.supervisionNote ? `Pembinaan: ${item.supervisionNote}` : '',
+      ].filter(Boolean).join('\n') || '-'
+      return [
+        i + 1,
+        `${item.journalDate}\n${item.startTime || '07:10'} - ${item.endTime || '16:00'}`,
+        item.workCategory || 'Lainnya',
+        workLines,
+        item.outputResult || '-',
+        item.workStatus || 'Selesai',
+        noteLines,
+      ]
+    }),
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 28, halign: 'center' },
+      2: { cellWidth: 36, halign: 'left' },
+      3: { cellWidth: 82, halign: 'left' },
+      4: { cellWidth: 50, halign: 'left' },
+      5: { cellWidth: 22, halign: 'center' },
+      6: { cellWidth: 39, halign: 'left' },
+    },
+  })
+
+  drawOfficialSignaturePdf(doc, {
+    leftTop: 'Mengetahui,',
+    leftRole: `Kepala ${kop.unitNama},`,
+    leftName: kop.principalName,
+    rightCity: kop.city,
+    rightRole: staffPosition || 'Pegawai,',
+    rightName: staffName || '_______________________',
+  })
+  drawPdfPageNumbers(doc)
+
+  const safeName = String(staffName || 'Pegawai').replace(/[^a-zA-Z0-9]+/g, '_')
+  const safePeriod = String(resolvedPeriodText || yearMonth || 'Semua').replace(/[^a-zA-Z0-9]+/g, '_')
+  doc.save(`Jurnal_Harian_Pegawai_${safeName}_${safePeriod}.pdf`)
+}
+
+/**
+ * Membangun HTML Word berorientasi Landscape untuk Buku Jurnal Harian Kerja Pribadi Pegawai (Non-Guru).
+ */
+export function buildPersonalStaffJournalWordHtml({
+  staffName,
+  staffNiy,
+  staffPosition = 'Pegawai',
+  unitName,
+  unitId = '',
+  unitObj = null,
+  settings = {},
+  yayasanName = '',
+  principalName = '',
+  yearMonth = '',
+  periodLabel = '',
+  staffDailyJournals = [],
+}) {
+  const kop = resolveOfficialKopData({
+    settings: yayasanName ? { ...settings, namaYayasan: yayasanName } : settings,
+    unitObj,
+    unitId,
+    unitLabel: unitName,
+    principalName,
+  })
+  const resolvedPeriodText = periodLabel || formatBulanIndo(yearMonth)
+
+  const rowsHtml = staffDailyJournals
+    .map(
+      (item, i) => `
+      <tr class="${i % 2 === 1 ? 'alt' : ''}">
+        <td style="text-align:center;">${i + 1}</td>
+        <td style="text-align:center;">${escapeHtml(item.journalDate)}<br/>${escapeHtml(item.startTime || '07:10')} - ${escapeHtml(item.endTime || '16:00')}</td>
+        <td>${escapeHtml(item.workCategory || 'Lainnya')}</td>
+        <td><b>${escapeHtml(item.activityTitle || '-')}</b>${
+          item.activityDetails ? `<br/><span style="color:#475569;">${escapeHtml(item.activityDetails)}</span>` : ''
+        }</td>
+        <td>${escapeHtml(item.outputResult || '-')}</td>
+        <td style="text-align:center;">${escapeHtml(item.workStatus || 'Selesai')}</td>
+        <td>${
+          [
+            item.notesObstacles ? `<span style="color:#b45309;">Kendala: ${escapeHtml(item.notesObstacles)}</span>` : '',
+            item.supervisionNote ? `<b>Pembinaan:</b> ${escapeHtml(item.supervisionNote)}` : '',
+          ].filter(Boolean).join('<br/>') || '-'
+        }</td>
+      </tr>
+    `,
+    )
+    .join('')
+
+  const bodyHtml = `
+    <h2 class="sec-title">Catatan Kegiatan Kerja Harian Pegawai</h2>
+    <table class="data-table">
+      <colgroup>
+        <col style="width:4%;" />
+        <col style="width:12%;" />
+        <col style="width:14%;" />
+        <col style="width:29%;" />
+        <col style="width:18%;" />
+        <col style="width:8%;" />
+        <col style="width:15%;" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th style="text-align:center;">No</th>
+          <th style="text-align:center;">Tanggal / Waktu</th>
+          <th>Kategori Tugas</th>
+          <th>Kegiatan &amp; Rincian Pekerjaan</th>
+          <th>Hasil / Output</th>
+          <th style="text-align:center;">Status</th>
+          <th>Catatan / Pembinaan</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml || '<tr><td colspan="7" style="text-align:center;">Belum ada catatan kegiatan pada periode ini.</td></tr>'}</tbody>
+    </table>
+  `
+
+  const tglCetak = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+  return buildWordHtmlDocument({
+    kopData: kop,
+    title: 'BUKU JURNAL HARIAN KERJA PEGAWAI',
+    subtitle: `Periode: ${resolvedPeriodText}`,
+    orientation: 'landscape',
+    metaPairs: [
+      { label: 'Nama Pegawai', value: staffName || '-' },
+      { label: 'Unit Sekolah', value: kop.unitNama },
+      { label: 'NIY / Jabatan', value: `${staffNiy || '-'} / ${staffPosition || 'Pegawai'}` },
+      { label: 'Total Kegiatan', value: `${staffDailyJournals.length} Entri Pekerjaan` },
+    ],
+    bodyHtml,
+    signature: {
+      leftTop: 'Mengetahui,',
+      leftRole: `Kepala ${kop.unitNama},`,
+      leftName: kop.principalName,
+      rightTop: `${kop.city}, ${tglCetak}`,
+      rightRole: `${staffPosition || 'Pegawai'},`,
+      rightName: staffName || '_______________________',
+    },
+  })
+}
+
+export function exportPersonalStaffJournalWord(params) {
+  const html = buildPersonalStaffJournalWordHtml(params)
+  const safeName = String(params?.staffName || 'Pegawai').replace(/[^a-zA-Z0-9]+/g, '_')
+  const safePeriod = String(params?.periodLabel || params?.yearMonth || 'Semua').replace(/[^a-zA-Z0-9]+/g, '_')
+  downloadWordDocument({
+    html,
+    filename: `Jurnal_Harian_Pegawai_${safeName}_${safePeriod}.doc`,
+  })
+}
+
+/**
  * Membangun struktur data sheet Excel untuk pratinjau di layar maupun ekspor XLSX.
  * Mendukung mode detail maupun ringkas, periode fleksibel, serta rekonsiliasi siswa tidak hadir.
  */
 export function buildSchoolJournalExcelSheets({
   teachingJournals = [],
   homeroomJournals = [],
+  staffDailyJournals = [],
   complianceRows = [],
+  staffComplianceRows = [],
   unfilledSchedules = [],
   classMap = new Map(),
   subjectMap = new Map(),
@@ -916,6 +1209,34 @@ export function buildSchoolJournalExcelSheets({
     },
   ]
 
+  if (staffDailyJournals.length > 0 || staffComplianceRows.length > 0) {
+    sheets.push({
+      name: 'Jurnal Harian Pegawai',
+      columns: ['No', 'Unit', 'Tanggal', 'Waktu', 'NIY', 'Nama Pegawai', 'Jabatan', 'Kategori Tugas', 'Kegiatan Utama', ...(detailMode === 'detailed' ? ['Rincian Pekerjaan', 'Kendala / Tindak Lanjut'] : []), 'Hasil / Output', 'Status', 'Catatan Pembinaan', 'Pembina'],
+      rows: staffDailyJournals.map((item, i) => ({
+        No: i + 1,
+        Unit: unitMap.get(item.unitId)?.nama || String(item.unitId || '-').toUpperCase(),
+        Tanggal: item.journalDate,
+        Waktu: `${item.startTime || '07:10'} - ${item.endTime || '16:00'}`,
+        NIY: item.staffNiy || '-',
+        'Nama Pegawai': item.staffName || '-',
+        Jabatan: item.staffPosition || 'Pegawai',
+        'Kategori Tugas': item.workCategory || 'Lainnya',
+        'Kegiatan Utama': item.activityTitle || '-',
+        ...(detailMode === 'detailed'
+          ? {
+              'Rincian Pekerjaan': item.activityDetails || '-',
+              'Kendala / Tindak Lanjut': item.notesObstacles || '-',
+            }
+          : {}),
+        'Hasil / Output': item.outputResult || '-',
+        Status: item.workStatus || 'Selesai',
+        'Catatan Pembinaan': item.supervisionNote || '-',
+        Pembina: item.noteAuthor || '-',
+      })),
+    })
+  }
+
   if (unfilledSchedules.length > 0) {
     sheets.push({
       name: 'Jadwal Belum Diisi',
@@ -942,7 +1263,9 @@ export function buildSchoolJournalExcelSheets({
 export function exportSchoolJournalExcel({
   teachingJournals = [],
   homeroomJournals = [],
+  staffDailyJournals = [],
   complianceRows = [],
+  staffComplianceRows = [],
   unfilledSchedules = [],
   classMap = new Map(),
   subjectMap = new Map(),
@@ -958,7 +1281,9 @@ export function exportSchoolJournalExcel({
   const sheets = buildSchoolJournalExcelSheets({
     teachingJournals,
     homeroomJournals,
+    staffDailyJournals,
     complianceRows,
+    staffComplianceRows,
     unfilledSchedules,
     classMap,
     subjectMap,
@@ -990,8 +1315,10 @@ export function exportSchoolCompliancePdf({
   selectedTeacher = null,
   detailMode = 'detailed',
   complianceRows = [],
+  staffComplianceRows = [],
   teachingJournals = [],
   homeroomJournals = [],
+  staffDailyJournals = [],
   classMap = new Map(),
   subjectMap = new Map(),
   studentAttendances = [],
@@ -1157,6 +1484,53 @@ export function exportSchoolCompliancePdf({
         5: { cellWidth: 28, halign: 'center' },
       },
     })
+    cursorY = (doc.lastAutoTable?.finalY || cursorY) + 8
+  }
+
+  if (staffDailyJournals.length > 0) {
+    if (cursorY > 152) {
+      doc.addPage()
+      cursorY = 18
+    }
+    doc.setTextColor(15, 23, 42)
+    doc.setFontSize(9.5)
+    doc.setFont('helvetica', 'bold')
+    doc.text(`D. Rincian Jurnal Harian Pegawai (Non-Guru)${detailMode === 'detailed' ? ' (Mendetail)' : ''}`, 15, cursorY)
+    autoTable(doc, {
+      ...OFFICIAL_PDF_TABLE_STYLES,
+      startY: cursorY + 3,
+      margin: { left: 15, right: 15 },
+      tableWidth: 267,
+      head: [['No', 'Tanggal / Waktu', 'Pegawai / Jabatan', 'Kategori', 'Kegiatan, Rincian & Pembinaan', 'Hasil / Output', 'Status']],
+      body: staffDailyJournals.map((item, i) => {
+        const detailBody = detailMode === 'detailed'
+          ? [
+              item.activityTitle || '-',
+              item.activityDetails ? `Rincian: ${item.activityDetails}` : '',
+              item.notesObstacles ? `Kendala: ${item.notesObstacles}` : '',
+              item.supervisionNote ? `Pembinaan Kepsek: ${item.supervisionNote}` : '',
+            ].filter(Boolean).join('\n')
+          : (item.activityTitle || '-')
+        return [
+          i + 1,
+          `${item.journalDate}\n${item.startTime || '07:10'} - ${item.endTime || '16:00'}`,
+          `${item.staffName || '-'}\n(${item.staffPosition || 'Pegawai'})`,
+          item.workCategory || 'Lainnya',
+          detailBody,
+          item.outputResult || '-',
+          item.workStatus || 'Selesai',
+        ]
+      }),
+      columnStyles: {
+        0: { cellWidth: 10, halign: 'center' },
+        1: { cellWidth: 26, halign: 'center' },
+        2: { cellWidth: 42, halign: 'left' },
+        3: { cellWidth: 32, halign: 'left' },
+        4: { cellWidth: 89, halign: 'left' },
+        5: { cellWidth: 46, halign: 'left' },
+        6: { cellWidth: 22, halign: 'center' },
+      },
+    })
   }
 
   drawOfficialSignaturePdf(doc, {
@@ -1187,8 +1561,10 @@ export function buildSchoolComplianceWordHtml({
   selectedTeacher = null,
   detailMode = 'detailed',
   complianceRows = [],
+  staffComplianceRows = [],
   teachingJournals = [],
   homeroomJournals = [],
+  staffDailyJournals = [],
   classMap = new Map(),
   subjectMap = new Map(),
   studentAttendances = [],
@@ -1355,6 +1731,57 @@ export function buildSchoolComplianceWordHtml({
           </tr>
         </thead>
         <tbody>${hRows}</tbody>
+      </table>
+    `)
+  }
+
+  if (staffDailyJournals.length > 0) {
+    const sRows = staffDailyJournals
+      .map((item, i) => {
+        const detailHtml = detailMode === 'detailed'
+          ? `<b>${escapeHtml(item.activityTitle || '-')}</b>${
+              item.activityDetails ? `<br/><span style="color:#475569;">Rincian: ${escapeHtml(item.activityDetails)}</span>` : ''
+            }${item.notesObstacles ? `<br/><span style="color:#b45309;">Kendala: ${escapeHtml(item.notesObstacles)}</span>` : ''}${
+              item.supervisionNote ? `<br/><b>Pembinaan Kepsek:</b> ${escapeHtml(item.supervisionNote)}` : ''
+            }`
+          : `<b>${escapeHtml(item.activityTitle || '-')}</b>`
+        return `
+          <tr class="${i % 2 === 1 ? 'alt' : ''}">
+            <td style="text-align:center;">${i + 1}</td>
+            <td style="text-align:center;">${escapeHtml(item.journalDate)}<br/>${escapeHtml(item.startTime || '07:10')} - ${escapeHtml(item.endTime || '16:00')}</td>
+            <td>${escapeHtml(item.staffName || '-')}<br/><span style="color:#475569;">${escapeHtml(item.staffPosition || 'Pegawai')}</span></td>
+            <td>${escapeHtml(item.workCategory || 'Lainnya')}</td>
+            <td>${detailHtml}</td>
+            <td>${escapeHtml(item.outputResult || '-')}</td>
+            <td style="text-align:center;">${escapeHtml(item.workStatus || 'Selesai')}</td>
+          </tr>
+        `
+      })
+      .join('')
+    sections.push(`
+      <h2 class="sec-title">D. Rincian Jurnal Harian Pegawai (Non-Guru)${detailMode === 'detailed' ? ' (Mendetail)' : ''}</h2>
+      <table class="data-table">
+        <colgroup>
+          <col style="width:4%;" />
+          <col style="width:12%;" />
+          <col style="width:16%;" />
+          <col style="width:13%;" />
+          <col style="width:30%;" />
+          <col style="width:17%;" />
+          <col style="width:8%;" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th style="text-align:center;">No</th>
+            <th style="text-align:center;">Tanggal / Waktu</th>
+            <th>Pegawai / Jabatan</th>
+            <th>Kategori</th>
+            <th>Kegiatan, Rincian &amp; Pembinaan</th>
+            <th>Hasil / Output</th>
+            <th style="text-align:center;">Status</th>
+          </tr>
+        </thead>
+        <tbody>${sRows}</tbody>
       </table>
     `)
   }

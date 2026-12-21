@@ -38,7 +38,7 @@ const navSections = [
       { path: '/akademik/kelas', label: 'Kelas', icon: 'meeting_room', activePath: '/akademik/kelas', menuKey: 'akademikKelas', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
       { path: '/akademik/mata-pelajaran', label: 'Mata Pelajaran', icon: 'menu_book', activePath: '/akademik/mata-pelajaran', menuKey: 'akademikMapel', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
       { path: '/akademik/jadwal-pelajaran', label: 'Jadwal Pelajaran', icon: 'calendar_view_week', activePath: '/akademik/jadwal-pelajaran', menuKey: 'akademikJadwal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
-      { path: '/akademik/jurnal-mengajar', label: 'Jurnal Mengajar', icon: 'edit_note', activePath: '/akademik/jurnal-mengajar', menuKey: 'akademikJurnal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/akademik/jurnal-mengajar', label: 'Jurnal Guru & Pegawai', icon: 'edit_note', activePath: '/akademik/jurnal-mengajar', menuKey: 'akademikJurnal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
       { path: '/akademik/rpp-rpm', label: 'RPP / RPM Semester', icon: 'upload_file', activePath: '/akademik/rpp-rpm', menuKey: 'akademikRpp', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
     ],
   },

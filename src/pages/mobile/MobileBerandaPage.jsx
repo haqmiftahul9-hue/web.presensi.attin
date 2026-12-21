@@ -7,6 +7,7 @@ import {
   selectCurrentUserRole, hasPermission, normalisasiRole, selectActionablePendingLeavesCount,
   ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI,
   selectTeacherSchedules, selectTeacherHomeroomClasses, selectTeacherGateDutySchedules,
+  selectStaffJournalKind,
   selectTodaySelfGateDutyStatus, selectCanManageGateDuty,
   selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
   selectSelfRevisionRppCount, selectUnitPendingRppCount,
@@ -124,6 +125,8 @@ function MobileBerandaPage() {
 
   const mySchedules = useMemo(() => (state ? selectTeacherSchedules(state) : []), [state])
   const myHomeroomClasses = useMemo(() => (state ? selectTeacherHomeroomClasses(state) : []), [state])
+  const staffJournalKind = useMemo(() => (state ? selectStaffJournalKind(state) : 'teaching'), [state])
+  const isNonTeaching = staffJournalKind === 'staff_daily'
   const myGateDuties = useMemo(() => (state ? selectTeacherGateDutySchedules(state) : []), [state])
   const todayGateDuty = useMemo(() => (state ? selectTodaySelfGateDutyStatus(state, jam) : null), [state, jam])
   const canManageGateDuty = useMemo(() => (state ? selectCanManageGateDuty(state) : false), [state])
@@ -200,7 +203,7 @@ function MobileBerandaPage() {
     if (isSuperadmin || isKepsek || isAdminUnit) {
       items.push({
         to: '/mobile/supervisi-jurnal',
-        judul: 'Jurnal Guru',
+        judul: 'Jurnal Guru & Pegawai',
         sub: 'Pantau & rekap jurnal',
         ikon: 'fact_check',
         warna: 'bg-[var(--sp-min-ice)] text-primary',
@@ -249,6 +252,42 @@ function MobileBerandaPage() {
   }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, pendingRppCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
 
   const academicQuickMenuItems = useMemo(() => {
+    const journalCard = isNonTeaching
+      ? {
+          to: '/mobile/jurnal-harian',
+          judul: 'Jurnal Harian',
+          sub: 'Catatan kerja harian',
+          ikon: 'assignment',
+        }
+      : {
+          to: '/mobile/jurnal-mengajar',
+          judul: 'Jurnal Mengajar',
+          sub: myHomeroomClasses.length > 0 && mySchedules.length > 0
+            ? 'Mapel & Wali Kelas'
+            : myHomeroomClasses.length > 0
+              ? 'Jurnal Wali Kelas'
+              : 'Quick fill jadwal',
+          ikon: 'edit_note',
+        }
+
+    const gateCard = {
+      to: '/mobile/piket-gerbang',
+      judul: 'Piket Gerbang',
+      sub: todayGateDuty?.isScheduledToday
+        ? (todayGateDuty.isAttended ? 'Hadir piket hari ini' : `Wajib s/d ${todayGateDuty.cutoff} WIB`)
+        : canManageGateDuty
+          ? 'Jadwal & rekap PDF'
+          : myGateDuties.length > 0
+            ? `${myGateDuties.length}x/minggu`
+            : 'Presensi & rekap piket',
+      ikon: 'door_front',
+    }
+
+    // Pegawai non-guru murni (bukan Kepsek/Admin/Superadmin): hanya tampilkan Jurnal Harian & Piket Gerbang
+    if (isNonTeaching && !isKepsek && !isAdminUnit && !isSuperadmin) {
+      return [journalCard, gateCard]
+    }
+
     const items = [
       {
         to: '/mobile/akademik',
@@ -260,16 +299,7 @@ function MobileBerandaPage() {
             : `${mySchedules.length} sesi ajar`,
         ikon: 'calendar_view_week',
       },
-      {
-        to: '/mobile/jurnal-mengajar',
-        judul: 'Jurnal Mengajar',
-        sub: myHomeroomClasses.length > 0 && mySchedules.length > 0
-          ? 'Mapel & Wali Kelas'
-          : myHomeroomClasses.length > 0
-            ? 'Jurnal Wali Kelas'
-            : 'Quick fill jadwal',
-        ikon: 'edit_note',
-      },
+      journalCard,
       {
         to: '/mobile/kehadiran-siswa',
         judul: 'Absensi Siswa',
@@ -284,20 +314,9 @@ function MobileBerandaPage() {
                 : 'Mode Guru Mapel',
         ikon: isKepsek ? 'user_round_check' : 'fact_check',
       },
-      {
-        to: '/mobile/piket-gerbang',
-        judul: 'Piket Gerbang',
-        sub: todayGateDuty?.isScheduledToday
-          ? (todayGateDuty.isAttended ? 'Hadir piket hari ini' : `Wajib s/d ${todayGateDuty.cutoff} WIB`)
-          : canManageGateDuty
-            ? 'Jadwal & rekap PDF'
-            : myGateDuties.length > 0
-              ? `${myGateDuties.length}x/minggu`
-              : 'Presensi & rekap piket',
-        ikon: 'door_front',
-      },
+      gateCard,
     ]
-    if (!isAdminUnit) {
+    if (!isAdminUnit && !isNonTeaching) {
       items.push({
         to: '/mobile/rpp-rpm',
         judul: 'Upload RPP / RPM',
@@ -313,7 +332,7 @@ function MobileBerandaPage() {
       })
     }
     return items
-  }, [isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length, todayGateDuty, canManageGateDuty, revisionRppCount])
+  }, [isNonTeaching, isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length, todayGateDuty, canManageGateDuty, revisionRppCount])
 
   if (!state) {
     return (
@@ -698,11 +717,11 @@ function MobileBerandaPage() {
         {!isPetugas && (
           <section className="flex flex-col gap-3 sp-rise sp-rise-2">
             <SectionTitle
-              ikon="school"
-              judul="Akademik & Kesiswaan"
+              ikon={isNonTeaching && !isKepsek && !isAdminUnit && !isSuperadmin ? 'assignment' : 'school'}
+              judul={isNonTeaching && !isKepsek && !isAdminUnit && !isSuperadmin ? 'Tugas & Layanan Pegawai' : 'Akademik & Kesiswaan'}
               aksi={
                 <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
-                  {isKepsek ? 'Monitoring Unit' : 'Sinkronisasi Guru'}
+                  {isKepsek ? 'Monitoring Unit' : isNonTeaching && !isAdminUnit && !isSuperadmin ? 'Pegawai Non-Guru' : 'Sinkronisasi Guru'}
                 </span>
               }
             />

@@ -46,6 +46,7 @@ import {
   SAFE_SCHOOL_STATUSES,
   INITIAL_TEACHING_JOURNALS,
   INITIAL_HOMEROOM_JOURNALS,
+  INITIAL_STAFF_DAILY_JOURNALS,
   INITIAL_RPP_SUBMISSIONS,
 } from '../data/academicStudentSeed.js'
 import { resolveClassAttendanceRows, countsFromRows } from '../services/attendanceSyncService.js'
@@ -55,6 +56,8 @@ import {
   deleteTeachingJournalFromSupabase,
   syncHomeroomJournalToSupabase,
   deleteHomeroomJournalFromSupabase,
+  syncStaffDailyJournalToSupabase,
+  deleteStaffDailyJournalFromSupabase,
   fetchJournalsFromSupabase,
 } from '../services/journalService.js'
 import {
@@ -136,6 +139,7 @@ export const MOBILE_MENU_OPTIONS = [
   { key: 'profilMobile', label: 'Profil Mobile' },
   { key: 'akademikMobile', label: 'Akademik & Jadwal Mengajar Mobile' },
   { key: 'jurnalMengajarMobile', label: 'Jurnal Mengajar Mobile' },
+  { key: 'jurnalHarianMobile', label: 'Jurnal Harian Pegawai Mobile' },
   { key: 'rppRpmMobile', label: 'Upload RPP/RPM Mobile' },
   { key: 'kehadiranSiswaMobile', label: 'Kehadiran Siswa Mobile' },
   { key: 'piketGerbangMobile', label: 'Piket Gerbang Mobile' },
@@ -177,6 +181,7 @@ export const PERMISSION_MATRIX = {
     piketGerbang: ['view', 'add', 'edit', 'delete'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit', 'delete'],
+    jurnalHarianMobile: ['view', 'add', 'edit', 'delete'],
     rppRpmMobile: ['view', 'add', 'edit', 'delete'],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
@@ -218,6 +223,7 @@ export const PERMISSION_MATRIX = {
     piketGerbang: ['view', 'add', 'edit', 'delete'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: [],
+    jurnalHarianMobile: ['view', 'add', 'edit', 'delete'],
     rppRpmMobile: [],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
@@ -259,6 +265,7 @@ export const PERMISSION_MATRIX = {
     piketGerbang: [],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit', 'delete'],
+    jurnalHarianMobile: ['view', 'add', 'edit', 'delete'],
     rppRpmMobile: ['view', 'add', 'edit', 'delete'],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
@@ -295,6 +302,7 @@ export const PERMISSION_MATRIX = {
     piketGerbang: ['view', 'add', 'edit'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit'],
+    jurnalHarianMobile: ['view', 'add', 'edit'],
     rppRpmMobile: ['view', 'add', 'edit'],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
@@ -572,6 +580,7 @@ export const ROUTE_MENU_KEYS = {
   // Modul Akademik, Kesiswaan, Piket Gerbang & Sekolah Aman (Mobile)
   '/mobile/akademik': 'akademikMobile',
   '/mobile/jurnal-mengajar': 'jurnalMengajarMobile',
+  '/mobile/jurnal-harian': 'jurnalHarianMobile',
   '/mobile/supervisi-jurnal': 'akademikJurnal',
   '/mobile/rpp-rpm': 'rppRpmMobile',
   '/mobile/supervisi-rpp-rpm': 'akademikRpp',
@@ -650,6 +659,7 @@ export const ROUTE_ROLES = {
   '/mobile/admin-presensi-manual': [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
   '/mobile/akademik': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
   '/mobile/jurnal-mengajar': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/jurnal-harian': [ROLE_GURU, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
   '/mobile/supervisi-jurnal': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
   '/mobile/rpp-rpm': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
   '/mobile/supervisi-rpp-rpm': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
@@ -666,6 +676,9 @@ export function roleBolehPath(path, role) {
   }
   if (path === '/mobile/jurnal-mengajar' || path === '/mobile/rpp-rpm') {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
+  }
+  if (path === '/mobile/jurnal-harian') {
+    return [ROLE_GURU, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/supervisi-jurnal' || path === '/mobile/supervisi-rpp-rpm' || path === '/akademik/rpp-rpm') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
@@ -791,6 +804,7 @@ export const PERSISTED_GATE_LOGS_KEY = 'simpres.gateDutyLogs'
 export const PERSISTED_GATE_SETTINGS_KEY = 'simpres.gateDutySettings'
 export const PERSISTED_TEACHING_JOURNALS_KEY = 'simpres.teachingJournals'
 export const PERSISTED_HOMEROOM_JOURNALS_KEY = 'simpres.homeroomJournals'
+export const PERSISTED_STAFF_DAILY_JOURNALS_KEY = 'simpres.staffDailyJournals'
 export const PERSISTED_RPP_SUBMISSIONS_KEY = 'simpres.rppSubmissions'
 
 export function readPersistedItem(key, fallback) {
@@ -1049,6 +1063,7 @@ function ensureDemoSeedVersion() {
       PERSISTED_SAFE_SCHOOL_SETTINGS_KEY,
       PERSISTED_TEACHING_JOURNALS_KEY,
       PERSISTED_HOMEROOM_JOURNALS_KEY,
+      PERSISTED_STAFF_DAILY_JOURNALS_KEY,
       PERSISTED_RPP_SUBMISSIONS_KEY,
     ]
     keysToReset.forEach((k) => {
@@ -1081,6 +1096,7 @@ const initialSafeSchoolReports = readPersistedItem(PERSISTED_SAFE_SCHOOL_REPORTS
 const initialSafeSchoolSettings = readPersistedItem(PERSISTED_SAFE_SCHOOL_SETTINGS_KEY, INITIAL_SAFE_SCHOOL_SETTINGS)
 const initialTeachingJournals = readPersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, INITIAL_TEACHING_JOURNALS)
 const initialHomeroomJournals = readPersistedItem(PERSISTED_HOMEROOM_JOURNALS_KEY, INITIAL_HOMEROOM_JOURNALS)
+const initialStaffDailyJournals = readPersistedItem(PERSISTED_STAFF_DAILY_JOURNALS_KEY, INITIAL_STAFF_DAILY_JOURNALS)
 const initialRppSubmissions = readPersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, INITIAL_RPP_SUBMISSIONS)
 
 function buildInitialAttendanceHistory(staff, trend30) {
@@ -1221,6 +1237,7 @@ export const initialState = {
   safeSchoolSettings: initialSafeSchoolSettings,
   teachingJournals: initialTeachingJournals,
   homeroomJournals: initialHomeroomJournals,
+  staffDailyJournals: initialStaffDailyJournals,
   rppSubmissions: initialRppSubmissions,
 }
 
@@ -3135,6 +3152,74 @@ logs: [
       deleteHomeroomJournalFromSupabase(action.payload)
       return { ...state, homeroomJournals: next }
     }
+    // ===== JURNAL HARIAN KERJA PEGAWAI (NON-GURU: TU, OPERATOR, STAF) =====
+    case 'ADD_STAFF_DAILY_JOURNAL': {
+      const item = action.payload
+      if (!item || !String(item.activityTitle || '').trim()) return state
+      const targetUnit = resolveUnitForCreate(state, item.unitId)
+      if (!targetUnit) return state
+      const selfStaff = selectSelfStaff(state)
+      const role = selectCurrentUserRole(state)
+      const isSelfOnly = role === ROLE_GURU
+      const staffId = isSelfOnly && selfStaff ? selfStaff.id : (item.staffId ?? selfStaff?.id)
+      if (!staffId) return state
+      const nowIso = new Date().toISOString()
+      const clean = {
+        ...item,
+        unitId: targetUnit,
+        staffId,
+        staffNiy: item.staffNiy || selfStaff?.niy || '',
+        staffName: item.staffName || selfStaff?.name || state.currentUser?.name || '',
+        staffPosition: item.staffPosition || selfStaff?.role || 'Pegawai',
+        workCategory: item.workCategory || 'Lainnya',
+        workStatus: ['Selesai', 'Dalam Proses', 'Tertunda'].includes(item.workStatus) ? item.workStatus : 'Selesai',
+        startTime: String(item.startTime || '07:10').slice(0, 5),
+        endTime: String(item.endTime || '16:00').slice(0, 5),
+        supervisionNote: item.supervisionNote || '',
+        noteAuthor: item.noteAuthor || '',
+        photoUrls: Array.isArray(item.photoUrls) ? item.photoUrls.slice(0, 2) : [],
+        createdAt: item.createdAt || nowIso,
+        updatedAt: nowIso,
+      }
+      const next = [clean, ...(state.staffDailyJournals || [])]
+      writePersistedItem(PERSISTED_STAFF_DAILY_JOURNALS_KEY, next)
+      syncStaffDailyJournalToSupabase(clean)
+      return { ...state, staffDailyJournals: next }
+    }
+    case 'UPDATE_STAFF_DAILY_JOURNAL': {
+      const incoming = action.payload
+      if (!incoming?.id) return state
+      const existing = (state.staffDailyJournals || []).find((j) => j.id === incoming.id)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (!isOwnerTeacherOrAdmin(state, existing.staffId, existing.staffNiy)) return state
+      const nowIso = new Date().toISOString()
+      const updated = {
+        ...existing,
+        ...incoming,
+        staffId: existing.staffId,
+        unitId: isUnitScopedRoleActive(state) ? existing.unitId : (incoming.unitId || existing.unitId),
+        workStatus: incoming.workStatus
+          ? (['Selesai', 'Dalam Proses', 'Tertunda'].includes(incoming.workStatus) ? incoming.workStatus : existing.workStatus)
+          : existing.workStatus,
+        startTime: incoming.startTime ? String(incoming.startTime).slice(0, 5) : existing.startTime,
+        endTime: incoming.endTime ? String(incoming.endTime).slice(0, 5) : existing.endTime,
+        photoUrls: Array.isArray(incoming.photoUrls) ? incoming.photoUrls.slice(0, 2) : (existing.photoUrls || []),
+        updatedAt: nowIso,
+      }
+      const next = (state.staffDailyJournals || []).map((j) => (j.id === updated.id ? updated : j))
+      writePersistedItem(PERSISTED_STAFF_DAILY_JOURNALS_KEY, next)
+      syncStaffDailyJournalToSupabase(updated)
+      return { ...state, staffDailyJournals: next }
+    }
+    case 'DELETE_STAFF_DAILY_JOURNAL': {
+      const existing = (state.staffDailyJournals || []).find((j) => j.id === action.payload)
+      if (!existing || !canAccessRecordUnit(state, existing.unitId)) return state
+      if (!isOwnerTeacherOrAdmin(state, existing.staffId, existing.staffNiy)) return state
+      const next = (state.staffDailyJournals || []).filter((j) => j.id !== action.payload)
+      writePersistedItem(PERSISTED_STAFF_DAILY_JOURNALS_KEY, next)
+      deleteStaffDailyJournalFromSupabase(action.payload)
+      return { ...state, staffDailyJournals: next }
+    }
     case 'SAVE_JOURNAL_SUPERVISION_NOTE': {
       // Catatan pembinaan opsional oleh Kepala Sekolah / Superadmin (bukan persetujuan/paraf)
       const role = selectCurrentUserRole(state)
@@ -3144,6 +3229,18 @@ logs: [
       const nowIso = new Date().toISOString()
       const noteAuthor = actorName || state.currentUser?.name || role
       const userUnitId = state.currentUser?.unitId || null
+
+      if (journalType === 'staff_daily') {
+        const next = (state.staffDailyJournals || []).map((s) => {
+          if (s.id !== id) return s
+          if (role === ROLE_KEPALA_SEKOLAH && userUnitId && s.unitId !== userUnitId) return s
+          const updated = { ...s, supervisionNote, noteAuthor, updatedAt: nowIso }
+          syncStaffDailyJournalToSupabase(updated)
+          return updated
+        })
+        writePersistedItem(PERSISTED_STAFF_DAILY_JOURNALS_KEY, next)
+        return { ...state, staffDailyJournals: next }
+      }
 
       if (journalType === 'homeroom') {
         const next = (state.homeroomJournals || []).map((h) => {
@@ -3170,10 +3267,11 @@ logs: [
     case 'BULK_SAVE_JOURNAL_SUPERVISION_NOTE': {
       const role = selectCurrentUserRole(state)
       if (![ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH].includes(role)) return state
-      const { teachingIds = [], homeroomIds = [], supervisionNote = '', actorName } = action.payload || {}
+      const { teachingIds = [], homeroomIds = [], staffDailyIds = [], supervisionNote = '', actorName } = action.payload || {}
       const tSet = new Set(Array.isArray(teachingIds) ? teachingIds : [])
       const hSet = new Set(Array.isArray(homeroomIds) ? homeroomIds : [])
-      if (tSet.size === 0 && hSet.size === 0) return state
+      const sSet = new Set(Array.isArray(staffDailyIds) ? staffDailyIds : [])
+      if (tSet.size === 0 && hSet.size === 0 && sSet.size === 0) return state
       const nowIso = new Date().toISOString()
       const noteAuthor = actorName || state.currentUser?.name || role
       const userUnitId = state.currentUser?.unitId || null
@@ -3202,7 +3300,19 @@ logs: [
         writePersistedItem(PERSISTED_HOMEROOM_JOURNALS_KEY, nextH)
       }
 
-      return { ...state, teachingJournals: nextT, homeroomJournals: nextH }
+      let nextS = state.staffDailyJournals || []
+      if (sSet.size > 0) {
+        nextS = nextS.map((s) => {
+          if (!sSet.has(s.id)) return s
+          if (role === ROLE_KEPALA_SEKOLAH && userUnitId && s.unitId !== userUnitId) return s
+          const updated = { ...s, supervisionNote, noteAuthor, updatedAt: nowIso }
+          syncStaffDailyJournalToSupabase(updated)
+          return updated
+        })
+        writePersistedItem(PERSISTED_STAFF_DAILY_JOURNALS_KEY, nextS)
+      }
+
+      return { ...state, teachingJournals: nextT, homeroomJournals: nextH, staffDailyJournals: nextS }
     }
     // ===== UPLOAD, PRATINJAU, CATATAN PERBAIKAN & APPROVAL RPP/RPM =====
     case 'ADD_RPP_SUBMISSION': {
@@ -3453,6 +3563,7 @@ logs: [
         gateDutySettings: mergeGateSettings(),
         teachingJournals: mergeEntity('teachingJournals', state.teachingJournals, PERSISTED_TEACHING_JOURNALS_KEY),
         homeroomJournals: mergeEntity('homeroomJournals', state.homeroomJournals, PERSISTED_HOMEROOM_JOURNALS_KEY),
+        staffDailyJournals: mergeEntity('staffDailyJournals', state.staffDailyJournals || [], PERSISTED_STAFF_DAILY_JOURNALS_KEY),
         rppSubmissions: mergeEntity('rppSubmissions', state.rppSubmissions || [], PERSISTED_RPP_SUBMISSIONS_KEY),
       }
     }
@@ -4028,6 +4139,7 @@ export function SimPresProvider({ children }) {
             [PERSISTED_GATE_LOGS_KEY]: 'gateDutyLogs',
             [PERSISTED_TEACHING_JOURNALS_KEY]: 'teachingJournals',
             [PERSISTED_HOMEROOM_JOURNALS_KEY]: 'homeroomJournals',
+            [PERSISTED_STAFF_DAILY_JOURNALS_KEY]: 'staffDailyJournals',
             [PERSISTED_RPP_SUBMISSIONS_KEY]: 'rppSubmissions',
           }
           const field = moduleKeyToField[e.key]
@@ -4175,6 +4287,10 @@ export function SimPresProvider({ children }) {
         upsert: (p) => syncHomeroomJournalToSupabase(p, { queueOnError: false }),
         delete: (id) => deleteHomeroomJournalFromSupabase(id, { queueOnError: false }),
       },
+      staffDailyJournals: {
+        upsert: (p) => syncStaffDailyJournalToSupabase(p, { queueOnError: false }),
+        delete: (id) => deleteStaffDailyJournalFromSupabase(id, { queueOnError: false }),
+      },
       rppSubmissions: {
         upsert: (p) => syncRppSubmissionToSupabase(p, { queueOnError: false }),
         delete: (id) => deleteRppSubmissionFromSupabase(id, { queueOnError: false }),
@@ -4252,6 +4368,10 @@ export function SimPresProvider({ children }) {
         homeroomJournals: {
           upsert: (p) => syncHomeroomJournalToSupabase(p, { queueOnError: false }),
           delete: (id) => deleteHomeroomJournalFromSupabase(id, { queueOnError: false }),
+        },
+        staffDailyJournals: {
+          upsert: (p) => syncStaffDailyJournalToSupabase(p, { queueOnError: false }),
+          delete: (id) => deleteStaffDailyJournalFromSupabase(id, { queueOnError: false }),
         },
         rppSubmissions: {
           upsert: (p) => syncRppSubmissionToSupabase(p, { queueOnError: false }),
@@ -6613,6 +6733,131 @@ export function selectTeacherJournalMode(state, staffOverride = null) {
   else if (isHomeroom) mode = 'homeroom_only'
   else if (isSubjectTeacher) mode = 'subject_only'
   return { mode, homeroomClasses, schedules, isHomeroom, isSubjectTeacher }
+}
+
+/**
+ * Mendeteksi apakah seorang pegawai merupakan tenaga non-pendidik (non-guru),
+ * seperti Pegawai Tata Usaha (TU), Operator Sekolah, Staf Administrasi, dll.
+ * Bila pegawai tercatat sebagai wali kelas atau memiliki jadwal mengajar,
+ * maka tetap diperlakukan sebagai guru (mengisi Jurnal Mengajar).
+ */
+export function isNonTeachingStaff(staff, { schedules = [], homeroomClasses = [] } = {}) {
+  if (!staff) return false
+  if (Array.isArray(homeroomClasses) && homeroomClasses.length > 0) return false
+  if (Array.isArray(schedules) && schedules.length > 0) return false
+
+  const roleText = String(staff.role || '').trim().toLowerCase()
+  const empStatus = String(staff.statusPegawai || '').trim().toLowerCase()
+
+  // Guru tetap dianggap pendidik walau merangkap (mis. "Guru Biologi & Laboran")
+  if (/\b(guru|pendidik|pengajar|ustadz|ustadzah|wali\s*kelas|dosen)\b/i.test(roleText)) {
+    return false
+  }
+  // Kepala Sekolah / Wakasek tidak dipaksa ke jurnal kerja staf kecuali berjabatan staf
+  if (/\b(kepala\s+sekolah|kepsek|wakil\s+kepala|wakasek)\b/i.test(roleText)) {
+    return false
+  }
+  // Jabatan non-guru eksplisit (TU, Operator, Staf, Administrasi, Keuangan, Pustakawan, dll.)
+  if (/\b(pegawai|tata\s*usaha|tu|operator|staf|staff|administrasi|admin|bendahara|keuangan|pustakawan|perpustakaan|laboran|satpam|security|keamanan|kebersihan|cs|pramubakti|supir|driver|penjaga|kurir|tenaga\s*kependidikan|tendik|teknisi|sekretaris)\b/i.test(roleText)) {
+    return true
+  }
+  // Fallback dari status kepegawaian
+  if (empStatus.startsWith('pegawai')) {
+    return true
+  }
+  return false
+}
+
+/**
+ * Menentukan jenis jurnal yang sesuai untuk user/pegawai:
+ * - 'staff_daily' : Pegawai non-guru (TU, Operator, Staf, dll.) -> Jurnal Harian kerja
+ * - 'teaching'    : Guru (Mapel / Wali Kelas / Guru belum terjadwal) -> Jurnal Mengajar
+ * - 'leader'      : Kepala Sekolah yang tidak memiliki jadwal mengajar
+ */
+export function selectStaffJournalKind(state, staffOverride = null) {
+  const staff = staffOverride || selectSelfStaff(state)
+  if (!staff) return 'teaching'
+  const homeroomClasses = selectTeacherHomeroomClasses(state, staff)
+  const schedules = selectTeacherSchedules(state, staff)
+  if (isNonTeachingStaff(staff, { schedules, homeroomClasses })) {
+    return 'staff_daily'
+  }
+  const roleText = String(staff.role || '').trim().toLowerCase()
+  if (
+    homeroomClasses.length === 0 &&
+    schedules.length === 0 &&
+    /\b(kepala\s+sekolah|kepsek|wakil\s+kepala|wakasek)\b/i.test(roleText)
+  ) {
+    return 'leader'
+  }
+  return 'teaching'
+}
+
+export function selectScopedStaffDailyJournals(state) {
+  const role = selectCurrentUserRole(state)
+  const all = state.staffDailyJournals || []
+  if (role === ROLE_GURU) {
+    const staff = selectSelfStaff(state)
+    if (!staff) return []
+    return all.filter((j) => j.staffId === staff.id || (staff.niy && j.staffNiy === staff.niy))
+  }
+  return filterByActiveUnit(all, state)
+}
+
+/**
+ * Rekap kepatuhan pengisian Jurnal Harian Pegawai (non-guru) dalam rentang tanggal.
+ * Menghitung hari kerja efektif yang sudah memiliki minimal 1 entri kegiatan kerja.
+ */
+export function selectPeriodStaffDailyCompliance(
+  state,
+  { startDate = '', endDate = '', staffId = 'all', maxDate = null } = {}
+) {
+  const holidaySet = buildHolidayIsoSet(state.holidays || [])
+  const effectiveDates = startDate && endDate ? enumerateEffectiveDates(startDate, endDate, holidaySet, maxDate) : []
+  const expectedDays = effectiveDates.length
+
+  const scopedStaff = selectScopedStaff(state).filter((s) => {
+    if (s.status !== 'Aktif') return false
+    if (staffId !== 'all' && String(s.id) !== String(staffId)) return false
+    return isNonTeachingStaff(s, {
+      schedules: selectTeacherSchedules(state, s),
+      homeroomClasses: selectTeacherHomeroomClasses(state, s),
+    })
+  })
+
+  const inRange = (d) => {
+    if (startDate && d < startDate) return false
+    if (endDate && d > endDate) return false
+    return true
+  }
+
+  const allEntries = selectScopedStaffDailyJournals(state).filter((j) => inRange(j.journalDate))
+
+  return scopedStaff.map((s) => {
+    const mine = allEntries.filter((j) => j.staffId === s.id || (s.niy && j.staffNiy === s.niy))
+    const filledDates = new Set(mine.map((j) => String(j.journalDate || '').slice(0, 10)).filter(Boolean))
+    const filledDays = filledDates.size
+    const completedCount = mine.filter((j) => j.workStatus === 'Selesai').length
+    const supervisedCount = mine.filter((j) => String(j.supervisionNote || '').trim().length > 0).length
+    const complianceRate = expectedDays > 0
+      ? Math.min(100, Math.round((filledDays / expectedDays) * 100))
+      : (mine.length > 0 ? 100 : 0)
+
+    return {
+      staffId: s.id,
+      niy: s.niy,
+      name: s.name,
+      role: s.role,
+      unitId: s.unitId,
+      expectedDays,
+      filledDays,
+      missingDays: Math.max(0, expectedDays - filledDays),
+      totalEntries: mine.length,
+      completedCount,
+      supervisedCount,
+      complianceRate,
+    }
+  })
 }
 
 /**
