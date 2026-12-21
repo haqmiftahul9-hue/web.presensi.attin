@@ -183,6 +183,8 @@ const PATHS = {
   view_agenda: <><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /></>,
   upload_file: <><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" /><path d="M12 17v-6" /><path d="m9.5 13.5 2.5-2.5 2.5 2.5" /></>,
   rate_review: <><path d="M4 5h16v11H8.5L4 20V5z" /><path d="M8.5 9.5h7" /><path d="M8.5 12.5h4.5" /></>,
+  assignment: <><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M8 11h8M8 15h8M8 19h5" /></>,
+  add_task: <><path d="M11 6h9M11 12h9M11 18h3" /><path d="m3 6.5 1.5 1.5L7 5M3 12.5 4.5 14 7 11" /><path d="M18.5 15.5v5.5M15.75 18.25h5.5" /></>,
 }
 
 // Ikon yang secara visual lebih baik digambar penuh.
