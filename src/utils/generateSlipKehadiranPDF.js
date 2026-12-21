@@ -6,10 +6,10 @@ import {
   resolveOfficialKopData,
   drawOfficialKopSuratPdf,
   drawOfficialTitleAndMetaPdf,
-  drawOfficialSignaturePdf,
   drawPdfPageNumbers,
   OFFICIAL_PDF_TABLE_STYLES,
 } from './officialReportLayout.js'
+import { GARIS_ISIAN } from './laporanSignature.js'
 import {
   namaBulanDariKey,
   tanggalPendekISO,
@@ -84,6 +84,171 @@ function statusTeksSlip(baris) {
   return { label: 'Tepat Waktu', tone: 'success' }
 }
 
+function findEntryByUnit(map, unitId) {
+  if (!map || typeof map !== 'object' || !unitId) return null
+  if (map[unitId] && typeof map[unitId] === 'object') return map[unitId]
+  const matchedKey = Object.keys(map).find((k) => k.trim().toLowerCase() === unitId)
+  return matchedKey && map[matchedKey] && typeof map[matchedKey] === 'object'
+    ? map[matchedKey]
+    : null
+}
+
+/**
+ * Mengambil identitas penandatangan Slip Kehadiran langsung dari
+ * Pengaturan Global Superadmin (`settings.penandatangan`), sehingga
+ * Kepala Sekolah / Kepala Unit dan Petugas Presensi selalu sinkron.
+ */
+export function resolveSlipSignatories({
+  staff = {},
+  unit = null,
+  settings = {},
+  adminUsers = [],
+} = {}) {
+  const unitId = String(staff?.unitId || unit?.id || '').trim().toLowerCase()
+  const unitNama = String(unit?.nama || unit?.name || '').trim()
+  const penandatangan = settings?.penandatangan || {}
+
+  // 1. Kepala Sekolah / Kepala Unit
+  const kepsekSetting = findEntryByUnit(penandatangan.kepalaSekolah, unitId)
+  const configuredKepsekName = String(kepsekSetting?.nama || '').trim()
+  const configuredKepsekRole = String(kepsekSetting?.jabatan || '').trim()
+
+  const fallbackKepsekAdmin = Array.isArray(adminUsers)
+    ? adminUsers.find((u) => {
+        const uUnit = String(u?.unitId || '').trim().toLowerCase()
+        const uRole = String(u?.role || '').toLowerCase()
+        return uUnit === unitId && uRole.includes('kepala')
+      })?.name
+    : ''
+
+  const kepalaNama =
+    configuredKepsekName ||
+    String(fallbackKepsekAdmin || '').trim() ||
+    String(unit?.kepalaSekolah || '').trim() ||
+    ''
+
+  const kepalaJabatan =
+    configuredKepsekRole ||
+    (unitNama ? `Kepala ${unitNama}` : 'Kepala Sekolah')
+
+  // 2. Petugas Presensi (prioritas per unit -> fallback yayasan -> garis isian)
+  const petugasUnitSetting = findEntryByUnit(penandatangan.petugasPresensi, unitId)
+  const petugasYayasanSetting = findEntryByUnit(penandatangan.petugasPresensi, 'yayasan')
+  const unitPetugasName = String(petugasUnitSetting?.nama || '').trim()
+  const unitPetugasRole = String(petugasUnitSetting?.jabatan || '').trim()
+  const yayasanPetugasName = String(petugasYayasanSetting?.nama || '').trim()
+  const yayasanPetugasRole = String(petugasYayasanSetting?.jabatan || '').trim()
+
+  let petugasNama = ''
+  let petugasJabatan = unitPetugasRole || (unitNama ? `Petugas Presensi ${unitNama}` : 'Petugas Presensi')
+
+  if (unitPetugasName) {
+    petugasNama = unitPetugasName
+  } else if (yayasanPetugasName) {
+    petugasNama = yayasanPetugasName
+    petugasJabatan = yayasanPetugasRole || 'Petugas Presensi Yayasan'
+  }
+
+  // 3. Pegawai yang bersangkutan
+  const pegawaiNama = String(staff?.name || '-').trim() || '-'
+
+  return {
+    kepalaSekolah: {
+      nama: kepalaNama,
+      jabatan: kepalaJabatan,
+      displayNama: kepalaNama || '_______________________',
+    },
+    petugasPresensi: {
+      nama: petugasNama,
+      jabatan: petugasJabatan,
+      displayNama: petugasNama || '_______________________',
+    },
+    pegawai: {
+      nama: pegawaiNama,
+      jabatan: 'Pegawai yang bersangkutan',
+      displayNama: pegawaiNama,
+    },
+  }
+}
+
+function formatTtdName(nama) {
+  const clean = String(nama || '').trim()
+  return clean ? `(${clean})` : GARIS_ISIAN
+}
+
+function drawSlipSignaturePdf(doc, {
+  startY = null,
+  signatories,
+  rightCity = 'Pariaman',
+  staffName = '-',
+} = {}) {
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const marginX = 15
+  const gap = 8
+  const colW = (pageWidth - marginX * 2 - gap * 2) / 3
+  const centers = [
+    marginX + colW / 2,
+    marginX + colW + gap + colW / 2,
+    marginX + (colW + gap) * 2 + colW / 2,
+  ]
+
+  let y = (startY ?? doc.lastAutoTable?.finalY ?? 60) + 8
+  const kepalaRoleLines = doc.splitTextToSize(String(signatories.kepalaSekolah.jabatan || 'Kepala Sekolah'), colW)
+  const petugasRoleLines = doc.splitTextToSize(String(signatories.petugasPresensi.jabatan || 'Petugas Presensi'), colW)
+  const maxRoleLines = Math.max(kepalaRoleLines.length, petugasRoleLines.length, 1)
+  const blockH = 5.5 + maxRoleLines * 4 + 20 + 6
+
+  if (y + blockH > pageHeight - 14) {
+    doc.addPage()
+    y = 22
+  }
+
+  const tglCetak = new Date().toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+
+  // Baris 1: Kota & Tanggal cetak di atas kolom kanan
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.5)
+  doc.setTextColor(51, 65, 85)
+  doc.text(`${rightCity}, ${tglCetak}`, centers[2], y, { align: 'center' })
+
+  // Baris 2: Label atas
+  y += 5.5
+  doc.setTextColor(15, 23, 42)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.5)
+  doc.text('Mengetahui,', centers[0], y, { align: 'center' })
+  doc.text('Diverifikasi oleh,', centers[1], y, { align: 'center' })
+  doc.text('Pegawai yang bersangkutan,', centers[2], y, { align: 'center' })
+
+  // Baris 3: Jabatan sesuai pengaturan penandatanganan
+  y += 4.2
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(8.2)
+  doc.setTextColor(51, 65, 85)
+  doc.text(kepalaRoleLines, centers[0], y, { align: 'center' })
+  doc.text(petugasRoleLines, centers[1], y, { align: 'center' })
+
+  // Ruang tanda tangan
+  y += maxRoleLines * 4 + 17
+
+  // Baris 4: Nama penandatangan
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8.3)
+  doc.setTextColor(15, 23, 42)
+  const drawName = (text, cx) => {
+    const lines = doc.splitTextToSize(text, colW)
+    doc.text(lines, cx, y, { align: 'center' })
+  }
+  drawName(formatTtdName(signatories.kepalaSekolah.nama), centers[0])
+  drawName(formatTtdName(signatories.petugasPresensi.nama), centers[1])
+  drawName(formatTtdName(staffName || signatories.pegawai.nama), centers[2])
+}
+
 function resolveSlipContext({
   staff = {},
   unit = null,
@@ -101,20 +266,19 @@ function resolveSlipContext({
 } = {}) {
   const tahun = String(bulan || '').split('-')[0] || String(new Date().getFullYear())
   const resolvedNamaBulan = namaBulan || namaBulanDariKey(bulan)
+  const signatories = resolveSlipSignatories({ staff, unit, settings, adminUsers })
   const kopBase = resolveOfficialKopData({
     settings,
     unitObj: unit,
     unitId: staff?.unitId || unit?.id || '',
     unitLabel: unit?.nama || '',
+    principalName: signatories.kepalaSekolah.nama || '',
   })
 
   const logoSrc = logoDataUrl || getCachedSlipLogoDataUrl(kopBase.logoUrl || '/icons/logo-simpeg.png') || kopBase.logoUrl
   const kop = { ...kopBase, logoUrl: logoSrc }
 
-  const kepalaUnitName =
-    adminUsers?.find((u) => u.unitId === staff?.unitId)?.name ||
-    kop.principalName ||
-    'Kepala Unit'
+  const kepalaUnitName = signatories.kepalaSekolah.displayNama
 
   const appName = settings?.namaAplikasi || 'Attin Smartschool System'
   const safeRekap = {
@@ -130,6 +294,7 @@ function resolveSlipContext({
     namaBulan: resolvedNamaBulan,
     periodeLabel: `${resolvedNamaBulan} ${tahun}`,
     kop,
+    signatories,
     kepalaUnitName,
     appName,
     safeRekap,
@@ -283,14 +448,11 @@ export function buildSlipKehadiranDoc(params = {}) {
   doc.text(noteLines, marginX, afterTableY)
   afterTableY += noteLines.length * 4 + 2
 
-  drawOfficialSignaturePdf(doc, {
+  drawSlipSignaturePdf(doc, {
     startY: afterTableY,
-    leftTop: 'Mengetahui,',
-    leftRole: 'Kepala Unit,',
-    leftName: ctx.kepalaUnitName,
-    rightCity: unit?.nama || ctx.kop.city,
-    rightRole: 'Pegawai yang bersangkutan,',
-    rightName: staff?.name || '-',
+    signatories: ctx.signatories,
+    rightCity: ctx.kop.city,
+    staffName: staff?.name || '-',
   })
 
   drawPdfPageNumbers(doc)
@@ -465,15 +627,16 @@ export function buildSlipKehadiranPreviewHtml(params = {}) {
   }
   .ttd-wrap {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 24px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
     margin-top: 18px;
     text-align: center;
-    font-size: 10px;
+    font-size: 9.2px;
   }
   .ttd-col { display: flex; flex-direction: column; align-items: center; }
+  .ttd-role { color: #334155; font-size: 8.8px; line-height: 1.3; min-height: 22px; }
   .ttd-space { height: 42px; }
-  .ttd-name { font-weight: 700; text-decoration: underline; }
+  .ttd-name { font-weight: 700; text-decoration: underline; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -537,16 +700,23 @@ export function buildSlipKehadiranPreviewHtml(params = {}) {
     <div class="ttd-col">
       <div>&nbsp;</div>
       <div><strong>Mengetahui,</strong></div>
-      <div>Kepala Unit,</div>
+      <div class="ttd-role">${escapeHtml(ctx.signatories.kepalaSekolah.jabatan)}</div>
       <div class="ttd-space"></div>
-      <div class="ttd-name">${escapeHtml(ctx.kepalaUnitName)}</div>
+      <div class="ttd-name">${escapeHtml(formatTtdName(ctx.signatories.kepalaSekolah.nama))}</div>
     </div>
     <div class="ttd-col">
-      <div>${escapeHtml(unit?.nama || ctx.kop.city)}, ${escapeHtml(tglCetak)}</div>
-      <div><strong>Pegawai yang bersangkutan,</strong></div>
       <div>&nbsp;</div>
+      <div><strong>Diverifikasi oleh,</strong></div>
+      <div class="ttd-role">${escapeHtml(ctx.signatories.petugasPresensi.jabatan)}</div>
       <div class="ttd-space"></div>
-      <div class="ttd-name">${escapeHtml(staff?.name || '-')}</div>
+      <div class="ttd-name">${escapeHtml(formatTtdName(ctx.signatories.petugasPresensi.nama))}</div>
+    </div>
+    <div class="ttd-col">
+      <div>${escapeHtml(ctx.kop.city)}, ${escapeHtml(tglCetak)}</div>
+      <div><strong>Pegawai yang bersangkutan,</strong></div>
+      <div class="ttd-role">&nbsp;</div>
+      <div class="ttd-space"></div>
+      <div class="ttd-name">${escapeHtml(formatTtdName(staff?.name || '-'))}</div>
     </div>
   </div>
 </body>

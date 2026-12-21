@@ -61,7 +61,7 @@ export function resolveOfficialKopData({
   unitLabel = '',
   principalName = '',
 } = {}) {
-  const resolvedUnitId = String(unitId || unitObj?.id || '').toLowerCase()
+  const resolvedUnitId = String(unitId || unitObj?.id || '').trim().toLowerCase()
   const labelCandidate = unitObj?.nama || unitObj?.name || unitLabel || resolvedUnitId || 'Semua Unit'
   const cleanLabel = String(labelCandidate).replace(/_/g, ' ')
   const keyLower = cleanLabel.toLowerCase()
@@ -104,16 +104,19 @@ export function resolveOfficialKopData({
     unitNama = 'Seluruh Unit Sekolah'
   }
 
+  const kepsekMap = settings?.penandatangan?.kepalaSekolah || {}
+  const matchedKepsekKey = Object.keys(kepsekMap).find((k) => k.toLowerCase() === resolvedUnitId)
+  const unitKepsekNama = matchedKepsekKey ? String(kepsekMap[matchedKepsekKey]?.nama || '').trim() : ''
+  const isSdOrAll = !resolvedUnitId || resolvedUnitId === 'all' || resolvedUnitId === 'sd'
   const settingKepsek =
-    settings?.penandatangan?.kepalaSekolah?.[resolvedUnitId]?.nama ||
-    settings?.penandatangan?.kepalaSekolah?.sd?.nama ||
-    ''
+    unitKepsekNama ||
+    (isSdOrAll ? String(kepsekMap?.sd?.nama || '').trim() : '')
   const resolvedPrincipal =
-    principalName ||
+    String(principalName || '').trim() ||
     settingKepsek ||
-    unitObj?.kepalaSekolah ||
-    settings?.institusi?.kepalaSekolah ||
-    'Yulmaidar, S.Pd'
+    String(unitObj?.kepalaSekolah || '').trim() ||
+    String(settings?.institusi?.kepalaSekolah || '').trim() ||
+    (isSdOrAll ? 'Yulmaidar, S.Pd' : 'Kepala Sekolah')
 
   const city = settings?.kotaCetak || settings?.kota || 'Pariaman'
   const logoUrl = getLogoForUnit(resolvedUnitId || cleanLabel, settings)

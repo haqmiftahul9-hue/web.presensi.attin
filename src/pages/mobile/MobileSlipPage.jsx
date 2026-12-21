@@ -20,6 +20,7 @@ import {
   downloadSlipKehadiranPDF,
   getSlipKehadiranFileName,
   preloadSlipLogoDataUrl,
+  resolveSlipSignatories,
 } from '../../utils/generateSlipKehadiranPDF.js'
 
 function daftarBulan(jumlah = 6) {
@@ -86,6 +87,19 @@ function MobileSlipPage() {
       active = false
     }
   }, [staff?.unitId, state.settings?.logo, state.settings?.logoPerUnit])
+
+  const signatories = useMemo(
+    () =>
+      resolveSlipSignatories({
+        staff: staff || {},
+        unit,
+        settings: state.settings || {},
+        adminUsers: state.adminUsers || [],
+      }),
+    [staff, unit, state.settings, state.adminUsers],
+  )
+
+  const kotaCetak = state.settings?.kotaCetak || state.settings?.kota || 'Pariaman'
 
   const slipPayload = useMemo(
     () => ({
@@ -300,23 +314,31 @@ function MobileSlipPage() {
           )}
 
           <p className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            Jam kerja global {zonaWaktu}: {ringkasanJamKerja} Slip ini dihasilkan langsung dari data presensi Attin Smartschool System.
+            Jam kerja global {zonaWaktu}: {ringkasanJamKerja} Slip ini dihasilkan langsung dari data presensi {state.settings?.namaAplikasi || 'Attin Smartschool System'}.
           </p>
 
-          <div className="grid grid-cols-2 gap-4 text-center pt-2 border-t border-[var(--sp-min-line)]">
-            <div className="flex flex-col items-center gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-center pt-2 border-t border-[var(--sp-min-line)]">
+            <div className="flex flex-col items-center gap-1">
               <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Mengetahui,</span>
-              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Kepala Unit</span>
+              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{signatories.kepalaSekolah.jabatan}</span>
               <span className="h-10" />
-              <span className="font-body-sm-medium text-[12px] text-sp-ink dark:text-white underline font-semibold">
-                {state.adminUsers?.find((u) => u.unitId === staff.unitId)?.name || 'Kepala Unit'}
+              <span className="font-body-sm-medium text-[12px] text-sp-ink dark:text-white underline font-semibold leading-snug break-words">
+                {signatories.kepalaSekolah.displayNama}
               </span>
             </div>
-            <div className="flex flex-col items-center gap-1.5">
-              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">{unit?.nama || 'Cilegon'},</span>
-              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Pegawai yang bersangkutan</span>
+            <div className="flex flex-col items-center gap-1">
+              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Diverifikasi oleh,</span>
+              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{signatories.petugasPresensi.jabatan}</span>
               <span className="h-10" />
-              <span className="font-body-sm-medium text-[12px] text-sp-ink dark:text-white underline font-semibold">{staff.name}</span>
+              <span className="font-body-sm-medium text-[12px] text-sp-ink dark:text-white underline font-semibold leading-snug break-words">
+                {signatories.petugasPresensi.displayNama}
+              </span>
+            </div>
+            <div className="flex flex-col items-center gap-1 col-span-2 sm:col-span-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--sp-min-line)]/60">
+              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">{kotaCetak},</span>
+              <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 leading-snug">Pegawai yang bersangkutan</span>
+              <span className="h-10" />
+              <span className="font-body-sm-medium text-[12px] text-sp-ink dark:text-white underline font-semibold leading-snug break-words">{staff.name}</span>
             </div>
           </div>
         </section>

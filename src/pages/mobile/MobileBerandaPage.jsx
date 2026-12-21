@@ -9,6 +9,7 @@ import {
   selectTeacherSchedules, selectTeacherHomeroomClasses, selectTeacherGateDutySchedules,
   selectTodaySelfGateDutyStatus, selectCanManageGateDuty,
   selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
+  selectSelfRevisionRppCount, selectUnitPendingRppCount,
 } from '../../store/simPresStore.jsx'
 import { extractZonedParts } from '../../services/antiFakeTimeService.js'
 import {
@@ -129,6 +130,8 @@ function MobileBerandaPage() {
   const canAccessSafeSchool = isSuperadmin || isKepsek
   const safeSchoolUrgentCount = canAccessSafeSchool && state ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpenCount = canAccessSafeSchool && state ? selectSafeSchoolOpenCount(state) : 0
+  const revisionRppCount = state ? selectSelfRevisionRppCount(state) : 0
+  const pendingRppCount = (isSuperadmin || isKepsek || isAdminUnit) && state ? selectUnitPendingRppCount(state) : 0
 
   const canApproveLeaves = state
     ? ((isSuperadmin || isKepsek) && hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit'))
@@ -202,6 +205,16 @@ function MobileBerandaPage() {
         ikon: 'fact_check',
         warna: 'bg-[var(--sp-min-ice)] text-primary',
       })
+      items.push({
+        to: '/mobile/supervisi-rpp-rpm',
+        judul: 'Verifikasi RPP/RPM',
+        sub: pendingRppCount > 0 ? `${pendingRppCount} menunggu` : 'Cek & approve unit',
+        ikon: 'rate_review',
+        warna: pendingRppCount > 0
+          ? 'bg-status-warning-soft text-status-warning-text'
+          : 'bg-[var(--sp-min-ice)] text-primary',
+        badge: pendingRppCount,
+      })
     }
 
     if (isPetugas) {
@@ -221,7 +234,7 @@ function MobileBerandaPage() {
       })
     }
 
-    const useFullWidthPortalRow = items.length === 4
+    const useFullWidthPortalRow = items.length % 2 === 0
 
     items.push({
       to: '/dashboard',
@@ -233,7 +246,7 @@ function MobileBerandaPage() {
     })
 
     return items
-  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
+  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, pendingRppCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
 
   const academicQuickMenuItems = useMemo(() => {
     const items = [
@@ -284,8 +297,23 @@ function MobileBerandaPage() {
         ikon: 'door_front',
       },
     ]
+    if (!isAdminUnit) {
+      items.push({
+        to: '/mobile/rpp-rpm',
+        judul: 'Upload RPP / RPM',
+        sub: revisionRppCount > 0
+          ? `${revisionRppCount} file perlu perbaikan — buka catatan Kepala Sekolah`
+          : 'Unggah perangkat ajar per semester & pantau status approval',
+        ikon: 'upload_file',
+        badge: revisionRppCount,
+        fullWidth: true,
+        warna: revisionRppCount > 0
+          ? 'bg-status-warning-soft text-status-warning-text'
+          : 'bg-[var(--sp-min-ice)] text-primary',
+      })
+    }
     return items
-  }, [isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length, todayGateDuty, canManageGateDuty])
+  }, [isKepsek, isAdminUnit, isSuperadmin, myHomeroomClasses, mySchedules.length, myGateDuties.length, todayGateDuty, canManageGateDuty, revisionRppCount])
 
   if (!state) {
     return (
@@ -680,8 +708,7 @@ function MobileBerandaPage() {
             />
             <ShortcutGrid
               items={academicQuickMenuItems}
-              columns={academicQuickMenuItems.length === 4 || academicQuickMenuItems.length <= 2 ? 2 : 3}
-              compact={academicQuickMenuItems.length !== 4 && academicQuickMenuItems.length > 2}
+              columns={2}
             />
           </section>
         )}

@@ -13,7 +13,7 @@ function allowedHosts() {
   return hosts
 }
 
-const SAFE_DATA_URL = /^data:(image\/(png|jpe?g|webp|gif|svg\+xml)|application\/pdf)[;,]/i
+const SAFE_DATA_URL = /^data:(image\/(png|jpe?g|webp|gif|svg\+xml)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document))[;,]/i
 
 export function safeAttachmentUrl(input) {
   const value = String(input ?? '').trim()

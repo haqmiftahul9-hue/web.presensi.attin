@@ -7,7 +7,7 @@ import {
   selectCanChangeOwnPassword, performLogout, selectAppHomePath, ROLE_SUPERADMIN,
   ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_KEPALA_SEKOLAH, selectSelfStaff,
   appModeOfRole, MODE_MOBILE, selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
-  selectActionablePendingLeavesCount,
+  selectActionablePendingLeavesCount, selectUnitPendingRppCount,
 } from '../store/simPresStore.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { buildUserMenuItems } from './userMenuItems.js'
@@ -39,6 +39,7 @@ const navSections = [
       { path: '/akademik/mata-pelajaran', label: 'Mata Pelajaran', icon: 'menu_book', activePath: '/akademik/mata-pelajaran', menuKey: 'akademikMapel', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
       { path: '/akademik/jadwal-pelajaran', label: 'Jadwal Pelajaran', icon: 'calendar_view_week', activePath: '/akademik/jadwal-pelajaran', menuKey: 'akademikJadwal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
       { path: '/akademik/jurnal-mengajar', label: 'Jurnal Mengajar', icon: 'edit_note', activePath: '/akademik/jurnal-mengajar', menuKey: 'akademikJurnal', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
+      { path: '/akademik/rpp-rpm', label: 'RPP / RPM Semester', icon: 'upload_file', activePath: '/akademik/rpp-rpm', menuKey: 'akademikRpp', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH] },
     ],
   },
   {
@@ -192,6 +193,9 @@ function UserMenu() {
   const safeSchoolUrgent = canSeeSafeSchool ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpen = canSeeSafeSchool ? selectSafeSchoolOpenCount(state) : 0
   const pendingLeavesCount = canSeeSafeSchool ? selectActionablePendingLeavesCount(state) : 0
+  const pendingRppCount = [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(currentRole)
+    ? selectUnitPendingRppCount(state)
+    : 0
   const canChangePassword = selectCanChangeOwnPassword(state)
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
 
@@ -350,6 +354,9 @@ function SidebarNav({ open = false, onTutup } = {}) {
   const safeSchoolUrgent = canSeeSafeSchool ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpen = canSeeSafeSchool ? selectSafeSchoolOpenCount(state) : 0
   const pendingLeavesCount = canSeeSafeSchool ? selectActionablePendingLeavesCount(state) : 0
+  const pendingRppCount = [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(currentRole)
+    ? selectUnitPendingRppCount(state)
+    : 0
   // Item beranda memakai path mode milik role: Superadmin -> /superadmin,
   // Admin Unit & Petugas & Kepala Sekolah -> /dashboard.
   const berandaPath = currentRole === ROLE_SUPERADMIN ? '/superadmin' : '/dashboard'
@@ -458,6 +465,17 @@ function SidebarNav({ open = false, onTutup } = {}) {
                           )}
                           <span className={`relative z-10 material-symbols-outlined text-[19px] shrink-0 transition-opacity ${isActive ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{item.icon}</span>
                           <span className="relative z-10 truncate flex-1">{item.label}</span>
+                          {item.menuKey === 'akademikRpp' && pendingRppCount > 0 && (
+                            <span
+                              className={`relative z-10 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-blue-500/15 text-blue-700 dark:text-blue-300'
+                              }`}
+                            >
+                              {pendingRppCount}
+                            </span>
+                          )}
                           {item.menuKey === 'pengajuanIzinCuti' && canSeeSafeSchool && pendingLeavesCount > 0 && (
                             <span
                               className={`relative z-10 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${

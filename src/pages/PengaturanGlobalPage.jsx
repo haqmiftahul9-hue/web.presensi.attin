@@ -97,6 +97,7 @@ function PengaturanGlobalPage() {
     },
   })
   const [originalFormData, setOriginalFormData] = useState(formData)
+  const lastRemoteUpdatedRef = useRef(settings?.remoteUpdatedAt || null)
   const [logoPreview, setLogoPreview] = useState(settings.logo || null)
   const [logoFile, setLogoFile] = useState(null)
   const [toggles, setToggles] = useState({
@@ -110,6 +111,35 @@ function PengaturanGlobalPage() {
   const [niySimTahun, setNiySimTahun] = useState('2022')
   const [niySimUrut, setNiySimUrut] = useState(12)
   const fileInputRef = useRef(null)
+
+  // Sinkronkan form saat pengaturan terbaru tiba dari Supabase, selama belum ada perubahan lokal yang belum disimpan
+  useEffect(() => {
+    const incomingRemoteAt = settings?.remoteUpdatedAt || null
+    if (!incomingRemoteAt || incomingRemoteAt === lastRemoteUpdatedRef.current) return
+    lastRemoteUpdatedRef.current = incomingRemoteAt
+    const isDirty = JSON.stringify(formData) !== JSON.stringify(originalFormData)
+    if (!isDirty) {
+      const nextForm = {
+        ...formData,
+        ...settings,
+        logoPerUnit: {
+          ...(formData.logoPerUnit || {}),
+          ...(settings.logoPerUnit || {}),
+        },
+        presensi: {
+          ...(formData.presensi || {}),
+          ...(settings.presensi || {}),
+          jamKerjaPerUnit: settings.presensi?.jamKerjaPerUnit || formData.presensi?.jamKerjaPerUnit || {},
+        },
+        penandatangan: settings.penandatangan && Object.keys(settings.penandatangan).length > 0
+          ? settings.penandatangan
+          : formData.penandatangan,
+      }
+      setFormData(nextForm)
+      setOriginalFormData(nextForm)
+      if (settings.logo !== undefined) setLogoPreview(settings.logo || null)
+    }
+  }, [settings?.remoteUpdatedAt])
 
   const handleInputChange = (field, value) => {
     if (field.includes('.')) {

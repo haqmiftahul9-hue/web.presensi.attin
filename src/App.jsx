@@ -38,11 +38,13 @@ import MobileQrPage from './pages/mobile/MobileQrPage.jsx'
 import MobileAkademikPage from './pages/mobile/MobileAkademikPage.jsx'
 import MobileKehadiranSiswaPage from './pages/mobile/MobileKehadiranSiswaPage.jsx'
 import MobileJurnalMengajarPage from './pages/mobile/MobileJurnalMengajarPage.jsx'
+import MobileRppRpmPage from './pages/mobile/MobileRppRpmPage.jsx'
 import MobilePiketGerbangPage from './pages/mobile/MobilePiketGerbangPage.jsx'
 import AkademikKelasPage from './pages/akademik/AkademikKelasPage.jsx'
 import AkademikMapelPage from './pages/akademik/AkademikMapelPage.jsx'
 import AkademikJadwalPage from './pages/akademik/AkademikJadwalPage.jsx'
 import JurnalMengajarAdminPage from './pages/akademik/JurnalMengajarAdminPage.jsx'
+import RppRpmAdminPage from './pages/akademik/RppRpmAdminPage.jsx'
 import DataSiswaPage from './pages/kesiswaan/DataSiswaPage.jsx'
 import KehadiranSiswaPage from './pages/kesiswaan/KehadiranSiswaPage.jsx'
 import SekolahAmanPage from './pages/kesiswaan/SekolahAmanPage.jsx'
@@ -107,6 +109,8 @@ function App() {
           <Route path="/mobile/kehadiran-siswa" element={<MobileKehadiranSiswaPage />} />
           <Route path="/mobile/jurnal-mengajar" element={<MobileJurnalMengajarPage />} />
           <Route path="/mobile/supervisi-jurnal" element={<JurnalMengajarAdminPage compactMobile />} />
+          <Route path="/mobile/rpp-rpm" element={<MobileRppRpmPage />} />
+          <Route path="/mobile/supervisi-rpp-rpm" element={<RppRpmAdminPage compactMobile />} />
           <Route path="/mobile/piket-gerbang" element={<MobilePiketGerbangPage />} />
           <Route path="/mobile/sekolah-aman" element={<SekolahAmanPage compactMobile />} />
         </Route>
@@ -175,6 +179,7 @@ function App() {
           <Route path="/akademik/mata-pelajaran" element={<ProtectedRoute><AkademikMapelPage /></ProtectedRoute>} />
           <Route path="/akademik/jadwal-pelajaran" element={<ProtectedRoute><AkademikJadwalPage /></ProtectedRoute>} />
           <Route path="/akademik/jurnal-mengajar" element={<ProtectedRoute><JurnalMengajarAdminPage /></ProtectedRoute>} />
+          <Route path="/akademik/rpp-rpm" element={<ProtectedRoute><RppRpmAdminPage /></ProtectedRoute>} />
           <Route path="/kesiswaan/data-siswa" element={<ProtectedRoute><DataSiswaPage /></ProtectedRoute>} />
           <Route path="/kesiswaan/kehadiran-siswa" element={<ProtectedRoute><KehadiranSiswaPage /></ProtectedRoute>} />
           <Route path="/kesiswaan/sekolah-aman" element={<ProtectedRoute><SekolahAmanPage /></ProtectedRoute>} />

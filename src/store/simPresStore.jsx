@@ -46,6 +46,7 @@ import {
   SAFE_SCHOOL_STATUSES,
   INITIAL_TEACHING_JOURNALS,
   INITIAL_HOMEROOM_JOURNALS,
+  INITIAL_RPP_SUBMISSIONS,
 } from '../data/academicStudentSeed.js'
 import { resolveClassAttendanceRows, countsFromRows } from '../services/attendanceSyncService.js'
 import { validateGateDutySameDaySubmission } from '../services/gateDutyRecapService.js'
@@ -56,6 +57,13 @@ import {
   deleteHomeroomJournalFromSupabase,
   fetchJournalsFromSupabase,
 } from '../services/journalService.js'
+import {
+  syncRppSubmissionToSupabase,
+  deleteRppSubmissionFromSupabase,
+  fetchRppSubmissionsFromSupabase,
+  rowToRppSubmission,
+  subscribeRppSubmissionsRealtime,
+} from '../services/rppService.js'
 import {
   PERSISTED_SAFE_SCHOOL_REPORTS_KEY,
   PERSISTED_SAFE_SCHOOL_SETTINGS_KEY,
@@ -128,6 +136,7 @@ export const MOBILE_MENU_OPTIONS = [
   { key: 'profilMobile', label: 'Profil Mobile' },
   { key: 'akademikMobile', label: 'Akademik & Jadwal Mengajar Mobile' },
   { key: 'jurnalMengajarMobile', label: 'Jurnal Mengajar Mobile' },
+  { key: 'rppRpmMobile', label: 'Upload RPP/RPM Mobile' },
   { key: 'kehadiranSiswaMobile', label: 'Kehadiran Siswa Mobile' },
   { key: 'piketGerbangMobile', label: 'Piket Gerbang Mobile' },
 ]
@@ -161,12 +170,14 @@ export const PERMISSION_MATRIX = {
     akademikMapel: ['view', 'add', 'edit', 'delete'],
     akademikJadwal: ['view', 'add', 'edit', 'delete'],
     akademikJurnal: ['view', 'add', 'edit', 'delete'],
+    akademikRpp: ['view'],
     kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
     kesiswaanKehadiran: ['view', 'add', 'edit'],
     sekolahAman: ['view', 'add', 'edit', 'delete'],
     piketGerbang: ['view', 'add', 'edit', 'delete'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit', 'delete'],
+    rppRpmMobile: ['view', 'add', 'edit', 'delete'],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
   },
@@ -200,12 +211,14 @@ export const PERMISSION_MATRIX = {
     akademikMapel: ['view', 'add', 'edit', 'delete'],
     akademikJadwal: ['view', 'add', 'edit', 'delete'],
     akademikJurnal: ['view'],
+    akademikRpp: ['view'],
     kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
     kesiswaanKehadiran: ['view', 'add', 'edit'],
     sekolahAman: [],
     piketGerbang: ['view', 'add', 'edit', 'delete'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: [],
+    rppRpmMobile: [],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
   },
@@ -239,12 +252,14 @@ export const PERMISSION_MATRIX = {
     akademikMapel: [],
     akademikJadwal: [],
     akademikJurnal: [],
+    akademikRpp: [],
     kesiswaanSiswa: [],
     kesiswaanKehadiran: [],
     sekolahAman: [],
     piketGerbang: [],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit', 'delete'],
+    rppRpmMobile: ['view', 'add', 'edit', 'delete'],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
   },
@@ -273,12 +288,14 @@ export const PERMISSION_MATRIX = {
     akademikMapel: ['view', 'add', 'edit', 'delete'],
     akademikJadwal: ['view', 'add', 'edit', 'delete'],
     akademikJurnal: ['view', 'add', 'edit'],
+    akademikRpp: ['view', 'edit'],
     kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
     kesiswaanKehadiran: ['view', 'add', 'edit'],
     sekolahAman: ['view', 'add', 'edit', 'delete'],
     piketGerbang: ['view', 'add', 'edit'],
     akademikMobile: ['view'],
     jurnalMengajarMobile: ['view', 'add', 'edit'],
+    rppRpmMobile: ['view', 'add', 'edit'],
     kehadiranSiswaMobile: ['view', 'add', 'edit'],
     piketGerbangMobile: ['view', 'add'],
   },
@@ -556,6 +573,8 @@ export const ROUTE_MENU_KEYS = {
   '/mobile/akademik': 'akademikMobile',
   '/mobile/jurnal-mengajar': 'jurnalMengajarMobile',
   '/mobile/supervisi-jurnal': 'akademikJurnal',
+  '/mobile/rpp-rpm': 'rppRpmMobile',
+  '/mobile/supervisi-rpp-rpm': 'akademikRpp',
   '/mobile/kehadiran-siswa': 'kehadiranSiswaMobile',
   '/mobile/piket-gerbang': 'piketGerbangMobile',
   '/mobile/sekolah-aman': 'sekolahAman',
@@ -589,6 +608,7 @@ export const ROUTE_MENU_KEYS = {
   '/akademik/mata-pelajaran': 'akademikMapel',
   '/akademik/jadwal-pelajaran': 'akademikJadwal',
   '/akademik/jurnal-mengajar': 'akademikJurnal',
+  '/akademik/rpp-rpm': 'akademikRpp',
   '/kesiswaan/data-siswa': 'kesiswaanSiswa',
   '/kesiswaan/kehadiran-siswa': 'kesiswaanKehadiran',
   '/kesiswaan/sekolah-aman': 'sekolahAman',
@@ -617,6 +637,7 @@ export const ROUTE_ROLES = {
   '/akademik/mata-pelajaran': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
   '/akademik/jadwal-pelajaran': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
   '/akademik/jurnal-mengajar': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
+  '/akademik/rpp-rpm': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
   '/kesiswaan/data-siswa': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
   '/kesiswaan/kehadiran-siswa': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
   '/kesiswaan/sekolah-aman': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
@@ -630,6 +651,8 @@ export const ROUTE_ROLES = {
   '/mobile/akademik': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
   '/mobile/jurnal-mengajar': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
   '/mobile/supervisi-jurnal': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
+  '/mobile/rpp-rpm': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/supervisi-rpp-rpm': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
   '/mobile/kehadiran-siswa': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
   '/mobile/piket-gerbang': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN],
   '/mobile/sekolah-aman': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
@@ -641,10 +664,10 @@ export function roleBolehPath(path, role) {
   if (path === '/kesiswaan/sekolah-aman' || path === '/mobile/sekolah-aman') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/jurnal-mengajar') {
+  if (path === '/mobile/jurnal-mengajar' || path === '/mobile/rpp-rpm') {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/supervisi-jurnal') {
+  if (path === '/mobile/supervisi-jurnal' || path === '/mobile/supervisi-rpp-rpm' || path === '/akademik/rpp-rpm') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/akademik' || path === '/mobile/kehadiran-siswa') {
@@ -768,6 +791,7 @@ export const PERSISTED_GATE_LOGS_KEY = 'simpres.gateDutyLogs'
 export const PERSISTED_GATE_SETTINGS_KEY = 'simpres.gateDutySettings'
 export const PERSISTED_TEACHING_JOURNALS_KEY = 'simpres.teachingJournals'
 export const PERSISTED_HOMEROOM_JOURNALS_KEY = 'simpres.homeroomJournals'
+export const PERSISTED_RPP_SUBMISSIONS_KEY = 'simpres.rppSubmissions'
 
 export function readPersistedItem(key, fallback) {
   if (typeof window === 'undefined') return fallback
@@ -1025,6 +1049,7 @@ function ensureDemoSeedVersion() {
       PERSISTED_SAFE_SCHOOL_SETTINGS_KEY,
       PERSISTED_TEACHING_JOURNALS_KEY,
       PERSISTED_HOMEROOM_JOURNALS_KEY,
+      PERSISTED_RPP_SUBMISSIONS_KEY,
     ]
     keysToReset.forEach((k) => {
       try { window.localStorage.removeItem(k) } catch { /* ignore */ }
@@ -1056,6 +1081,7 @@ const initialSafeSchoolReports = readPersistedItem(PERSISTED_SAFE_SCHOOL_REPORTS
 const initialSafeSchoolSettings = readPersistedItem(PERSISTED_SAFE_SCHOOL_SETTINGS_KEY, INITIAL_SAFE_SCHOOL_SETTINGS)
 const initialTeachingJournals = readPersistedItem(PERSISTED_TEACHING_JOURNALS_KEY, INITIAL_TEACHING_JOURNALS)
 const initialHomeroomJournals = readPersistedItem(PERSISTED_HOMEROOM_JOURNALS_KEY, INITIAL_HOMEROOM_JOURNALS)
+const initialRppSubmissions = readPersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, INITIAL_RPP_SUBMISSIONS)
 
 function buildInitialAttendanceHistory(staff, trend30) {
   const history = []
@@ -1195,6 +1221,7 @@ export const initialState = {
   safeSchoolSettings: initialSafeSchoolSettings,
   teachingJournals: initialTeachingJournals,
   homeroomJournals: initialHomeroomJournals,
+  rppSubmissions: initialRppSubmissions,
 }
 
 /**
@@ -2206,9 +2233,40 @@ logs: [
     case 'HYDRATE_SETTINGS_REMOTE': {
       const patch = action.payload
       if (!patch || typeof patch !== 'object') return state
+      const baseSign = state.settings?.penandatangan || {}
+      const patchSign = patch.penandatangan && typeof patch.penandatangan === 'object' ? patch.penandatangan : null
+      const hasPatchSignKeys = patchSign && Object.keys(patchSign).length > 0
+      const mergedPenandatangan = hasPatchSignKeys
+        ? {
+            ...baseSign,
+            ...patchSign,
+            kepalaYayasan: patchSign.kepalaYayasan
+              ? { ...(baseSign.kepalaYayasan || {}), ...patchSign.kepalaYayasan }
+              : baseSign.kepalaYayasan,
+            kepalaSekolah: patchSign.kepalaSekolah
+              ? { ...(baseSign.kepalaSekolah || {}), ...patchSign.kepalaSekolah }
+              : baseSign.kepalaSekolah,
+            petugasPresensi: patchSign.petugasPresensi
+              ? { ...(baseSign.petugasPresensi || {}), ...patchSign.petugasPresensi }
+              : baseSign.petugasPresensi,
+            adminTU: patchSign.adminTU
+              ? {
+                  ...(baseSign.adminTU || {}),
+                  ...patchSign.adminTU,
+                  kepalaTU: patchSign.adminTU.kepalaTU
+                    ? { ...(baseSign.adminTU?.kepalaTU || {}), ...patchSign.adminTU.kepalaTU }
+                    : baseSign.adminTU?.kepalaTU,
+                  operatorSistem: patchSign.adminTU.operatorSistem
+                    ? { ...(baseSign.adminTU?.operatorSistem || {}), ...patchSign.adminTU.operatorSistem }
+                    : baseSign.adminTU?.operatorSistem,
+                }
+              : baseSign.adminTU,
+          }
+        : baseSign
       const nextSettings = normalizeBrandSettings({
         ...state.settings,
         ...patch,
+        penandatangan: mergedPenandatangan,
         logoPerUnit: {
           ...(state.settings?.logoPerUnit || {}),
           ...(patch.logoPerUnit || {}),
@@ -3146,6 +3204,203 @@ logs: [
 
       return { ...state, teachingJournals: nextT, homeroomJournals: nextH }
     }
+    // ===== UPLOAD, PRATINJAU, CATATAN PERBAIKAN & APPROVAL RPP/RPM =====
+    case 'ADD_RPP_SUBMISSION': {
+      const item = action.payload
+      if (!item || !item.fileName || !item.title) return state
+      const role = selectCurrentUserRole(state)
+      if (role && ![ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(role)) return state
+      const targetUnit = resolveUnitForCreate(state, item.unitId)
+      if (!targetUnit) return state
+      const selfStaff = selectSelfStaff(state)
+      const teacherId = role === ROLE_GURU
+        ? (selfStaff?.id ?? item.teacherId)
+        : (item.teacherId ?? selfStaff?.id)
+      const teacherNiy = role === ROLE_GURU
+        ? (selfStaff?.niy || item.teacherNiy || '')
+        : (item.teacherNiy || selfStaff?.niy || '')
+      const teacherName = role === ROLE_GURU
+        ? (selfStaff?.name || item.teacherName || '')
+        : (item.teacherName || selfStaff?.name || '')
+      const nowIso = new Date().toISOString()
+      const clean = {
+        ...item,
+        unitId: targetUnit,
+        teacherId,
+        teacherNiy,
+        teacherName,
+        status: 'Menunggu Review',
+        revisionCount: 0,
+        principalNote: '',
+        reviewedByUserId: null,
+        reviewedByName: '',
+        reviewedAt: null,
+        reviewHistory: Array.isArray(item.reviewHistory) && item.reviewHistory.length > 0
+          ? item.reviewHistory
+          : [{
+              id: `rh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              action: 'upload',
+              status: 'Menunggu Review',
+              note: item.description ? `Unggahan perdana: ${String(item.description).slice(0, 140)}` : 'Dokumen RPP/RPM diunggah untuk ditinjau Kepala Sekolah.',
+              actorName: teacherName || 'Guru',
+              actorRole: role || 'Guru',
+              fileName: item.fileName,
+              at: nowIso,
+            }],
+        createdAt: item.createdAt || nowIso,
+        updatedAt: nowIso,
+      }
+      const next = [clean, ...(state.rppSubmissions || [])]
+      writePersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, next)
+      syncRppSubmissionToSupabase(clean)
+      return { ...state, rppSubmissions: next }
+    }
+    case 'UPDATE_RPP_SUBMISSION': {
+      const incoming = action.payload
+      if (!incoming?.id) return state
+      const existing = (state.rppSubmissions || []).find((r) => r.id === incoming.id)
+      if (!existing) return state
+      if (existing.status === 'Disetujui') return state
+      if (!canAccessRecordUnit(state, existing.unitId)) return state
+      const role = selectCurrentUserRole(state)
+      const selfStaff = selectSelfStaff(state)
+      const isOwner = Boolean(
+        (selfStaff?.id != null && String(selfStaff.id) === String(existing.teacherId)) ||
+        (selfStaff?.niy && existing.teacherNiy && normalizeIdentifier(selfStaff.niy) === normalizeIdentifier(existing.teacherNiy))
+      )
+      if (role === ROLE_GURU && !isOwner) return state
+      if (role === ROLE_KEPALA_SEKOLAH && !isOwner) return state
+      if (![ROLE_GURU, ROLE_KEPALA_SEKOLAH].includes(role) && role !== ROLE_SUPERADMIN) return state
+
+      const nowIso = new Date().toISOString()
+      const fileChanged = Boolean(
+        incoming.fileName && (
+          incoming.fileName !== existing.fileName ||
+          (incoming.filePath && incoming.filePath !== existing.filePath) ||
+          (incoming.fileUrl && incoming.fileUrl !== existing.fileUrl)
+        )
+      )
+      const isResubmitRevision = existing.status === 'Perlu Perbaikan' && fileChanged
+      const nextRevisionCount = isResubmitRevision
+        ? Number(existing.revisionCount || 0) + 1
+        : Number(existing.revisionCount || 0)
+      const nextStatus = isResubmitRevision ? 'Menunggu Review' : existing.status
+      const actorName = selfStaff?.name || state.currentUser?.name || existing.teacherName || 'Guru'
+      const nextHistory = Array.isArray(existing.reviewHistory) ? [...existing.reviewHistory] : []
+      if (fileChanged || isResubmitRevision) {
+        nextHistory.push({
+          id: `rh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          action: isResubmitRevision ? 'resubmit' : 'update',
+          status: nextStatus,
+          note: incoming.revisionNote || (isResubmitRevision ? `Unggah ulang revisi ke-${nextRevisionCount} setelah perbaikan catatan Kepala Sekolah.` : 'Memperbarui berkas RPP/RPM.'),
+          actorName,
+          actorRole: role || 'Guru',
+          fileName: incoming.fileName || existing.fileName,
+          at: nowIso,
+        })
+      }
+
+      const updated = {
+        ...existing,
+        ...incoming,
+        unitId: existing.unitId,
+        teacherId: existing.teacherId,
+        teacherNiy: existing.teacherNiy,
+        teacherName: existing.teacherName,
+        status: nextStatus,
+        revisionCount: nextRevisionCount,
+        principalNote: existing.principalNote,
+        reviewedByUserId: existing.reviewedByUserId,
+        reviewedByName: existing.reviewedByName,
+        reviewedAt: existing.reviewedAt,
+        reviewHistory: nextHistory,
+        updatedAt: nowIso,
+      }
+      delete updated.revisionNote
+      const next = (state.rppSubmissions || []).map((r) => (r.id === updated.id ? updated : r))
+      writePersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, next)
+      syncRppSubmissionToSupabase(updated)
+      return { ...state, rppSubmissions: next }
+    }
+    case 'DELETE_RPP_SUBMISSION': {
+      const targetId = action.payload
+      const existing = (state.rppSubmissions || []).find((r) => r.id === targetId)
+      if (!existing || existing.status === 'Disetujui') return state
+      if (!canAccessRecordUnit(state, existing.unitId)) return state
+      const role = selectCurrentUserRole(state)
+      const selfStaff = selectSelfStaff(state)
+      const isOwner = Boolean(
+        (selfStaff?.id != null && String(selfStaff.id) === String(existing.teacherId)) ||
+        (selfStaff?.niy && existing.teacherNiy && normalizeIdentifier(selfStaff.niy) === normalizeIdentifier(existing.teacherNiy))
+      )
+      if (!isOwner && role !== ROLE_SUPERADMIN) return state
+      const next = (state.rppSubmissions || []).filter((r) => r.id !== targetId)
+      writePersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, next)
+      deleteRppSubmissionFromSupabase(targetId)
+      return { ...state, rppSubmissions: next }
+    }
+    case 'REVIEW_RPP_SUBMISSION': {
+      // HANYA Kepala Sekolah pada UNIT YANG SAMA yang berwenang menyetujui atau memberi catatan perbaikan
+      const role = selectCurrentUserRole(state)
+      if (role !== ROLE_KEPALA_SEKOLAH) return state
+      const { id, decision, note = '', actorName } = action.payload || {}
+      if (!id || !['approve', 'revision'].includes(decision)) return state
+      const existing = (state.rppSubmissions || []).find((r) => r.id === id)
+      if (!existing || existing.status === 'Disetujui') return state
+      const userUnitId = state.currentUser?.unitId || selectSelfStaff(state)?.unitId || null
+      if (!userUnitId || existing.unitId !== userUnitId) return state
+      const cleanNote = String(note || '').trim()
+      if (decision === 'revision' && !cleanNote) return state
+
+      const nowIso = new Date().toISOString()
+      const reviewerName = actorName || state.currentUser?.name || selectSelfStaff(state)?.name || 'Kepala Sekolah'
+      const nextStatus = decision === 'approve' ? 'Disetujui' : 'Perlu Perbaikan'
+      const nextHistory = [
+        ...(Array.isArray(existing.reviewHistory) ? existing.reviewHistory : []),
+        {
+          id: `rh-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          action: decision,
+          status: nextStatus,
+          note: cleanNote || (decision === 'approve' ? 'Dokumen RPP/RPM dinyatakan layak dan disetujui Kepala Sekolah.' : ''),
+          actorName: reviewerName,
+          actorRole: ROLE_KEPALA_SEKOLAH,
+          fileName: existing.fileName,
+          at: nowIso,
+        },
+      ]
+      const updated = {
+        ...existing,
+        status: nextStatus,
+        principalNote: cleanNote || (decision === 'approve' ? (existing.principalNote || '') : ''),
+        reviewedByUserId: state.currentUser?.authUid || null,
+        reviewedByName: reviewerName,
+        reviewedAt: nowIso,
+        reviewHistory: nextHistory,
+        updatedAt: nowIso,
+      }
+      const next = (state.rppSubmissions || []).map((r) => (r.id === updated.id ? updated : r))
+      writePersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, next)
+      syncRppSubmissionToSupabase(updated)
+      return { ...state, rppSubmissions: next }
+    }
+    case 'UPSERT_RPP_SUBMISSION_REALTIME': {
+      const incoming = action.payload
+      if (!incoming?.id) return state
+      const existingList = state.rppSubmissions || []
+      const idx = existingList.findIndex((r) => String(r.id) === String(incoming.id))
+      const next = idx >= 0
+        ? existingList.map((r, i) => (i === idx ? { ...r, ...incoming } : r))
+        : [incoming, ...existingList]
+      writePersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, next)
+      return { ...state, rppSubmissions: next }
+    }
+    case 'DELETE_RPP_SUBMISSION_REALTIME': {
+      const targetId = action.payload
+      if (!targetId) return state
+      const next = (state.rppSubmissions || []).filter((r) => String(r.id) !== String(targetId))
+      writePersistedItem(PERSISTED_RPP_SUBMISSIONS_KEY, next)
+      return { ...state, rppSubmissions: next }
+    }
     case 'HYDRATE_SCHOOL_MODULES_REMOTE': {
       const remote = action.payload || {}
       const pending = readPendingModuleSyncQueue()
@@ -3198,6 +3453,7 @@ logs: [
         gateDutySettings: mergeGateSettings(),
         teachingJournals: mergeEntity('teachingJournals', state.teachingJournals, PERSISTED_TEACHING_JOURNALS_KEY),
         homeroomJournals: mergeEntity('homeroomJournals', state.homeroomJournals, PERSISTED_HOMEROOM_JOURNALS_KEY),
+        rppSubmissions: mergeEntity('rppSubmissions', state.rppSubmissions || [], PERSISTED_RPP_SUBMISSIONS_KEY),
       }
     }
     case 'SYNC_STORAGE_MODULE_LIST': {
@@ -3772,6 +4028,7 @@ export function SimPresProvider({ children }) {
             [PERSISTED_GATE_LOGS_KEY]: 'gateDutyLogs',
             [PERSISTED_TEACHING_JOURNALS_KEY]: 'teachingJournals',
             [PERSISTED_HOMEROOM_JOURNALS_KEY]: 'homeroomJournals',
+            [PERSISTED_RPP_SUBMISSIONS_KEY]: 'rppSubmissions',
           }
           const field = moduleKeyToField[e.key]
           if (field) {
@@ -3918,25 +4175,39 @@ export function SimPresProvider({ children }) {
         upsert: (p) => syncHomeroomJournalToSupabase(p, { queueOnError: false }),
         delete: (id) => deleteHomeroomJournalFromSupabase(id, { queueOnError: false }),
       },
+      rppSubmissions: {
+        upsert: (p) => syncRppSubmissionToSupabase(p, { queueOnError: false }),
+        delete: (id) => deleteRppSubmissionFromSupabase(id, { queueOnError: false }),
+      },
     }
 
     const tarikModulSekolah = async () => {
       await flushPendingModuleSync(journalSyncHandlers)
       if (dibatalkan) return
-      const [modRes, jrnRes] = await Promise.all([
+      const [modRes, jrnRes, rppRes] = await Promise.all([
         fetchSchoolModulesFromSupabase(),
         fetchJournalsFromSupabase(),
+        fetchRppSubmissionsFromSupabase(),
       ])
-      if (!dibatalkan && (modRes || jrnRes)) {
+      if (!dibatalkan && (modRes || jrnRes || rppRes)) {
         dispatch({
           type: 'HYDRATE_SCHOOL_MODULES_REMOTE',
-          payload: { ...(modRes || {}), ...(jrnRes || {}) },
+          payload: { ...(modRes || {}), ...(jrnRes || {}), ...(rppRes || {}) },
         })
       }
     }
 
     tarikRemote()
     tarikModulSekolah()
+
+    const unsubRpp = subscribeRppSubmissionsRealtime((evt) => {
+      if (dibatalkan || !evt) return
+      if ((evt.eventType === 'INSERT' || evt.eventType === 'UPDATE') && evt.new) {
+        dispatch({ type: 'UPSERT_RPP_SUBMISSION_REALTIME', payload: rowToRppSubmission(evt.new) })
+      } else if (evt.eventType === 'DELETE' && evt.old?.id) {
+        dispatch({ type: 'DELETE_RPP_SUBMISSION_REALTIME', payload: evt.old.id })
+      }
+    })
 
     const unsubLeaves = subscribeLeavesRealtime((evt) => {
       if (dibatalkan || !evt) return
@@ -3956,6 +4227,7 @@ export function SimPresProvider({ children }) {
     return () => {
       dibatalkan = true
       unsubLeaves()
+      unsubRpp()
     }
   }, [state.currentUser])
 
@@ -3981,12 +4253,20 @@ export function SimPresProvider({ children }) {
           upsert: (p) => syncHomeroomJournalToSupabase(p, { queueOnError: false }),
           delete: (id) => deleteHomeroomJournalFromSupabase(id, { queueOnError: false }),
         },
-      }).then(() => Promise.all([fetchSchoolModulesFromSupabase(), fetchJournalsFromSupabase()]))
-        .then(([modRes, jrnRes]) => {
-          if (modRes || jrnRes) {
+        rppSubmissions: {
+          upsert: (p) => syncRppSubmissionToSupabase(p, { queueOnError: false }),
+          delete: (id) => deleteRppSubmissionFromSupabase(id, { queueOnError: false }),
+        },
+      }).then(() => Promise.all([
+        fetchSchoolModulesFromSupabase(),
+        fetchJournalsFromSupabase(),
+        fetchRppSubmissionsFromSupabase(),
+      ]))
+        .then(([modRes, jrnRes, rppRes]) => {
+          if (modRes || jrnRes || rppRes) {
             dispatch({
               type: 'HYDRATE_SCHOOL_MODULES_REMOTE',
-              payload: { ...(modRes || {}), ...(jrnRes || {}) },
+              payload: { ...(modRes || {}), ...(jrnRes || {}), ...(rppRes || {}) },
             })
           }
         })
@@ -4255,6 +4535,7 @@ export const MENU_OPTIONS = [
   { key: 'akademikMapel', label: 'Akademik - Mata Pelajaran' },
   { key: 'akademikJadwal', label: 'Akademik - Jadwal Pelajaran' },
   { key: 'akademikJurnal', label: 'Akademik - Jurnal Mengajar' },
+  { key: 'akademikRpp', label: 'Akademik - RPP / RPM Semester' },
   { key: 'kesiswaanSiswa', label: 'Kesiswaan - Data Siswa' },
   { key: 'kesiswaanKehadiran', label: 'Kesiswaan - Kehadiran Siswa' },
   { key: 'sekolahAman', label: 'Kesiswaan - Sekolah Aman' },
@@ -6620,4 +6901,120 @@ export function selectPeriodJournalCompliance(
       }
     })
     .filter(Boolean)
+}
+
+// ============================================================================
+// SELECTOR MODUL UPLOAD, PRATINJAU, CATATAN PERBAIKAN & APPROVAL RPP/RPM
+// ============================================================================
+
+/** Dokumen RPP/RPM milik guru yang sedang login (terisolasi per guru & unit). */
+export function selectSelfRppSubmissions(state, staffOverride = null) {
+  const staff = staffOverride || selectSelfStaff(state)
+  if (!staff) return []
+  const myNiy = normalizeIdentifier(staff.niy)
+  return (state.rppSubmissions || [])
+    .filter((r) => {
+      if (staff.unitId && r.unitId && r.unitId !== staff.unitId) return false
+      return (
+        (r.teacherId != null && String(r.teacherId) === String(staff.id)) ||
+        (myNiy && r.teacherNiy && normalizeIdentifier(r.teacherNiy) === myNiy)
+      )
+    })
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
+}
+
+/**
+ * Daftar RPP/RPM terisolasi berdasarkan peran & unit:
+ * - Guru: hanya miliknya sendiri.
+ * - Kepala Sekolah & Admin Unit: terkunci khusus ke unitnya sendiri.
+ * - Superadmin: mengikuti filter unit aktif (hanya pantau).
+ */
+export function selectScopedRppSubmissions(state) {
+  const role = selectCurrentUserRole(state)
+  if (role === ROLE_GURU) {
+    return selectSelfRppSubmissions(state)
+  }
+  const all = state.rppSubmissions || []
+  if (role === ROLE_KEPALA_SEKOLAH || role === ROLE_ADMIN_UNIT) {
+    const myUnit = state.currentUser?.unitId || selectSelfStaff(state)?.unitId || null
+    if (!myUnit) return []
+    return all
+      .filter((r) => r.unitId === myUnit)
+      .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
+  }
+  return filterByActiveUnit(all, state)
+    .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
+}
+
+/** Jumlah dokumen milik guru yang berstatus 'Perlu Perbaikan' (ada catatan Kepala Sekolah). */
+export function selectSelfRevisionRppCount(state, staffOverride = null) {
+  return selectSelfRppSubmissions(state, staffOverride).filter((r) => r.status === 'Perlu Perbaikan').length
+}
+
+/** Jumlah dokumen guru di unit Kepala Sekolah yang berstatus 'Menunggu Review'. */
+export function selectUnitPendingRppCount(state) {
+  const role = selectCurrentUserRole(state)
+  if (role !== ROLE_KEPALA_SEKOLAH && role !== ROLE_SUPERADMIN && role !== ROLE_ADMIN_UNIT) return 0
+  return selectScopedRppSubmissions(state).filter((r) => r.status === 'Menunggu Review').length
+}
+
+/**
+ * Rekap kepatuhan unggah & persetujuan RPP/RPM seluruh guru aktif (Wali Kelas & Guru Mapel)
+ * pada unit aktif untuk Tahun Ajaran dan Semester terpilih.
+ */
+export function selectSemesterRppCompliance(state, { academicYear = '', semester = '' } = {}) {
+  const scopedStaff = selectScopedStaff(state).filter((s) => s.status === 'Aktif')
+  const classes = selectScopedClasses(state).filter((c) => c.isActive !== false)
+  const schedules = selectScopedSchedules(state)
+  const submissions = selectScopedRppSubmissions(state).filter((r) => {
+    if (academicYear && r.academicYear !== academicYear) return false
+    if (semester && r.semester !== semester) return false
+    return true
+  })
+
+  return scopedStaff
+    .map((s) => {
+      const myHomerooms = classes.filter((c) => c.homeroomTeacherId === s.id || (s.niy && c.homeroomTeacherNiy === s.niy))
+      const mySchedules = schedules.filter((sch) => sch.teacherId === s.id || (s.niy && sch.teacherNiy === s.niy))
+      const mySubs = submissions.filter(
+        (r) =>
+          (r.teacherId != null && String(r.teacherId) === String(s.id)) ||
+          (s.niy && r.teacherNiy && normalizeIdentifier(r.teacherNiy) === normalizeIdentifier(s.niy))
+      )
+      const isTeacherRole = /guru|wali|pengajar/i.test(String(s.role || ''))
+      if (!isTeacherRole && myHomerooms.length === 0 && mySchedules.length === 0 && mySubs.length === 0) {
+        return null
+      }
+      const roleLabels = []
+      if (myHomerooms.length > 0) roleLabels.push('Wali Kelas')
+      if (mySchedules.length > 0) roleLabels.push('Guru Mapel')
+      if (roleLabels.length === 0) roleLabels.push('Guru')
+
+      const approvedCount = mySubs.filter((r) => r.status === 'Disetujui').length
+      const pendingCount = mySubs.filter((r) => r.status === 'Menunggu Review').length
+      const revisionCount = mySubs.filter((r) => r.status === 'Perlu Perbaikan').length
+      return {
+        staffId: s.id,
+        niy: s.niy,
+        name: s.name,
+        role: s.role,
+        unitId: s.unitId,
+        roleTypes: roleLabels,
+        homeroomNames: myHomerooms.map((c) => c.name),
+        totalSubmitted: mySubs.length,
+        approvedCount,
+        pendingCount,
+        revisionCount,
+        overallStatus:
+          mySubs.length === 0
+            ? 'Belum Upload'
+            : revisionCount > 0
+              ? 'Perlu Perbaikan'
+              : pendingCount > 0
+                ? 'Menunggu Review'
+                : 'Disetujui',
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name, 'id'))
 }

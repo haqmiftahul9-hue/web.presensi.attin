@@ -181,6 +181,8 @@ const PATHS = {
   where_to_vote: <><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" /><path d="m9.2 10.2 2 2 3.8-4" /></>,
   schedule_send: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 1.5" /><path d="M16 16l5 5M21 16l-5 5" /></>,
   view_agenda: <><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /></>,
+  upload_file: <><path d="M14 3v4a1 1 0 0 0 1 1h4" /><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z" /><path d="M12 17v-6" /><path d="m9.5 13.5 2.5-2.5 2.5 2.5" /></>,
+  rate_review: <><path d="M4 5h16v11H8.5L4 20V5z" /><path d="M8.5 9.5h7" /><path d="M8.5 12.5h4.5" /></>,
 }
 
 // Ikon yang secara visual lebih baik digambar penuh.

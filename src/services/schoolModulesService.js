@@ -11,6 +11,7 @@ import {
   INITIAL_GATE_DUTY_LOGS,
   INITIAL_TEACHING_JOURNALS,
   INITIAL_HOMEROOM_JOURNALS,
+  INITIAL_RPP_SUBMISSIONS,
   DEFAULT_GATE_DUTY_SETTINGS,
   GATE_DUTY_CUTOFF_TIME,
 } from '../data/academicStudentSeed.js'
@@ -97,6 +98,7 @@ registerSeedIds([
   ...INITIAL_GATE_DUTY_LOGS,
   ...INITIAL_TEACHING_JOURNALS,
   ...INITIAL_HOMEROOM_JOURNALS,
+  ...INITIAL_RPP_SUBMISSIONS,
 ])
 
 export function fromStableUuid(uuidVal) {
@@ -993,6 +995,7 @@ const SYNC_ORDER = [
   'gateDutyLogs',
   'teachingJournals',
   'homeroomJournals',
+  'rppSubmissions',
 ]
 
 export async function flushPendingModuleSync(extraHandlers = {}) {
