@@ -517,13 +517,34 @@ main > :last-child {
   isolation: isolate;
 }
 
+/* Kolom aplikasi mobile — pembungkus header, konten, dan bottom navigation.
+ * Pada HP, 100% memenuhi lebar layar HP hingga 430px. Pada desktop, mengikuti shell 430px. */
+.sp-mobile-column {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  min-height: 100dvh;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  isolation: isolate;
+}
+
 /* Desktop: device frame dapat tampilan "pratinjau perangkat" — sudut membulat,
-   bayangan, dan latar studio hanya pada monitor desktop/laptop dengan pointer mouse. */
+   bayangan, dan latar studio hanya pada monitor desktop/laptop dengan pointer mouse.
+   Ditempatkan setelah aturan dasar .sp-mobile-column agar override min-height: 0
+   menang di cascade dan footer/bottom navigation tidak terpotong oleh frame. */
 @media (min-width: 769px) and (hover: hover) and (pointer: fine) {
   .sp-mobile-root {
     background: radial-gradient(circle at 50% 18%, color-mix(in srgb, var(--primary-solid) 20%, #090c12) 0%, #05070c 100%);
     display: flex;
     justify-content: center;
+    align-items: center;
+  }
+
+  .sp-mobile-app-shell {
     align-items: center;
   }
 
@@ -539,6 +560,13 @@ main > :last-child {
                 0 0 60px -15px color-mix(in srgb, var(--primary-solid) 25%, transparent);
   }
 
+  .sp-mobile-column {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    max-height: 100%;
+  }
+
   body:has(.sp-mobile-root) {
     background: #05070c;
     display: flex;
@@ -546,21 +574,6 @@ main > :last-child {
     align-items: center;
     min-height: 100dvh;
   }
-}
-
-/* Kolom aplikasi mobile — pembungkus header, konten, dan bottom navigation.
- * Pada HP, 100% memenuhi lebar layar HP hingga 430px. Pada desktop, mengikuti shell 430px. */
-.sp-mobile-column {
-  position: relative;
-  width: 100%;
-  max-width: 430px;
-  height: 100%;
-  min-height: 100dvh;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  isolation: isolate;
 }
 
 /* Bar atas melayang di atas konten dengan akselerasi GPU (translateZ)
@@ -593,7 +606,7 @@ main > :last-child {
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
   padding-top: calc(4rem + env(safe-area-inset-top, 0px));
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   /* Saat keyboard HP terbuka atau browser menggulirkan elemen terfokus ke
      dalam layar, area ini menyisakan ruang lebih: 72px di atas untuk bar atas
      yang melayang, 120px di bawah untuk navigasi mengambang + ruang keyboard. */
