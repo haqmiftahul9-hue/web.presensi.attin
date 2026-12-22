@@ -109,7 +109,14 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  const data = event.data ? event.data.json() : {};
+  let data = {};
+  if (event.data) {
+    try {
+      data = event.data.json();
+    } catch {
+      data = { body: event.data.text() };
+    }
+  }
   const title = data.title || "Attin Smartschool System";
   const options = {
     body: data.body || "Ada notifikasi baru dari sistem presensi.",
@@ -130,17 +137,25 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   if (event.action === "close") return;
 
+  const rawUrl = event.notification.data && typeof event.notification.data.url === "string"
+    ? event.notification.data.url
+    : "/";
+  const targetUrl = rawUrl.startsWith("/") ? rawUrl : "/";
+
   event.waitUntil(
     clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then((clientList) => {
         for (const client of clientList) {
-          if (client.url === self.location.origin && "focus" in client) {
+          if (client.url.startsWith(self.location.origin) && "focus" in client) {
+            if ("navigate" in client && targetUrl !== "/") {
+              return client.navigate(targetUrl).then(() => client.focus());
+            }
             return client.focus();
           }
         }
         if (clients.openWindow) {
-          return clients.openWindow("/");
+          return clients.openWindow(targetUrl);
         }
       })
   );
