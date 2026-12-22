@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { cardPhotoOf } from '../../data/employeeCard.js'
 import { initialsOf } from '../../store/simPresStore.jsx'
+import { resolveStaffPhotoUrl } from '../../services/photoStorageService.js'
 
 /**
  * Avatar pegawai: foto dari data pegawai (field `foto`, sama dengan yang dipakai
- * Cetak Kartu ID) dan otomatis jatuh ke inisial bila foto kosong atau gagal
- * dimuat — supaya halaman tidak pernah menampilkan gambar rusak.
+ * Cetak Kartu ID), otomatis menyegarkan signed URL Supabase yang kedaluwarsa,
+ * dan jatuh ke inisial bila foto kosong atau gagal dimuat.
  */
 function StaffAvatar({
   staff,
@@ -16,23 +17,42 @@ function StaffAvatar({
   style,
 }) {
   const [gagalMuat, setGagalMuat] = useState(false)
-  const foto = cardPhotoOf(staff)
+  const rawFoto = cardPhotoOf(staff)
+  const fotoPath = staff?.fotoPath || staff?.foto_path || ''
+  const [resolvedFoto, setResolvedFoto] = useState(rawFoto)
   const nama = staff?.name || 'Pegawai'
 
-  // Reset status gagal saat foto berubah (mis. setelah upload foto baru)
   useEffect(() => {
     setGagalMuat(false)
-  }, [foto])
+    setResolvedFoto(rawFoto)
+    let active = true
+    const src = fotoPath || rawFoto
+    if (src && !String(src).startsWith('data:') && !String(src).startsWith('blob:')) {
+      resolveStaffPhotoUrl(src).then((freshUrl) => {
+        if (active && freshUrl) setResolvedFoto(freshUrl)
+      })
+    }
+    return () => { active = false }
+  }, [rawFoto, fotoPath])
 
-  // Normalisasi class size untuk mencegah layout blowout
   const safeSize = size || 'w-12 h-12'
 
-  if (foto && !gagalMuat) {
+  if (resolvedFoto && !gagalMuat) {
     return (
       <img
-        src={foto}
+        src={resolvedFoto}
         alt={nama}
-        onError={() => setGagalMuat(true)}
+        onError={() => {
+          // Bila URL lama kedaluwarsa & punya fotoPath, coba refresh satu kali sebelum jatuh ke inisial.
+          if (fotoPath && resolvedFoto === rawFoto) {
+            resolveStaffPhotoUrl(fotoPath).then((fresh) => {
+              if (fresh && fresh !== resolvedFoto) setResolvedFoto(fresh)
+              else setGagalMuat(true)
+            })
+            return
+          }
+          setGagalMuat(true)
+        }}
         style={style}
         className={`${safeSize} ${ring} rounded-full object-cover bg-surface-container shrink-0 aspect-square max-w-full ${className}`}
       />

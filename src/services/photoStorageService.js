@@ -1,5 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
-import { createStorageSignedUrl } from '../utils/safeUrl.js'
+import { createStorageSignedUrl, resolveReadableStorageUrl } from '../utils/safeUrl.js'
 
 export const AVATAR_BUCKET = 'avatars'
 
@@ -19,39 +19,61 @@ function dataUrlToBlob(dataUrl) {
 }
 
 /**
- * Pastikan bucket 'avatars' tersedia di Supabase Storage.
+ * Ekstrak path objek relatif di bucket `avatars` dari URL publik, signed URL
+ * (termasuk query string `?token=...`), atau path relatif langsung.
  */
-export async function ensureAvatarBucket() {
-  if (!isSupabaseConfigured || !supabase) return false
-  try {
-    const { data: buckets } = await supabase.storage.listBuckets()
-    const exists = buckets?.some((b) => b.name === AVATAR_BUCKET || b.id === AVATAR_BUCKET)
-    if (!exists) {
-      await supabase.storage.createBucket(AVATAR_BUCKET, {
-        public: false,
-        fileSizeLimit: 2 * 1024 * 1024,
-        allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
-      })
-    }
-    return true
-  } catch (err) {
-    console.warn('Gagal memeriksa/membuat bucket avatars di Supabase:', err)
-    return false
+export function extractAvatarStoragePath(photoUrlOrPath) {
+  if (!photoUrlOrPath || typeof photoUrlOrPath !== 'string') return ''
+  const raw = photoUrlOrPath.trim()
+  if (!raw || raw.startsWith('data:') || raw.startsWith('blob:')) return ''
+
+  // Hapus query string & hash terlebih dahulu agar ?token=... tidak ikut terpotong ke nama file.
+  const withoutQuery = raw.split('?')[0].split('#')[0]
+
+  // Jika sudah berupa path relatif (bukan URL http/https)
+  if (!/^https?:\/\//i.test(withoutQuery)) {
+    return withoutQuery.replace(/^\/+/, '').replace(/^avatars\//, '')
   }
+
+  // Tangani /storage/v1/object/(public|sign|authenticated)/avatars/<path>
+  const match = withoutQuery.match(/\/storage\/v1\/object\/(?:public|sign|authenticated)\/avatars\/(.+)$/i)
+  if (match?.[1]) {
+    try {
+      return decodeURIComponent(match[1]).replace(/^\/+/, '')
+    } catch {
+      return match[1].replace(/^\/+/, '')
+    }
+  }
+
+  // Fallback jika URL memuat /avatars/<path>
+  const altMatch = withoutQuery.match(/\/avatars\/(.+)$/i)
+  if (altMatch?.[1]) {
+    try {
+      return decodeURIComponent(altMatch[1]).replace(/^\/+/, '')
+    } catch {
+      return altMatch[1].replace(/^\/+/, '')
+    }
+  }
+
+  return ''
+}
+
+function buildAvatarStoragePath(staff, ext = 'jpg') {
+  const safeUnit = String(staff?.unitId || staff?.unit_id || 'umum').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'umum'
+  const safeStaff = String(staff?.id || staff?.staffId || staff?.niy || 'pegawai').replace(/[^a-zA-Z0-9_-]/g, '') || 'pegawai'
+  const safeExt = String(ext || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+  return `${safeUnit}/${safeStaff}/avatar-${Date.now()}.${safeExt}`
 }
 
 /**
  * Unggah foto profil pegawai ke Supabase Storage (bucket 'avatars').
- * Memiliki fallback instan ke base64 Data URL jika Supabase belum terhubung.
- *
- * @param {object} staff
- * @param {File|Blob|string} fileOrDataUrl
- * @returns {Promise<string>} URL foto publik atau data URL fallback
+ * Menggunakan fallback aman ke base64 Data URL jika Supabase gagal/offline.
+ * Mengembalikan objek metadata { url, path, isRemote, error } sekaligus tetap
+ * kompatibel bila pemanggil memakai helper `uploadStaffPhoto`.
  */
-export async function uploadStaffPhoto(staff, fileOrDataUrl) {
-  if (!fileOrDataUrl) return ''
+export async function uploadStaffPhotoDetailed(staff, fileOrDataUrl) {
+  if (!fileOrDataUrl) return { url: '', path: '', isRemote: false, error: null }
 
-  // Jika input berupa data URL base64, siapkan blob
   let blob = fileOrDataUrl
   let ext = 'jpg'
   let mimeType = 'image/jpeg'
@@ -59,26 +81,32 @@ export async function uploadStaffPhoto(staff, fileOrDataUrl) {
   if (typeof fileOrDataUrl === 'string') {
     if (fileOrDataUrl.startsWith('data:')) {
       blob = dataUrlToBlob(fileOrDataUrl)
-      mimeType = blob.type
+      mimeType = blob.type || 'image/jpeg'
       ext = mimeType.split('/')[1] || 'jpg'
-    } else if (fileOrDataUrl.startsWith('http')) {
-      // Sudah berupa URL
-      return fileOrDataUrl
+      if (ext === 'jpeg') ext = 'jpg'
+    } else if (/^https?:\/\//i.test(fileOrDataUrl)) {
+      return {
+        url: fileOrDataUrl,
+        path: extractAvatarStoragePath(fileOrDataUrl),
+        isRemote: true,
+        error: null,
+      }
     }
-  } else if (fileOrDataUrl instanceof File) {
-    ext = fileOrDataUrl.name.split('.').pop() || 'jpg'
+  } else if (typeof Blob !== 'undefined' && fileOrDataUrl instanceof Blob) {
     mimeType = fileOrDataUrl.type || 'image/jpeg'
+    if (typeof fileOrDataUrl.name === 'string' && fileOrDataUrl.name.includes('.')) {
+      ext = fileOrDataUrl.name.split('.').pop() || 'jpg'
+    } else {
+      ext = mimeType.split('/')[1] || 'jpg'
+    }
+    if (ext === 'jpeg') ext = 'jpg'
   }
 
-  // Coba simpan ke Supabase Storage
+  let remoteError = null
+
   if (isSupabaseConfigured && supabase) {
     try {
-      await ensureAvatarBucket()
-
-      const staffIdentifier = staff?.niy || staff?.id || 'pegawai'
-      const fileName = `avatar-${staffIdentifier}-${Date.now()}.${ext}`
-      const filePath = `${fileName}`
-
+      const filePath = buildAvatarStoragePath(staff, ext)
       const { data, error } = await supabase.storage
         .from(AVATAR_BUCKET)
         .upload(filePath, blob, {
@@ -90,53 +118,94 @@ export async function uploadStaffPhoto(staff, fileOrDataUrl) {
       if (!error && data?.path) {
         const resolvedUrl = await createStorageSignedUrl(supabase, AVATAR_BUCKET, data.path)
         if (resolvedUrl) {
-          return resolvedUrl
+          return { url: resolvedUrl, path: data.path, isRemote: true, error: null }
         }
+        remoteError = 'Gagal membuat tautan foto dari Supabase Storage.'
       } else if (error) {
-        console.warn('Penyimpanan foto ke Supabase Storage gagal, memakai fallback lokal:', error.message)
+        remoteError = error.message || 'Upload Supabase Storage gagal.'
+        console.warn('[photoStorageService] Upload gagal, fallback lokal:', remoteError)
       }
     } catch (err) {
-      console.warn('Kesalahan saat upload ke Supabase Storage:', err)
+      remoteError = err?.message || 'Kesalahan saat upload ke Supabase Storage.'
+      console.warn('[photoStorageService] Exception upload:', remoteError)
     }
   }
 
-  // Fallback: jika berupa string data URL kembalikan langsung
   if (typeof fileOrDataUrl === 'string') {
-    return fileOrDataUrl
+    return { url: fileOrDataUrl, path: '', isRemote: false, error: remoteError }
   }
 
-  // Jika File/Blob, baca ke data URL
-  return new Promise((resolve) => {
+  const dataUrl = await new Promise((resolve) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result || ''))
     reader.onerror = () => resolve('')
     reader.readAsDataURL(blob)
   })
+  return { url: dataUrl, path: '', isRemote: false, error: remoteError }
 }
 
 /**
- * Hapus foto profil pegawai dari Supabase Storage jika tersimpan di sana.
- *
- * @param {object} staff
- * @param {string} photoUrl
- * @returns {Promise<boolean>}
+ * Wrapper kompatibilitas lama yang mengembalikan string URL foto.
  */
-export async function deleteStaffPhoto(staff, photoUrl) {
-  if (!photoUrl) return true
-
-  if (isSupabaseConfigured && supabase && typeof photoUrl === 'string' && photoUrl.includes(AVATAR_BUCKET)) {
-    try {
-      // Ambil nama file dari URL
-      const segments = photoUrl.split('/')
-      const fileName = segments[segments.length - 1]
-      if (fileName) {
-        await supabase.storage.from(AVATAR_BUCKET).remove([fileName])
-      }
-    } catch (err) {
-      console.warn('Gagal menghapus file dari Supabase Storage:', err)
-    }
-  }
-
-  return true
+export async function uploadStaffPhoto(staff, fileOrDataUrl) {
+  const result = await uploadStaffPhotoDetailed(staff, fileOrDataUrl)
+  return result.url
 }
 
+/**
+ * Menyegarkan signed URL foto profil yang disimpan di bucket privat `avatars`.
+ */
+export async function resolveStaffPhotoUrl(photoUrlOrPath, expiresInSeconds = 3600) {
+  const raw = String(photoUrlOrPath || '').trim()
+  if (!raw) return ''
+  if (raw.startsWith('data:') || raw.startsWith('blob:')) return raw
+  const extractedPath = extractAvatarStoragePath(raw)
+  if (extractedPath && isSupabaseConfigured && supabase) {
+    try {
+      const signed = await createStorageSignedUrl(supabase, AVATAR_BUCKET, extractedPath, expiresInSeconds)
+      if (signed) return signed
+    } catch {
+      /* fallback ke resolveReadableStorageUrl */
+    }
+  }
+  return (await resolveReadableStorageUrl(supabase, raw, expiresInSeconds)) || raw
+}
+
+/**
+ * Hapus foto profil pegawai dari Supabase Storage secara akurat (mengupas `?token=...`).
+ * Mengembalikan objek hasil { ok, skipped, removedPath, error }.
+ */
+export async function deleteStaffPhotoDetailed(staff, photoUrlOrPath) {
+  const candidate = photoUrlOrPath || staff?.fotoPath || staff?.foto_path || staff?.foto || staff?.foto_url || ''
+  if (!candidate) return { ok: true, skipped: true, removedPath: '', error: null }
+
+  const storagePath = extractAvatarStoragePath(candidate)
+  if (!storagePath) {
+    // Data URL / lokal saja — tidak ada file remote untuk dihapus.
+    return { ok: true, skipped: true, removedPath: '', error: null }
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: true, skipped: true, removedPath: storagePath, error: null }
+  }
+
+  try {
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).remove([storagePath])
+    if (error) {
+      console.warn('[photoStorageService] Gagal menghapus file dari Supabase Storage:', error.message)
+      return { ok: false, skipped: false, removedPath: storagePath, error: error.message }
+    }
+    return { ok: true, skipped: false, removedPath: storagePath, error: null }
+  } catch (err) {
+    console.warn('[photoStorageService] Exception saat hapus file:', err?.message || err)
+    return { ok: false, skipped: false, removedPath: storagePath, error: err?.message || 'Gagal menghapus foto.' }
+  }
+}
+
+/**
+ * Wrapper kompatibilitas lama yang mengembalikan boolean keberhasilan.
+ */
+export async function deleteStaffPhoto(staff, photoUrl) {
+  const result = await deleteStaffPhotoDetailed(staff, photoUrl)
+  return result.ok
+}

@@ -3,6 +3,7 @@ import EditUnitModal from '../components/EditUnitModal.jsx'
 import { useSimPres, selectUnitName, addActivityLog, selectSearchTerm } from '../store/simPresStore.jsx'
 import { daftarJamKerja } from '../data/jamKerja.js'
 import { downloadBlob } from '../utils/download.js'
+import { todayWibISO } from '../utils/dateWib.js'
 
 function ringkasanJamKerja() {
   return daftarJamKerja()
@@ -84,7 +85,7 @@ function UnitAdminSDPage() {
     ])
     const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    downloadBlob(blob, `unit-data-${new Date().toISOString().split('T')[0]}.csv`)
+    downloadBlob(blob, `unit-data-${todayWibISO()}.csv`)
     showNotification('Data unit berhasil diekspor')
   }
 
@@ -109,7 +110,7 @@ function UnitAdminSDPage() {
           geofenceActive: data.geofenceActive,
         },
       })
-      addActivityLog(dispatch, state, 'Ubah', `Unit • ${data.name}`, `Memperbarui data unit: radius ${data.radius}m, geofence ${data.geofenceActive ? 'aktif' : 'nonaktif'}`, null, null, editingUnit.unitId)
+      addActivityLog(dispatch, state, 'Ubah', `Unit • ${data.name}`, `Memperbarui data unit: radius ${data.radius}m, geofence ${data.geofenceActive ? 'aktif' : 'nonaktif'}`, null, null, editingUnit.id)
       showNotification('Unit berhasil diperbarui')
     } else {
       const isDuplicate = state.units.some(
@@ -133,7 +134,7 @@ function UnitAdminSDPage() {
         icon: 'domain',
       }
       dispatch({ type: 'ADD_UNIT', payload: newUnit })
-      addActivityLog(dispatch, state, 'Tambah', `Unit • ${data.name}`, `Tambah unit baru ${data.name} (radius ${data.radius}m)`, null, null, newUnit.unitId)
+      addActivityLog(dispatch, state, 'Tambah', `Unit • ${data.name}`, `Tambah unit baru ${data.name} (radius ${data.radius}m)`, null, null, newUnit.id)
       showNotification('Unit baru berhasil ditambahkan')
     }
     setShowModal(false)
@@ -148,7 +149,7 @@ function UnitAdminSDPage() {
     if (deleteTarget) {
       const unitName = deleteTarget.nama
       dispatch({ type: 'DELETE_UNIT', payload: deleteTarget.id })
-      addActivityLog(dispatch, state, 'Hapus', `Unit • ${unitName}`, `Hapus unit ${unitName} beserta data terkait`, null, null, deleteTarget.unitId)
+      addActivityLog(dispatch, state, 'Hapus', `Unit • ${unitName}`, `Hapus unit ${unitName} beserta data terkait`, null, null, deleteTarget.id)
       showNotification(`Unit ${deleteTarget.nama} berhasil dihapus`)
       setDeleteTarget(null)
     }
@@ -444,7 +445,9 @@ function UnitAdminSDPage() {
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Kepatuhan Geofence</span>
-                <h3 className="text-3xl font-bold tracking-tight text-foreground mt-1.5 leading-none">98.4%</h3>
+                <h3 className="text-3xl font-bold tracking-tight text-foreground mt-1.5 leading-none">
+              {units.length ? `${Math.round((units.filter((u) => u.geofenceActive !== false).length / units.length) * 100)}%` : '0%'}
+            </h3>
               </div>
               <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center">
                 <span className="material-symbols-outlined text-[20px]">verified_user</span>
@@ -523,7 +526,7 @@ function UnitAdminSDPage() {
                         <td className="py-3 px-3.5 whitespace-nowrap">
                           <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
                             <span className="material-symbols-outlined text-[15px] text-muted-foreground">schedule</span>
-                            <span title={ringkasanJamKerja()}>Global (07:00)</span>
+                            <span title={ringkasanJamKerja()}>Global ({state.settings?.zonaWaktu || 'WIB'})</span>
                           </div>
                         </td>
                         <td className="py-3 px-3.5 text-center whitespace-nowrap font-mono">

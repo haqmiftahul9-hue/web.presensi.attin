@@ -269,7 +269,7 @@ function AdminPresensiManualPage() {
                       <th className="pb-2 font-medium text-muted-foreground">Jam Pulang</th>
                       <th className="pb-2 font-medium text-muted-foreground">Status</th>
                       <th className="pb-2 font-medium text-muted-foreground">Diajukan</th>
-                      {isAdminUnit ? <th className="pb-2 font-medium text-muted-foreground text-center">Aksi</th> : null}
+                      {(isAdminUnit || isSuperadmin) ? <th className="pb-2 font-medium text-muted-foreground text-center">Aksi</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -286,7 +286,7 @@ function AdminPresensiManualPage() {
                           </span>
                         </td>
                         <td className="py-2 text-muted-foreground text-xs">{new Date(a.created_at).toLocaleDateString('id-ID')}</td>
-                        {isAdminUnit ? (
+                        {(isAdminUnit || isSuperadmin) ? (
                           <td className="py-2 text-center">
                             {a.status === 'pending' && (
                               <button

@@ -200,23 +200,25 @@ export function rowToSettingsPatch(row = {}) {
     ? row.presensi_settings
     : {}
   const { niy, skYayasan, ...presensi } = presensiRaw
+  const hasOwn = (key) => Object.prototype.hasOwnProperty.call(row, key)
   return {
-    ...(row.nama_aplikasi ? { namaAplikasi: row.nama_aplikasi } : {}),
-    ...(row.tagline ? { tagline: row.tagline } : {}),
-    ...(row.nama_yayasan ? { namaYayasan: row.nama_yayasan } : {}),
-    ...(row.alamat_yayasan ? { alamatYayasan: row.alamat_yayasan } : {}),
-    ...(row.no_whatsapp ? { noWhatsapp: row.no_whatsapp } : {}),
-    ...(row.email_sekretariat ? { emailSekretariat: row.email_sekretariat } : {}),
-    ...(row.zona_waktu ? { zonaWaktu: row.zona_waktu } : {}),
-    ...(row.logo_yayasan_url ? { logo: row.logo_yayasan_url } : {}),
-    ...(row.logo_per_unit && typeof row.logo_per_unit === 'object' ? { logoPerUnit: row.logo_per_unit } : {}),
+    ...(hasOwn('nama_aplikasi') ? { namaAplikasi: row.nama_aplikasi ?? '' } : {}),
+    ...(hasOwn('tagline') ? { tagline: row.tagline ?? '' } : {}),
+    ...(hasOwn('nama_yayasan') ? { namaYayasan: row.nama_yayasan ?? '' } : {}),
+    ...(hasOwn('alamat_yayasan') ? { alamatYayasan: row.alamat_yayasan ?? '' } : {}),
+    ...(hasOwn('no_whatsapp') ? { noWhatsapp: row.no_whatsapp ?? '' } : {}),
+    ...(hasOwn('email_sekretariat') ? { emailSekretariat: row.email_sekretariat ?? '' } : {}),
+    ...(hasOwn('zona_waktu') && row.zona_waktu ? { zonaWaktu: row.zona_waktu } : {}),
+    ...(hasOwn('logo_yayasan_url') ? { logo: row.logo_yayasan_url || '' } : {}),
+    ...(hasOwn('logo_per_unit') && row.logo_per_unit && typeof row.logo_per_unit === 'object' ? { logoPerUnit: row.logo_per_unit } : {}),
     ...(Object.keys(presensi).length ? { presensi } : {}),
     ...(niy && typeof niy === 'object' ? { niy } : {}),
-    ...(skYayasan ? { skYayasan } : {}),
+    ...(Object.prototype.hasOwnProperty.call(presensiRaw, 'skYayasan') ? { skYayasan: skYayasan ?? '' } : {}),
     ...(row.rekap_settings && typeof row.rekap_settings === 'object' ? { rekap: row.rekap_settings } : {}),
     ...(row.notifikasi_settings && typeof row.notifikasi_settings === 'object' ? { notifikasi: row.notifikasi_settings } : {}),
     ...(row.keamanan_settings && typeof row.keamanan_settings === 'object' ? { keamanan: row.keamanan_settings } : {}),
     ...(row.penandatangan && typeof row.penandatangan === 'object' ? { penandatangan: row.penandatangan } : {}),
+    ...(row.permission_matrix && typeof row.permission_matrix === 'object' ? { permissionMatrix: row.permission_matrix } : {}),
     remoteUpdatedAt: row.updated_at || null,
   }
 }

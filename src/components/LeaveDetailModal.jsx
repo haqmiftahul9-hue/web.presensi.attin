@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react'
+import toast from 'react-hot-toast'
 import {
   SEMUA_JENIS, WARNA_STATUS_PORTAL, WARNA_TITIK_STATUS, LABEL_STATUS_PANJANG,
   isLeavePending, isFormCutiEligible,
@@ -86,7 +87,7 @@ function LeaveDetailModal({ isOpen, onClose, leave, canApprove = false, onApprov
       })
     } catch (err) {
       console.error('Gagal unduh form cuti:', err)
-      alert('Gagal mengunduh dokumen formulir cuti: ' + (err?.message || err))
+      toast.error('Gagal mengunduh dokumen formulir cuti: ' + (err?.message || err))
     } finally {
       setDownloadingPdf(false)
     }

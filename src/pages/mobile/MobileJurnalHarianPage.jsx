@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -77,7 +78,7 @@ function MobileJurnalHarianPage() {
   const currentUser = selectCurrentUser(state)
   const currentRole = selectCurrentUserRole(state)
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const today = useMemo(() => todayWibISO(), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
   const initialTab = searchParams.get('tab') === 'history' ? 'history' : 'daily'

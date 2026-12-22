@@ -288,21 +288,30 @@ function LogAktivitasPage() {
     initials: initialsOf(log.actor),
     name: log.actor,
     role: log.role,
+    unit: log.unit || log.unitId || '-',
     roleColor: log.role === 'Superadmin' ? 'text-secondary' : 'text-on-surface-variant',
     action: log.action,
-    actionType: log.action.toLowerCase().includes('tambah') ? 'tambah' : 
-              log.action.toLowerCase().includes('hapus') ? 'hapus' : 
-              log.action.toLowerCase().includes('reset') ? 'reset' : 
-              log.action.toLowerCase().includes('login') ? 'login' : 
+    actionType: log.action.toLowerCase().includes('tambah') ? 'tambah' :
+              log.action.toLowerCase().includes('hapus') ? 'hapus' :
+              log.action.toLowerCase().includes('reset') ? 'reset' :
+              log.action.toLowerCase().includes('login') ? 'login' :
+              log.action.toLowerCase().includes('tolak') ? 'penolakan' :
               log.action.toLowerCase().includes('persetujuan') || log.action.toLowerCase().includes('setujui') ? 'persetujuan' :
+              log.action.toLowerCase().includes('cabut') ? 'cabut' :
+              log.action.toLowerCase().includes('nonaktif') ? 'nonaktifkan' :
+              log.action.toLowerCase().includes('aktif') ? 'aktifkan' :
+              log.action.toLowerCase().includes('import') || log.action.toLowerCase().includes('impor') ? 'import' :
+              log.action.toLowerCase().includes('ekspor') ? 'ekspor' :
+              log.action.toLowerCase().includes('cetak') ? 'cetak' :
+              log.action.toLowerCase().includes('presensi') ? 'presensi' :
               log.action.toLowerCase().includes('konfigurasi') || log.action.toLowerCase().includes('ubah') ? 'konfigurasi' : 'ubah',
-    target: log.target.includes('Unit') ? 'Pengaturan Unit' : 
-            log.target.includes('Pegawai') ? 'Data Pegawai' : 
-            log.target.includes('Cuti') ? 'Pengajuan Cuti' : 
+    target: log.target.includes('Unit') ? 'Pengaturan Unit' :
+            log.target.includes('Pegawai') ? 'Data Pegawai' :
+            log.target.includes('Cuti') ? 'Pengajuan Cuti' :
             log.target.includes('Akun') || log.target.includes('Sesi') ? 'Akun Pengguna' : 'Jam Kerja',
     targetSub: log.target.includes('•') ? log.target.split('•')[1].trim() : log.target,
     desc: log.desc,
-  })), [state.logs])
+  })), [roleFilteredLogs])
 
   const now = new Date()
   const todayStr = `${String(now.getDate()).padStart(2, '0')} ${months[now.getMonth()]} ${now.getFullYear()}`

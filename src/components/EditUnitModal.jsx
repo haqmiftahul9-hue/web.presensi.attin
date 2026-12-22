@@ -18,6 +18,7 @@ function EditUnitModal({ unit, onClose, onSave }) {
   const [name, setName] = useState(unit?.nama || '')
   const [address, setAddress] = useState(unit?.alamat || '')
   const [radius, setRadius] = useState(unit?.radius || 50)
+  const [mapZoom, setMapZoom] = useState(1)
   const [latitude, setLatitude] = useState(unit?.latitude != null ? String(unit.latitude) : '-6.28945')
   const [longitude, setLongitude] = useState(unit?.longitude != null ? String(unit.longitude) : '106.79234')
   const [geofenceActive, setGeofenceActive] = useState(unit?.geofenceActive ?? true)
@@ -47,7 +48,7 @@ function EditUnitModal({ unit, onClose, onSave }) {
     }
   }, [])
 
-  const radiusSize = Math.min(Math.max((parseInt(radius) || 50) * 1.8, 90), 180)
+  const radiusSize = Math.min(Math.max((parseInt(radius) || 50) * 1.8 * mapZoom, 80), 210)
 
   const validateField = (field, value) => {
     switch (field) {
@@ -451,17 +452,17 @@ function EditUnitModal({ unit, onClose, onSave }) {
               <div className="absolute top-3 right-3 flex flex-col gap-1 z-10">
                 <button
                   className="w-7 h-7 bg-card rounded-md shadow-xs border border-border flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  title="Zoom in"
+                  title="Perbesar pratinjau peta"
                   type="button"
-                  onClick={() => setRadius((r) => Math.min(r + 10, 500))}
+                  onClick={() => setMapZoom((z) => Math.min(Number((z + 0.15).toFixed(2)), 1.6))}
                 >
                   <span className="material-symbols-outlined text-[15px]">add</span>
                 </button>
                 <button
                   className="w-7 h-7 bg-card rounded-md shadow-xs border border-border flex items-center justify-center text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  title="Zoom out"
+                  title="Perkecil pratinjau peta"
                   type="button"
-                  onClick={() => setRadius((r) => Math.max(r - 10, 10))}
+                  onClick={() => setMapZoom((z) => Math.max(Number((z - 0.15).toFixed(2)), 0.7))}
                 >
                   <span className="material-symbols-outlined text-[15px]">remove</span>
                 </button>
@@ -507,41 +508,6 @@ function EditUnitModal({ unit, onClose, onSave }) {
             </div>
           </div>
 
-          {gpsFeedback && (
-            <div
-              className={`rounded-lg border px-3 py-2 flex items-start justify-between gap-2.5 text-[11px] leading-snug ${
-                gpsFeedback.tone === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
-                  : gpsFeedback.tone === 'warning'
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
-                    : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              <div className="flex items-start gap-2 min-w-0">
-                <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
-                  {gpsFeedback.tone === 'success' ? 'verified' : gpsFeedback.tone === 'warning' ? 'warning' : 'gps_off'}
-                </span>
-                <span>{gpsFeedback.message}</span>
-              </div>
-              {gpsFeedback.coarseCandidate && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const c = gpsFeedback.coarseCandidate
-                    terapkanKoordinat(c.rawLatitude, c.rawLongitude, c.accuracy)
-                    setGpsFeedback({
-                      tone: 'warning',
-                      message: `Koordinat estimasi jaringan (±${c.accuracy}m) diterapkan. Pastikan pin di Google Maps sesuai lokasi sekolah!`,
-                    })
-                  }}
-                  className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold shrink-0 cursor-pointer"
-                >
-                  Pakai Tetap
-                </button>
-              )}
-            </div>
-          )}
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-semibold text-foreground" htmlFor="inputRadius">Radius Presensi (Meter)</label>
@@ -578,41 +544,6 @@ function EditUnitModal({ unit, onClose, onSave }) {
               </span>
             </div>
           </div>
-
-          {gpsFeedback && (
-            <div
-              className={`rounded-lg border px-3 py-2 flex items-start justify-between gap-2.5 text-[11px] leading-snug ${
-                gpsFeedback.tone === 'success'
-                  ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300'
-                  : gpsFeedback.tone === 'warning'
-                    ? 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-300'
-                    : 'bg-rose-500/10 border-rose-500/25 text-rose-700 dark:text-rose-300'
-              }`}
-            >
-              <div className="flex items-start gap-2 min-w-0">
-                <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">
-                  {gpsFeedback.tone === 'success' ? 'verified' : gpsFeedback.tone === 'warning' ? 'warning' : 'gps_off'}
-                </span>
-                <span>{gpsFeedback.message}</span>
-              </div>
-              {gpsFeedback.coarseCandidate && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const c = gpsFeedback.coarseCandidate
-                    terapkanKoordinat(c.rawLatitude, c.rawLongitude, c.accuracy)
-                    setGpsFeedback({
-                      tone: 'warning',
-                      message: `Koordinat estimasi jaringan (±${c.accuracy}m) diterapkan. Pastikan pin di Google Maps sesuai lokasi sekolah!`,
-                    })
-                  }}
-                  className="px-2 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-semibold shrink-0 cursor-pointer"
-                >
-                  Pakai Tetap
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         <div className="px-6 py-3.5 bg-muted/30 border-t border-border flex items-center justify-end gap-2.5">

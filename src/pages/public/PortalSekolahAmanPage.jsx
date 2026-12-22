@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useSimPresOptional } from '../../store/simPresStore.jsx'
@@ -49,7 +50,7 @@ function PortalSekolahAmanPage() {
     reporterRole: 'Siswa',
     involvementType: 'Terjadi pada saya',
     category: '',
-    incidentDate: new Date().toISOString().slice(0, 10),
+    incidentDate: todayWibISO(),
     location: '',
     incidentTimePeriod: 'Siang',
     locationDetail: '',
@@ -205,7 +206,7 @@ function PortalSekolahAmanPage() {
       reporterRole: 'Siswa',
       involvementType: 'Terjadi pada saya',
       category: '',
-      incidentDate: new Date().toISOString().slice(0, 10),
+      incidentDate: todayWibISO(),
       location: config.locations?.[0] || 'Ruang Kelas',
       incidentTimePeriod: 'Siang',
       locationDetail: '',

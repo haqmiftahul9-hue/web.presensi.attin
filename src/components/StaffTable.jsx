@@ -43,18 +43,18 @@ const ROW_OPTIONS = [
 // Opsi role yang bisa dipilih langsung dari tabel Data Guru/Pegawai.
 const ROLE_TABLE_OPTIONS = [
   { value: 'Guru', label: 'Guru / Pegawai' },
-  { value: 'Admin Unit', label: 'Admin' },
+  { value: 'Petugas Presensi', label: 'Petugas Presensi' },
+  { value: 'Admin Unit', label: 'Admin Unit' },
   { value: 'Kepala Sekolah', label: 'Kepala Sekolah' },
-  { value: 'Lainnya', label: 'Lainnya' },
 ]
 
 // Nilai jabatan lama (mis. 'Guru PAI', 'Staf Administrasi') dipetakan ke salah
-// satu empat opsi role di atas supaya select selalu punya nilai yang cocok.
+// satu opsi role struktural di atas supaya select selalu punya nilai yang cocok.
 function tableRoleValue(role) {
   const r = normalisasiRole(role || '')
   if (r === 'Admin Unit') return 'Admin Unit'
   if (r === 'Kepala Sekolah') return 'Kepala Sekolah'
-  if (r === 'Lainnya') return 'Lainnya'
+  if (r === 'Petugas Presensi') return 'Petugas Presensi'
   return 'Guru'
 }
 
@@ -297,7 +297,9 @@ function StaffTable({ unitFilter, searchTerm, statusFilter, currentPage, setCurr
                       <select
                         value={tableRoleValue(row.staff.role)}
                         onChange={(e) => handleChangeRole(row.staff, e.target.value)}
-                        className="w-full h-8 px-2.5 pr-8 text-xs text-foreground bg-card border border-input rounded-lg focus:ring-1 focus:ring-ring outline-none cursor-pointer appearance-none transition-colors"
+                        disabled={currentUserRole !== ROLE_SUPERADMIN}
+                        title={currentUserRole !== ROLE_SUPERADMIN ? 'Hanya Superadmin yang dapat mengubah hak akses role.' : 'Ubah role akses'}
+                        className="w-full h-8 px-2.5 pr-8 text-xs text-foreground bg-card border border-input rounded-lg focus:ring-1 focus:ring-ring outline-none cursor-pointer appearance-none transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {ROLE_TABLE_OPTIONS.map((o) => (
                           <option key={o.value} value={o.value}>{o.label}</option>

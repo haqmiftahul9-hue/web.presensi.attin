@@ -1,3 +1,4 @@
+import { todayWibISO } from '../../utils/dateWib.js'
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
@@ -67,7 +68,7 @@ function JurnalMengajarAdminPage({ compactMobile = false }) {
   const homeroomJournals = selectScopedHomeroomJournals(state)
   const staffDailyJournals = selectScopedStaffDailyJournals(state)
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const today = useMemo(() => todayWibISO(), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
   const [activeView, setActiveView] = useState('journals') // 'journals' | 'unfilled' | 'compliance'

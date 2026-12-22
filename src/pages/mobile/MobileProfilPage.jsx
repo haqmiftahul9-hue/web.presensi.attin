@@ -18,7 +18,7 @@ import { FormEditProfil } from '../../components/mobile/FormEditProfil.jsx'
 import { ErrorState, LoadingState } from '../../components/mobile/Feedback.jsx'
 import { getRegisteredFaceData, getRegisteredFaceForVerification } from '../../services/faceRecognitionService.js'
 import { bacaFoto, MAKS_FOTO_BYTES } from '../../data/profilGuru.js'
-import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageService.js'
+import { uploadStaffPhotoDetailed, deleteStaffPhotoDetailed } from '../../services/photoStorageService.js'
 import { toast } from '@/components/ui/toast'
 
 function Baris({ label, nilai }) {
@@ -127,19 +127,24 @@ function MobileProfilPage() {
     setPesan('Mengunggah foto profil ke Supabase...')
     try {
       const dataUrl = await bacaFoto(berkas)
-      const fotoUrl = await uploadStaffPhoto(staff, dataUrl)
+      const uploaded = await uploadStaffPhotoDetailed(staff, dataUrl)
+      const finalFoto = uploaded.url || dataUrl
       dispatch({
         type: 'UPDATE_STAFF_PROFILE',
-        payload: { foto: fotoUrl || dataUrl },
+        payload: { foto: finalFoto, fotoPath: uploaded.path || '' },
       })
-      const successMsg = isAdding
-        ? 'Foto profil berhasil ditambahkan dan tersimpan di Supabase.'
-        : 'Foto profil berhasil diperbarui dan tersimpan di Supabase.'
+      const successMsg = uploaded.isRemote
+        ? (isAdding
+            ? 'Foto profil berhasil ditambahkan dan tersimpan di server.'
+            : 'Foto profil berhasil diperbarui dan tersimpan di server.')
+        : 'Foto profil disimpan secara lokal (gagal terhubung ke Supabase Storage).'
       setPesan(successMsg)
       const id = toast.add({
-        title: isAdding ? 'Foto profil berhasil ditambahkan' : 'Foto profil berhasil diperbarui',
-        description: successMsg,
-        type: 'success',
+        title: uploaded.isRemote
+          ? (isAdding ? 'Foto profil berhasil ditambahkan' : 'Foto profil berhasil diperbarui')
+          : 'Foto disimpan lokal (offline)',
+        description: uploaded.error ? `${successMsg} Detail: ${uploaded.error}` : successMsg,
+        type: uploaded.isRemote ? 'success' : 'warning',
         actionProps: {
           children: 'Tutup',
           onClick() {
@@ -165,18 +170,21 @@ function MobileProfilPage() {
     setUploadingFoto(true)
     setPesan('Menghapus foto profil...')
     try {
-      if (staff.foto) {
-        await deleteStaffPhoto(staff, staff.foto)
+      const targetFoto = staff.fotoPath || staff.foto
+      let remoteErr = null
+      if (targetFoto) {
+        const delRes = await deleteStaffPhotoDetailed(staff, targetFoto)
+        if (!delRes.ok) remoteErr = delRes.error
       }
       dispatch({
         type: 'UPDATE_STAFF_PROFILE',
-        payload: { foto: '' },
+        payload: { foto: '', fotoPath: '' },
       })
-      setPesan('Foto profil berhasil dihapus.')
+      setPesan(remoteErr ? `Foto dihapus dari profil, namun file server gagal dibersihkan: ${remoteErr}` : 'Foto profil berhasil dihapus.')
       const id = toast.add({
-        title: 'Foto profil berhasil dihapus',
-        description: 'Foto profil Anda telah dihapus dari akun.',
-        type: 'success',
+        title: remoteErr ? 'Foto dihapus (peringatan server)' : 'Foto profil berhasil dihapus',
+        description: remoteErr ? `Gagal hapus file Storage: ${remoteErr}` : 'Foto profil Anda telah dihapus dari akun.',
+        type: remoteErr ? 'warning' : 'success',
         actionProps: {
           children: 'Tutup',
           onClick() {

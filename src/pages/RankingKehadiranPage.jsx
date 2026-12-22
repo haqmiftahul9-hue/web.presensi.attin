@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import { useSimPres, selectRankingDataFiltered, selectCanSwitchUnit, selectActiveUnitId, selectActiveUnitLabel, selectUnitOptionsById, ALL_UNITS } from '../store/simPresStore.jsx'
 import * as XLSX from 'xlsx'
 import { downloadBlob } from '../utils/download.js'
@@ -117,15 +118,15 @@ function RankingKehadiranPage() {
   const handleExport = () => {
     // Validate data before export
     if (!ranking.hasAttendanceData) {
-      alert('Tidak bisa mengekspor: Belum ada data presensi untuk periode ini')
+      toast.error('Tidak bisa mengekspor: Belum ada data presensi untuk periode ini')
       return
     }
     if (ranking.totalFilteredStaff === 0) {
-      alert('Tidak bisa mengekspor: Tidak ada pegawai aktif di unit ini')
+      toast.error('Tidak bisa mengekspor: Tidak ada pegawai aktif di unit ini')
       return
     }
     if (ranking.totalStaffWithAttendance === 0) {
-      alert('Tidak bisa mengekspor: Belum ada pegawai yang melakukan presensi pada periode ini')
+      toast.error('Tidak bisa mengekspor: Belum ada pegawai yang melakukan presensi pada periode ini')
       return
     }
     
@@ -152,11 +153,11 @@ function RankingKehadiranPage() {
       'NIY': item.niy || '-',
       'Unit': item.unit,
       'Jabatan': item.role,
-      'Jumlah Hadir': item.hadirCount || 0,
+      'Jumlah Hadir': item.hadirCount ?? ((item.tepatWaktuCount || 0) + (item.terlambatCount || 0)),
       'Tepat Waktu': item.tepatWaktuCount || 0,
       'Terlambat': item.terlambatCount || 0,
       'Persentase Kehadiran': item.persentaseKehadiran ? `${item.persentaseKehadiran}%` : '0%',
-      'Rata-rata Keterlambatan': item.rataRataTerlambat ? `${item.rataRataTerlambat} menit` : '-'
+      'Rata-rata Keterlambatan': (item.rataRataTerlambat ?? item.avgLateMinutes) ? `${item.rataRataTerlambat ?? item.avgLateMinutes} menit` : '-'
     }))
     
     // Create workbook

@@ -263,7 +263,18 @@ function AdminPresensiScanPage() {
             outsideRadius: false,
           },
         })
-        dispatch({ type: 'CHECK_IN', payload: { id: staff.id, masuk: jam, tanggal: zoned.tanggalISO, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' } })
+        dispatch({
+          type: 'CHECK_IN',
+          payload: {
+            id: staff.id,
+            masuk: jam,
+            tanggal: zoned.tanggalISO,
+            method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)',
+            faceSnapshotUrl: fotoUrl || null,
+            faceConfidence: confidence ?? null,
+            photoBucket: bucketName || null,
+          },
+        })
         setStaff({ ...staff, masuk: jam, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' })
       } else {
         await syncAttendanceToSupabase({
@@ -284,7 +295,17 @@ function AdminPresensiScanPage() {
             outsideRadius: false,
           },
         })
-        dispatch({ type: 'CHECK_OUT', payload: { id: staff.id, pulang: jam, tanggal: zoned.tanggalISO, method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)' } })
+        dispatch({
+          type: 'CHECK_OUT',
+          payload: {
+            id: staff.id,
+            pulang: jam,
+            tanggal: zoned.tanggalISO,
+            method: verifikasiMode === 'face' ? 'Face Recognition' : 'QR Code (Admin Kios)',
+            faceSnapshotPulangUrl: fotoUrl || null,
+            faceConfidence: confidence ?? null,
+          },
+        })
         setStaff({ ...staff, pulang: jam })
       }
 

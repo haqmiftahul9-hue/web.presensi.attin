@@ -220,7 +220,7 @@ function MobileBerandaPage() {
       })
     }
 
-    if (isPetugas) {
+    if (isPetugas || isAdminUnit || isSuperadmin) {
       items.push({
         to: '/mobile/admin-scan',
         judul: 'Scan QR Pegawai',

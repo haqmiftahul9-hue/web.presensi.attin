@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 import {
@@ -218,7 +219,7 @@ function DataSiswaPage() {
     const ws = XLSX.utils.json_to_sheet(rows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Data Siswa')
-    XLSX.writeFile(wb, `Data_Siswa_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Data_Siswa_${todayWibISO()}.xlsx`)
     toast.success('Data siswa diekspor ke Excel.')
   }
 

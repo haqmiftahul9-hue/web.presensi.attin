@@ -7,13 +7,13 @@ import {
 } from '../../data/profilGuru.js'
 import { getEmployeeGreeting } from '../../data/sapaanPegawai.js'
 import { Spinner } from '../../components/mobile/Feedback.jsx'
-import { uploadStaffPhoto, deleteStaffPhoto } from '../../services/photoStorageService.js'
+import { uploadStaffPhotoDetailed, deleteStaffPhotoDetailed } from '../../services/photoStorageService.js'
 import { useSimPresOptional } from '../../store/simPresStore.jsx'
 import { toast } from '@/components/ui/toast'
 
 const FIELD =
-  'sp-field px-3.5 py-2.5 bg-white dark:bg-card border border-[var(--sp-min-line)] rounded-2xl text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] focus:ring-2 focus:ring-primary/20 transition-all'
-const LABEL = 'font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400 mb-1.5 block'
+  'sp-field px-3.5 py-2.5 bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] rounded-[12px] text-body-md text-sp-ink dark:text-white outline-none focus:border-[var(--sp-min-navy)] focus:ring-2 focus:ring-primary/20 transition-all'
+const LABEL = 'sp-swiss-overline text-slate-500 dark:text-slate-400 mb-1.5 block'
 
 export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
   const ctx = useSimPresOptional()
@@ -68,25 +68,29 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
 
     try {
       const dataUrl = await bacaFoto(berkas)
-      const fotoUrl = await uploadStaffPhoto(staff, dataUrl)
-      const finalFoto = fotoUrl || dataUrl
+      const uploaded = await uploadStaffPhotoDetailed(staff, dataUrl)
+      const finalFoto = uploaded.url || dataUrl
       setFoto(finalFoto)
       setFotoDiubah(true)
       if (dispatch) {
         dispatch({
           type: 'UPDATE_STAFF_PROFILE',
-          payload: { foto: finalFoto },
+          payload: { foto: finalFoto, fotoPath: uploaded.path || '' },
         })
       }
-      const successMsg = isAdding
-        ? 'Foto profil berhasil ditambahkan dan tersimpan di Supabase.'
-        : 'Foto profil berhasil diperbarui dan tersimpan di Supabase.'
+      const successMsg = uploaded.isRemote
+        ? (isAdding
+            ? 'Foto profil berhasil ditambahkan dan tersimpan di server.'
+            : 'Foto profil berhasil diperbarui dan tersimpan di server.')
+        : 'Foto profil disimpan secara lokal (gagal terhubung ke Supabase Storage).'
       setPesan(successMsg)
       setGalat((g) => ({ ...g, foto: '' }))
       const id = toast.add({
-        title: isAdding ? 'Foto profil berhasil ditambahkan' : 'Foto profil berhasil diperbarui',
-        description: successMsg,
-        type: 'success',
+        title: uploaded.isRemote
+          ? (isAdding ? 'Foto profil berhasil ditambahkan' : 'Foto profil berhasil diperbarui')
+          : 'Foto disimpan lokal (offline)',
+        description: uploaded.error ? `${successMsg} Detail: ${uploaded.error}` : successMsg,
+        type: uploaded.isRemote ? 'success' : 'warning',
         actionProps: {
           children: 'Tutup',
           onClick() {
@@ -115,24 +119,26 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
     setGalat((g) => ({ ...g, foto: '' }))
 
     try {
-      const targetFoto = staff?.foto || foto
+      const targetFoto = staff?.fotoPath || staff?.foto || foto
+      let remoteErr = null
       if (targetFoto) {
-        await deleteStaffPhoto(staff, targetFoto)
+        const delRes = await deleteStaffPhotoDetailed(staff, targetFoto)
+        if (!delRes.ok) remoteErr = delRes.error
       }
       setFoto('')
       setFotoDiubah(true)
       if (dispatch) {
         dispatch({
           type: 'UPDATE_STAFF_PROFILE',
-          payload: { foto: '' },
+          payload: { foto: '', fotoPath: '' },
         })
       }
-      setPesan('Foto profil berhasil dihapus.')
+      setPesan(remoteErr ? `Foto dihapus dari profil, namun file server gagal dibersihkan: ${remoteErr}` : 'Foto profil berhasil dihapus.')
       setGalat((g) => ({ ...g, foto: '' }))
       const id = toast.add({
-        title: 'Foto profil berhasil dihapus',
-        description: 'Foto profil Anda telah dihapus.',
-        type: 'success',
+        title: remoteErr ? 'Foto dihapus (peringatan server)' : 'Foto profil berhasil dihapus',
+        description: remoteErr ? `Tersinkron ke profil, gagal hapus file Storage: ${remoteErr}` : 'Foto profil Anda telah dihapus.',
+        type: remoteErr ? 'warning' : 'success',
         actionProps: {
           children: 'Tutup',
           onClick() {
@@ -299,23 +305,23 @@ export function FormEditProfil({ staff, unit, onSimpan, onBatal }) {
           </div>
         ))}
 
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] p-3.5">
-          <span className="flex items-center gap-1.5 font-label-md text-xs font-semibold text-slate-600 dark:text-slate-300">
-            <Icon name="lock" className="text-[15px] shrink-0" />
+        <div className="flex flex-col gap-2.5 rounded-[16px] bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] p-3.5">
+          <span className="flex items-center gap-1.5 font-label-md text-xs font-bold text-slate-700 dark:text-slate-200">
+            <Icon name="lock" className="text-[15px] shrink-0 text-primary" />
             Hanya Superadmin yang dapat mengubah
           </span>
           {FIELD_TERKUNCI.map((f) => (
-            <div key={f.key} className="flex items-center justify-between gap-3">
+            <div key={f.key} className="flex items-center justify-between gap-3 py-1 border-b border-[var(--sp-min-line)] last:border-b-0">
               <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">{f.label}</span>
-              <span className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-medium text-right min-w-0 truncate">
+              <span className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-semibold text-right min-w-0 truncate tabular-nums">
                 {nilaiTerkunci(staff, unit, f.key)}
               </span>
             </div>
           ))}
         </div>
 
-        <div className="rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] p-3.5 flex flex-col gap-1">
-          <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400">Yang akan berubah</span>
+        <div className="rounded-[16px] bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] p-3.5 flex flex-col gap-1">
+          <span className="sp-swiss-overline text-slate-500 dark:text-slate-400">Yang akan berubah</span>
           <p className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 leading-snug">{ringkasan}</p>
         </div>
 

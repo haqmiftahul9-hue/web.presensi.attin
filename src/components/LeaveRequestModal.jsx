@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { todayWibISO } from '../utils/dateWib.js'
 import {
   JENIS_FORM, buildPengajuan, aturanLampiran, hitungDurasiHari, formatDurasi,
   isFormCutiEligible, isSakit, hitungTanggalMasukKembali, JENIS_CUTI_DISPENSASI,
@@ -174,14 +175,17 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units, selfStaf
           staffId: effStaffId,
           unitId: selectedStaff?.unitId,
         })
-        if (uploadRes.success) {
-          fileMeta = {
-            lampiran: uploadRes.fileName || lampiran.name,
-            lampiranUrl: uploadRes.url || '',
-            lampiranNama: uploadRes.fileName || lampiran.name,
-            lampiranUkuran: uploadRes.fileSize || lampiran.size,
-            lampiranTipe: uploadRes.fileType || lampiran.type,
-          }
+        if (!uploadRes.success) {
+          setErrors((prev) => ({ ...prev, lampiran: uploadRes.error || 'Gagal mengunggah berkas lampiran. Silakan coba lagi.' }))
+          setIsSubmitting(false)
+          return
+        }
+        fileMeta = {
+          lampiran: uploadRes.fileName || lampiran.name,
+          lampiranUrl: uploadRes.url || '',
+          lampiranNama: uploadRes.fileName || lampiran.name,
+          lampiranUkuran: uploadRes.fileSize || lampiran.size,
+          lampiranTipe: uploadRes.fileType || lampiran.type,
         }
       }
 
@@ -365,7 +369,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units, selfStaf
                   value={tanggalMulai}
                   onChange={e => handleChange('tanggalMulai', e.target.value)}
                   onBlur={e => handleBlur('tanggalMulai', e.target.value)}
-                  min={new Date().toISOString().split('T')[0]}
+                  min={todayWibISO()}
                 />
               </div>
               {errors.tanggalMulai && touched.tanggalMulai && (
@@ -385,7 +389,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units, selfStaf
                   value={tanggalSelesai}
                   onChange={e => handleChange('tanggalSelesai', e.target.value)}
                   onBlur={e => handleBlur('tanggalSelesai', e.target.value)}
-                  min={tanggalMulai || new Date().toISOString().split('T')[0]}
+                  min={tanggalMulai || todayWibISO()}
                 />
               </div>
               {errors.tanggalSelesai && touched.tanggalSelesai && (
@@ -536,7 +540,7 @@ function LeaveRequestModal({ isOpen, onClose, onSave, staffList, units, selfStaf
                 <input
                   type="file"
                   id="inputLampiran"
-                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp"
                   onChange={handleFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                 />

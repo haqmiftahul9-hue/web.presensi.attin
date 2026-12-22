@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { todayWibISO } from '../utils/dateWib.js'
 import {
   useSimPres,
   selectScopedStaff,
@@ -122,7 +123,7 @@ function EditPresensiPage() {
       }
       dispatch({ type: 'ADD_ATTENDANCE_HISTORY', payload: historyEntry })
 
-      const today = new Date().toISOString().slice(0, 10)
+      const today = todayWibISO()
       if (tanggal === today) {
         const staffRecord = state.staff.find(
           (s) => s.id === record.staff_id || s.id === record.staffId

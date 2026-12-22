@@ -8,7 +8,7 @@ import {
 } from '../../store/simPresStore.jsx'
 import {
   bulanKey, namaBulanDariKey, rekapBulanan, rataKeterlambatan,
-  tanggalPendekISO, hariPendekISO, jamPendek, BULAN_PENDEK,
+  tanggalPendekISO, hariPendekISO, jamPendek, rentangPengajuan,
 } from '../../data/presensiMobile.js'
 import { daftarJamKerja } from '../../data/jamKerja.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
@@ -65,8 +65,16 @@ function MobileSlipPage() {
     [riwayat, bulan],
   )
   const disetujui = useMemo(() => {
-    const penanda = `${BULAN_PENDEK[Number(bulan.split('-')[1]) - 1]} ${bulan.split('-')[0]}`
-    return izin.filter((l) => l.status === 'Disetujui' && String(l.periode || '').includes(penanda))
+    const [thn, bln] = String(bulan || '').split('-').map(Number)
+    const lastDay = thn && bln ? new Date(thn, bln, 0).getDate() : 31
+    const startIso = `${bulan}-01`
+    const endIso = `${bulan}-${String(lastDay).padStart(2, '0')}`
+    return izin.filter((l) => {
+      if (l.status !== 'Disetujui') return false
+      const r = rentangPengajuan(l)
+      if (!r?.mulai) return false
+      return (r.selesai || r.mulai) >= startIso && r.mulai <= endIso
+    })
   }, [izin, bulan])
 
   const zonaWaktu = presensi?.rules?.zonaWaktu || 'WIB'

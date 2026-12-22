@@ -45,7 +45,10 @@ function DetailEmployeeModal({ staff, onClose }) {
   const unitName = selectUnitName(state, staff.unitId)
   const isAktif = staff.status === 'Aktif'
   // Status kehadiran dihitung fungsi yang sama dengan seluruh halaman lain.
-  const presensiHariIni = calculateAttendanceStatus(new Date(), staff.masuk || null)
+  const presensiHariIni = calculateAttendanceStatus(new Date(), staff.masuk || null, {
+    unitId: staff.unitId,
+    settings: state.settings,
+  })
   const presence = staff.masuk
     ? `${staff.masuk} WIB — ${presensiHariIni.label} (batas ${presensiHariIni.jamMasuk})`
     : 'Belum presensi hari ini'

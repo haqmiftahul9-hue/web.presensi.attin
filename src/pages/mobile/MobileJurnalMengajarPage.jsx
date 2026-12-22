@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import { createPortal } from 'react-dom'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -105,7 +106,7 @@ function MobileJurnalMengajarPage() {
   const staffJournalKind = selectStaffJournalKind(state)
   const { mode: detectedMode, homeroomClasses, schedules } = journalModeInfo
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const today = useMemo(() => todayWibISO(), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
   const initialTabParam = searchParams.get('tab')

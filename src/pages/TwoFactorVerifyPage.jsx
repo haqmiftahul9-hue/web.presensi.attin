@@ -1,24 +1,20 @@
 import { useState, useEffect } from 'react'
 import { useSimPres } from '../store/simPresStore.jsx'
 import { toast } from 'react-hot-toast'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { verifyTotpCode, hashBackupCode } from '../utils/totp.js'
 import { supabase } from '../lib/supabaseClient.js'
 
 function TwoFactorVerifyPage() {
   const { state, dispatch } = useSimPres()
   const navigate = useNavigate()
+  const location = useLocation()
   const [code, setCode] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [showBackup, setShowBackup] = useState(false)
   const [backupCode, setBackupCode] = useState('')
 
-  const from = (() => {
-    try {
-      const loc = window.location.state
-      return loc?.from?.pathname || '/dashboard'
-    } catch { return '/dashboard' }
-  })()
+  const from = location.state?.from?.pathname || '/dashboard'
 
   const verifyTOTP = async () => {
     if (!code || code.length !== 6) {

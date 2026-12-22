@@ -243,6 +243,26 @@ export async function simpanBanyakLeaveKeSupabase(daftarLeave = [], { staffById 
   }
 }
 
+export async function cancelLeaveInSupabase(leaveOrRefId) {
+  if (!isSupabaseConfigured || !supabase || !leaveOrRefId) return false
+  const refId = typeof leaveOrRefId === 'string' ? leaveOrRefId : refIdLeave(leaveOrRefId)
+  if (!refId) return false
+  try {
+    const { error } = await supabase
+      .from(LEAVE_TABLE)
+      .delete()
+      .eq('ref_id', refId)
+    if (error) {
+      console.warn('[LeaveService] Gagal membatalkan pengajuan di Supabase:', error.message)
+      return false
+    }
+    return true
+  } catch (err) {
+    console.warn('[LeaveService] Exception membatalkan pengajuan di Supabase:', err)
+    return false
+  }
+}
+
 /**
  * Ambil seluruh pengajuan dari Supabase.
  *

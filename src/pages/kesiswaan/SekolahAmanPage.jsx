@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 import { jsPDF } from 'jspdf'
@@ -266,7 +267,7 @@ function SekolahAmanPage({ compactMobile = false } = {}) {
     const ws = XLSX.utils.json_to_sheet(rows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Rekap Sekolah Aman')
-    XLSX.writeFile(wb, `Rekap_Sekolah_Aman_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Rekap_Sekolah_Aman_${todayWibISO()}.xlsx`)
     toast.success('Rekap laporan Sekolah Aman diekspor ke Excel.')
   }
 
@@ -292,7 +293,7 @@ function SekolahAmanPage({ compactMobile = false } = {}) {
       styles: { fontSize: 8 },
       headStyles: { fillColor: [50, 61, 143] },
     })
-    doc.save(`Rekap_Sekolah_Aman_${new Date().toISOString().slice(0, 10)}.pdf`)
+    doc.save(`Rekap_Sekolah_Aman_${todayWibISO()}.pdf`)
     toast.success('Rekap laporan Sekolah Aman diekspor ke PDF.')
   }
 

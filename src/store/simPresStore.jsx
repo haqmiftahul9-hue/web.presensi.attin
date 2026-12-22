@@ -17,9 +17,20 @@ import {
   isLeavePending, isLeaveApproved, isLeaveRejected,
 } from '../data/jenisIzinCuti.js'
 import {
-  ambilLeaveDariSupabase, simpanLeaveKeSupabase, simpanBanyakLeaveKeSupabase, refIdLeave,
+  ambilLeaveDariSupabase, simpanLeaveKeSupabase, simpanBanyakLeaveKeSupabase, cancelLeaveInSupabase, refIdLeave,
   barisKeLeave, subscribeLeavesRealtime,
 } from '../services/leaveService.js'
+import {
+  syncStaffToSupabase,
+  deleteStaffFromSupabase,
+  fetchStaffFromSupabase,
+  syncHolidayToSupabase,
+  deleteHolidayFromSupabase,
+  fetchHolidaysFromSupabase,
+  syncActivityLogToSupabase,
+  syncPermissionMatrixToSupabase,
+  flushPendingCoreSyncQueue,
+} from '../services/coreMasterSyncService.js'
 import { getPeriodeInfo } from '../utils/periodFormatter.js'
 import { stripCredentialSecrets } from '../utils/passwordHash.js'
 import {
@@ -808,6 +819,10 @@ export const PERSISTED_TEACHING_JOURNALS_KEY = 'simpres.teachingJournals'
 export const PERSISTED_HOMEROOM_JOURNALS_KEY = 'simpres.homeroomJournals'
 export const PERSISTED_STAFF_DAILY_JOURNALS_KEY = 'simpres.staffDailyJournals'
 export const PERSISTED_RPP_SUBMISSIONS_KEY = 'simpres.rppSubmissions'
+export const PERSISTED_HOLIDAYS_KEY = 'simpres.holidays'
+export const PERSISTED_LOGS_KEY = 'simpres.logs'
+export const PERSISTED_PERMISSIONS_KEY = 'simpres.permissionMatrix'
+export const PERSISTED_EMPLOYEE_CARDS_KEY = 'simpres.employeeCards'
 
 export function readPersistedItem(key, fallback) {
   if (typeof window === 'undefined') return fallback
@@ -1180,6 +1195,11 @@ export function initialUnitScope(user) {
   return user.unitId || ALL_UNITS
 }
 
+const savedEmployeeCards = readPersistedItem(PERSISTED_EMPLOYEE_CARDS_KEY, null)
+const savedLogs = readPersistedItem(PERSISTED_LOGS_KEY, null)
+const savedHolidays = readPersistedItem(PERSISTED_HOLIDAYS_KEY, null)
+const savedPermissions = readPersistedItem(PERSISTED_PERMISSIONS_KEY, null)
+
 export const initialState = {
   staff: initialStaff,
   units: initialUnits,
@@ -1191,7 +1211,9 @@ export const initialState = {
   // jabatan, unit, dan foto TIDAK disalin di sini — kartu membacanya langsung
   // dari `staff`, jadi perubahan data pegawai langsung tercermin di halaman
   // Cetak Kartu ID.
-  employeeCards: buildEmployeeCards(initialStaff),
+  employeeCards: Array.isArray(savedEmployeeCards) && savedEmployeeCards.length > 0
+    ? savedEmployeeCards
+    : buildEmployeeCards(initialStaff),
   // Akun user untuk seluruh pegawai. Dibuat otomatis dari data pegawai, dengan
   // username = NIY, role GURU_PEGAWAI, unit mengikuti pegawai, dan kata sandi
   // awal bersama. Tambah pegawai baru akan menambah baris di sini.
@@ -1200,12 +1222,12 @@ export const initialState = {
   // buildUserAccount), jadi hanya ada satu sumber kebenaran untuk kredensial
   // pegawai — tidak ada lagi tabel terpisah per pegawai.
   userAccounts: initialUserAccounts,
-  logs: INITIAL_LOGS,
+  logs: Array.isArray(savedLogs) && savedLogs.length > 0 ? savedLogs : INITIAL_LOGS,
   settings: initialSettings,
   weeklyTrend: WEEKLY_TREND,
   trend30: TREND_30,
-  holidays: HOLIDAYS,
-  permissionMatrix: PERMISSION_MATRIX,
+  holidays: Array.isArray(savedHolidays) ? savedHolidays : HOLIDAYS,
+  permissionMatrix: savedPermissions && typeof savedPermissions === 'object' ? savedPermissions : PERMISSION_MATRIX,
   // Kata kunci pencarian global dari kotak pencarian di Header. Di-consumes
   // oleh halaman dengan data yang bisa dicari (Data Guru/Pegawai, Monitoring,
   // Admin User, Cetak Kartu ID, Rekap, Log Aktivitas, dll).
@@ -1528,6 +1550,29 @@ function reducerDasar(state, action) {
       antrekanLeaveSyncTambah(payload)
       return { ...state, leaves: nextLeaves }
     }
+    case 'UPDATE_LEAVE': {
+      const incoming = action.payload || {}
+      const targetId = incoming.id
+      const existing = (state.leaves || []).find((l) => l.id === targetId || (incoming.refId && l.refId === incoming.refId))
+      if (!existing || !isLeavePending(existing.status)) return state
+      const updated = { ...existing, ...incoming, status: existing.status, updatedAt: new Date().toISOString() }
+      const nextLeaves = (state.leaves || []).map((l) => (l === existing ? updated : l))
+      persistLeaves(nextLeaves)
+      const staffObj = (state.staff || []).find((s) => s.id === updated.staffId)
+      void simpanLeaveKeSupabase(updated, { staff: staffObj, unitId: updated.unitId || staffObj?.unitId })
+      return { ...state, leaves: nextLeaves }
+    }
+    case 'DELETE_LEAVE': {
+      const targetId = action.payload?.id ?? action.payload
+      const existing = (state.leaves || []).find((l) => l.id === targetId || l.refId === targetId)
+      if (!existing) return state
+      const role = selectCurrentUserRole(state)
+      if (!isLeavePending(existing.status) && role !== ROLE_SUPERADMIN) return state
+      const nextLeaves = (state.leaves || []).filter((l) => l !== existing)
+      persistLeaves(nextLeaves)
+      void cancelLeaveInSupabase(existing)
+      return { ...state, leaves: nextLeaves }
+    }
     case 'HYDRATE_LEAVES_REMOTE': {
       // Hasil pembacaan dari Supabase. Baris yang belum ada di perangkat ini
       // ditambahkan; baris yang sudah ada hanya diganti kalau versi di server
@@ -1640,8 +1685,12 @@ function reducerDasar(state, action) {
           unitId: staffBaru.unitId,
           name: staffBaru.name,
         }
-        writeStoredSession({ user: nextCurrentUser }, true)
+        const stored = readStoredSession()
+        const keepRemember = Boolean(stored?.remember) && !isPortalRole(roleBaru)
+        writeStoredSession({ user: nextCurrentUser, remember: keepRemember, at: stored?.at || Date.now() }, keepRemember)
       }
+
+      void syncStaffToSupabase(staffBaru)
 
       let nextState = {
         ...state,
@@ -1723,6 +1772,10 @@ function reducerDasar(state, action) {
 
       const nextStaff = state.staff.map((s) => (s.id === staffId ? staffBaru : s))
       writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+      const nextLogs = [log, ...state.logs].slice(0, 500)
+      writePersistedItem(PERSISTED_LOGS_KEY, nextLogs)
+      void syncStaffToSupabase(staffBaru)
+      void syncActivityLogToSupabase(log)
 
       return {
         ...state,
@@ -1731,7 +1784,7 @@ function reducerDasar(state, action) {
         // disinkronkan dari data master yang baru.
         employeeCards: syncEmployeeCardsFromStaff(state.employeeCards, staffBaru, 'update'),
         userAccounts: upsertUserAccount(state.userAccounts, staffBaru, { action: 'update' }),
-        logs: [log, ...state.logs],
+        logs: nextLogs,
       }
     }
     case 'ADD_STAFF': {
@@ -1742,16 +1795,13 @@ function reducerDasar(state, action) {
         : action.payload
       const nextStaff = [...state.staff, staffToAdd]
       writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+      void syncStaffToSupabase(staffToAdd)
 
       return {
         ...state,
         staff: nextStaff,
         adminUsers: state.adminUsers,
         employeeCards: syncEmployeeCardsFromStaff(state.employeeCards, staffToAdd, 'add'),
-        // AUTO CREATE ACCOUNT: begitu pegawai disimpan, akun login-nya langsung
-        // ada (username = NIY, role GURU_PEGAWAI, unit mengikuti pegawai,
-        // status mengikuti keaktifan pegawai). Ini yang membuat data pegawai
-        // baru langsung bisa login ke aplikasi mobile.
         userAccounts: upsertUserAccount(state.userAccounts, staffToAdd, { action: 'add' }),
       };
     }
@@ -1760,20 +1810,25 @@ function reducerDasar(state, action) {
       const staffToDelete = state.staff.find((s) => s.id === staffId);
       const niyToDelete = staffToDelete?.niy;
       const nextStaff = state.staff.filter((s) => s.id !== staffId)
+      const nextAdminUsersAfterStaffDel = (state.adminUsers || []).filter(
+        (u) => u.staffId !== staffId && !(niyToDelete && u.niy === niyToDelete),
+      )
+      const nextUserAccountsAfterStaffDel = (state.userAccounts || []).filter(
+        (a) => a.pegawaiId !== staffId && !(niyToDelete && a.niy === niyToDelete),
+      )
+      const nextCardsAfterStaffDel = (state.employeeCards || []).filter((c) => c.employee_id !== staffId)
       writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+      writePersistedItem(PERSISTED_ADMIN_USERS_KEY, nextAdminUsersAfterStaffDel)
+      writePersistedItem(PERSISTED_USER_ACCOUNTS_KEY, nextUserAccountsAfterStaffDel)
+      writePersistedItem(PERSISTED_EMPLOYEE_CARDS_KEY, nextCardsAfterStaffDel)
+      if (niyToDelete) void deleteStaffFromSupabase(niyToDelete)
 
       return {
         ...state,
         staff: nextStaff,
-        adminUsers: state.adminUsers,
-        // Kartu ikut dibuang agar tabel employee_card tidak menyimpan baris
-        // untuk pegawai yang sudah tidak ada di source data.
-        employeeCards: state.employeeCards.filter((c) => c.employee_id !== staffId),
-        // Akun login ikut dibuang: tidak boleh ada akun yang menunjuk pegawai
-        // yang sudah dihapus.
-        userAccounts: (state.userAccounts || []).filter(
-          (a) => a.pegawaiId !== staffId && a.niy !== niyToDelete,
-        ),
+        adminUsers: nextAdminUsersAfterStaffDel,
+        employeeCards: nextCardsAfterStaffDel,
+        userAccounts: nextUserAccountsAfterStaffDel,
       };
     case 'UPDATE_UNIT': {
       let updatedUnit = null
@@ -1815,12 +1870,44 @@ function reducerDasar(state, action) {
     }
     case 'DELETE_UNIT': {
       const nextUnits = state.units.filter((u) => u.id !== action.payload)
+      const nextStaff = state.staff.filter((s) => s.unitId !== action.payload)
+      const removedStaffIds = new Set(state.staff.filter((s) => s.unitId === action.payload).map((s) => s.id))
+      const nextAdminUsers = (state.adminUsers || []).filter((u) => u.unitId !== action.payload)
+      const nextUserAccounts = (state.userAccounts || []).filter((a) => a.unitId !== action.payload && !removedStaffIds.has(a.pegawaiId))
+      const nextCards = (state.employeeCards || []).filter((c) => !removedStaffIds.has(c.employee_id))
       writePersistedItem(PERSISTED_UNITS_KEY, nextUnits)
+      writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+      writePersistedItem(PERSISTED_ADMIN_USERS_KEY, nextAdminUsers)
+      writePersistedItem(PERSISTED_USER_ACCOUNTS_KEY, nextUserAccounts)
+      writePersistedItem(PERSISTED_EMPLOYEE_CARDS_KEY, nextCards)
       void deleteUnitFromSupabase(action.payload)
       return {
         ...state,
         units: nextUnits,
-        staff: state.staff.filter((s) => s.unitId !== action.payload),
+        staff: nextStaff,
+        adminUsers: nextAdminUsers,
+        userAccounts: nextUserAccounts,
+        employeeCards: nextCards,
+      }
+    }
+    case 'RESET_FACE': {
+      const role = selectCurrentUserRole(state)
+      if (state.currentUser && ![ROLE_SUPERADMIN, ROLE_ADMIN_UNIT].includes(role)) return state
+      const targetId = action.payload?.staffId ?? action.payload?.id ?? action.payload
+      const targetStaff = state.staff.find((s) => s.id === targetId || (action.payload?.niy && s.niy === action.payload.niy))
+      if (!targetStaff) return state
+      const updatedStaff = {
+        ...targetStaff,
+        faceDescriptor: null,
+        faceDescriptors: [],
+        faceRegisteredAt: null,
+        facePhoto: null,
+      }
+      const nextStaff = state.staff.map((s) => (s.id === targetStaff.id ? updatedStaff : s))
+      writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+      return {
+        ...state,
+        staff: nextStaff,
       }
     }
     case 'REGISTER_FACE': {
@@ -1847,7 +1934,10 @@ function reducerDasar(state, action) {
     case 'UPDATE_ATTENDANCE':
       // Tulis-langsung ke sumber data (staff); attendance adalah turunan.
       const staffForUpdate = state.staff.find(s => s.id === action.payload.id)
-      const hasilUpdate = calculateAttendanceStatus(new Date(), action.payload.masuk ?? staffForUpdate?.masuk ?? null)
+      const hasilUpdate = calculateAttendanceStatus(new Date(), action.payload.masuk ?? staffForUpdate?.masuk ?? null, {
+        unitId: staffForUpdate?.unitId,
+        settings: state.settings,
+      })
       const historyEntryUpdate = staffForUpdate ? {
         id: Date.now(),
         date: hasilUpdate.tanggal,
@@ -1865,37 +1955,41 @@ function reducerDasar(state, action) {
         lateMinutes: hasilUpdate.lateMinutes,
         status: hasilUpdate.status,
       } : null
+      const nextStaffUpdateAtt = state.staff.map((s) =>
+        s.id === action.payload.id
+          ? {
+              ...s,
+              ...(action.payload.masuk !== undefined ? { masuk: action.payload.masuk } : {}),
+              ...(action.payload.method !== undefined ? { method: action.payload.method } : {}),
+              ...(action.payload.masuk !== undefined ? { lateMinutes: hasilUpdate.lateMinutes } : {}),
+            }
+          : s,
+      )
+      writePersistedItem(PERSISTED_STAFF_KEY, nextStaffUpdateAtt)
       return {
         ...state,
-        staff: state.staff.map((s) =>
-          s.id === action.payload.id
-            ? {
-                ...s,
-                ...(action.payload.masuk !== undefined ? { masuk: action.payload.masuk } : {}),
-                ...(action.payload.method !== undefined ? { method: action.payload.method } : {}),
-                // lateMinutes tidak pernah dikirim manual: nilainya selalu hasil
-                // calculateAttendanceStatus() untuk tanggal yang sama.
-                ...(action.payload.masuk !== undefined ? { lateMinutes: hasilUpdate.lateMinutes } : {}),
-              }
-            : s,
-        ),
+        staff: nextStaffUpdateAtt,
         logs: [
           {
             id: Date.now(),
             time: new Date().toLocaleString('id-ID', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             actor: 'Sistem Presensi',
             role: 'Sistem',
+            unit: state.units.find(u => u.id === staffForUpdate?.unitId)?.nama || 'Unit',
             action: 'Presensi',
-            target: `Pegawai • ${state.staff.find(s => s.id === action.payload.id)?.name || 'N/A'}`,
+            target: `Pegawai • ${staffForUpdate?.name || 'N/A'}`,
             desc: `Presensi ${action.payload.method || 'manual'} ${action.payload.masuk ? `pukul ${action.payload.masuk} WIB` : ''}${hasilUpdate.lateMinutes ? ` (terlambat ${hasilUpdate.lateMinutes} menit)` : ''}`,
           },
           ...state.logs,
-        ],
+        ].slice(0, 500),
         attendanceHistory: upsertAttendanceRow(state.attendanceHistory, historyEntryUpdate),
       }
     case 'ADD_ATTENDANCE':
       // Presensi baru = pegawai baru pada sumber data staff.
-      const hasilAdd = calculateAttendanceStatus(new Date(), action.payload.masuk ?? null)
+      const hasilAdd = calculateAttendanceStatus(new Date(), action.payload.masuk ?? null, {
+        unitId: action.payload.unitId,
+        settings: state.settings,
+      })
       const historyEntryAdd = {
         id: Date.now(),
         date: hasilAdd.tanggal,
@@ -2071,8 +2165,14 @@ logs: [
         attendanceHistory: nextHistory,
       }
     }
-    case 'ADD_LOG':
-      return { ...state, logs: [action.payload, ...state.logs] }
+    case 'ADD_LOG': {
+      const logEntry = action.payload
+      if (!logEntry) return state
+      const nextLogs = [logEntry, ...(state.logs || [])].slice(0, 500)
+      writePersistedItem(PERSISTED_LOGS_KEY, nextLogs)
+      void syncActivityLogToSupabase(logEntry)
+      return { ...state, logs: nextLogs }
+    }
     case 'ADD_ADMIN_USER': {
       // Role dinormalkan di lapis reducer: "Staff", "Pegawai", atau
       // "Guru/Pegawai" semuanya berarti GURU_PEGAWAI, sehingga akun yang baru
@@ -2136,14 +2236,17 @@ logs: [
       }
     }
     case 'RESET_STAFF_PASSWORD': {
+      if (state.currentUser && selectCurrentUserRole(state) !== ROLE_SUPERADMIN) return state
       const { staffId, niy, password, mustChangePassword } = action.payload || {}
       const targetStaff = state.staff.find((s) => (staffId && s.id === staffId) || (niy && s.niy === niy))
       const targetNiy = niy || targetStaff?.niy
       const targetId = staffId || targetStaff?.id
       const newPassword = password !== undefined ? password : targetStaff?.niy
-      const newMustChange = mustChangePassword !== undefined ? Boolean(mustChangePassword) : false
+      const newMustChange = mustChangePassword !== undefined ? Boolean(mustChangePassword) : true
 
       if (!targetNiy && !targetId) return state
+      const minLen = selectMinPasswordLength(state)
+      if (password !== undefined && String(newPassword).length < minLen) return state
 
       const nextUserAccounts = (state.userAccounts || []).map((a) =>
         (targetId && a.pegawaiId === targetId) || (targetNiy && a.niy === targetNiy)
@@ -2169,10 +2272,15 @@ logs: [
       }
     }
     case 'DELETE_ADMIN_USER': {
-      const nextAdminUsers = state.adminUsers.filter((u) => u.id !== action.payload)
-      const nextStaff = syncStaffFromAdminUser(state.staff, { id: action.payload }, 'delete')
+      const removedAdmin = (state.adminUsers || []).find((u) => u.id === action.payload)
+      const nextAdminUsers = (state.adminUsers || []).filter((u) => u.id !== action.payload)
+      const nextStaff = syncStaffFromAdminUser(
+        state.staff,
+        removedAdmin ? { id: removedAdmin.id, niy: removedAdmin.niy, role: removedAdmin.role } : { id: action.payload },
+        'delete',
+      )
       const nextUserAccounts = (state.userAccounts || []).filter(
-        (a) => a.id !== `USR-${action.payload}` && !(a.niy && a.niy === state.adminUsers.find((u) => u.id === action.payload)?.niy),
+        (a) => a.id !== `USR-${action.payload}` && !(removedAdmin?.niy && a.niy === removedAdmin.niy),
       )
       writePersistedItem(PERSISTED_ADMIN_USERS_KEY, nextAdminUsers)
       writePersistedItem(PERSISTED_USER_ACCOUNTS_KEY, nextUserAccounts)
@@ -2252,6 +2360,7 @@ logs: [
     case 'HYDRATE_SETTINGS_REMOTE': {
       const patch = action.payload
       if (!patch || typeof patch !== 'object') return state
+      const { permissionMatrix: remoteMatrix, ...settingsPatch } = patch
       const baseSign = state.settings?.penandatangan || {}
       const patchSign = patch.penandatangan && typeof patch.penandatangan === 'object' ? patch.penandatangan : null
       const hasPatchSignKeys = patchSign && Object.keys(patchSign).length > 0
@@ -2284,26 +2393,94 @@ logs: [
         : baseSign
       const nextSettings = normalizeBrandSettings({
         ...state.settings,
-        ...patch,
+        ...settingsPatch,
         penandatangan: mergedPenandatangan,
         logoPerUnit: {
           ...(state.settings?.logoPerUnit || {}),
-          ...(patch.logoPerUnit || {}),
+          ...(settingsPatch.logoPerUnit || {}),
         },
         presensi: {
           ...(state.settings?.presensi || {}),
-          ...(patch.presensi || {}),
+          ...(settingsPatch.presensi || {}),
           radiusGeofencePerUnit: {
             ...(state.settings?.presensi?.radiusGeofencePerUnit || {}),
-            ...(patch.presensi?.radiusGeofencePerUnit || {}),
+            ...(settingsPatch.presensi?.radiusGeofencePerUnit || {}),
           },
         },
       })
       writePersistedItem(PERSISTED_SETTINGS_KEY, nextSettings)
+      if (remoteMatrix && typeof remoteMatrix === 'object') {
+        writePersistedItem(PERSISTED_PERMISSIONS_KEY, remoteMatrix)
+      }
       return {
         ...state,
         settings: nextSettings,
+        ...(remoteMatrix && typeof remoteMatrix === 'object' ? { permissionMatrix: remoteMatrix } : {}),
       }
+    }
+    case 'HYDRATE_STAFF_REMOTE': {
+      const remoteRows = Array.isArray(action.payload) ? action.payload : []
+      if (!remoteRows.length) return state
+      const byNiy = new Map(remoteRows.map((r) => [String(r.niy || '').trim(), r]))
+      const mergedStaff = (state.staff || []).map((existing) => {
+        const remote = byNiy.get(String(existing.niy || '').trim())
+        if (!remote) return existing
+        return {
+          ...existing,
+          ...remote,
+          foto: remote.foto || (String(existing.foto || '').startsWith('data:') ? existing.foto : ''),
+        }
+      })
+      writePersistedItem(PERSISTED_STAFF_KEY, mergedStaff)
+      return { ...state, staff: mergedStaff }
+    }
+    case 'ADD_HOLIDAY': {
+      const h = action.payload || {}
+      const dateStr = String(h.date || '').slice(0, 10)
+      if (!dateStr || !String(h.name || '').trim()) return state
+      const entry = {
+        id: h.id || `hol-${dateStr}`,
+        date: dateStr,
+        name: String(h.name).trim(),
+        description: String(h.description || '').trim(),
+        isNational: h.isNational !== false,
+      }
+      const next = [...(state.holidays || []).filter((x) => x.date !== dateStr), entry].sort((a, b) => a.date.localeCompare(b.date))
+      writePersistedItem(PERSISTED_HOLIDAYS_KEY, next)
+      void syncHolidayToSupabase(entry)
+      return { ...state, holidays: next }
+    }
+    case 'UPDATE_HOLIDAY': {
+      const h = action.payload || {}
+      const oldDate = String(h.originalDate || h.date || '').slice(0, 10)
+      const dateStr = String(h.date || '').slice(0, 10)
+      if (!dateStr || !String(h.name || '').trim()) return state
+      const entry = {
+        id: h.id || `hol-${dateStr}`,
+        date: dateStr,
+        name: String(h.name).trim(),
+        description: String(h.description || '').trim(),
+        isNational: h.isNational !== false,
+      }
+      const next = [...(state.holidays || []).filter((x) => x.date !== oldDate && x.date !== dateStr), entry].sort((a, b) => a.date.localeCompare(b.date))
+      writePersistedItem(PERSISTED_HOLIDAYS_KEY, next)
+      if (oldDate && oldDate !== dateStr) void deleteHolidayFromSupabase(oldDate)
+      void syncHolidayToSupabase(entry)
+      return { ...state, holidays: next }
+    }
+    case 'DELETE_HOLIDAY': {
+      const dateStr = String(action.payload?.date || action.payload || '').slice(0, 10)
+      if (!dateStr) return state
+      const next = (state.holidays || []).filter((x) => x.date !== dateStr)
+      writePersistedItem(PERSISTED_HOLIDAYS_KEY, next)
+      void deleteHolidayFromSupabase(dateStr)
+      return { ...state, holidays: next }
+    }
+    case 'HYDRATE_HOLIDAYS_REMOTE': {
+      const remote = Array.isArray(action.payload) ? action.payload : null
+      if (!remote || remote.length === 0) return state
+      writePersistedItem(PERSISTED_HOLIDAYS_KEY, remote)
+      return { ...state, holidays: remote }
     }
     case 'SYNC_STORAGE_UNITS':
       return { ...state, units: action.payload }
@@ -2350,14 +2527,13 @@ logs: [
       const ids = new Set(action.payload.employeeIds || [])
       if (ids.size === 0) return state
       const at = action.payload.at || new Date().toISOString()
-      return {
-        ...state,
-        employeeCards: state.employeeCards.map((c) =>
-          ids.has(c.employee_id)
-            ? { ...c, printed_count: (c.printed_count || 0) + 1, last_printed_at: at }
-            : c,
-        ),
-      }
+      const nextCards = state.employeeCards.map((c) =>
+        ids.has(c.employee_id)
+          ? { ...c, printed_count: (c.printed_count || 0) + 1, last_printed_at: at }
+          : c,
+      )
+      writePersistedItem(PERSISTED_EMPLOYEE_CARDS_KEY, nextCards)
+      return { ...state, employeeCards: nextCards }
     }
     // Masa berlaku kartu untuk sekumpulan pegawai terpilih.
     case 'SET_CARD_VALIDITY': {
@@ -2365,15 +2541,18 @@ logs: [
       if (ids.size === 0) return state
       const issued = action.payload.issuedDate || todayISO()
       const expired = action.payload.expiredDate || addYears(issued, action.payload.validityYears || DEFAULT_VALIDITY_YEARS)
-      return {
-        ...state,
-        employeeCards: state.employeeCards.map((c) =>
-          ids.has(c.employee_id) ? { ...c, issued_date: issued, expired_date: expired } : c,
-        ),
-      }
+      const nextCards = state.employeeCards.map((c) =>
+        ids.has(c.employee_id) ? { ...c, issued_date: issued, expired_date: expired } : c,
+      )
+      writePersistedItem(PERSISTED_EMPLOYEE_CARDS_KEY, nextCards)
+      return { ...state, employeeCards: nextCards }
     }
-    case 'UPDATE_PERMISSIONS':
-      return { ...state, permissionMatrix: action.payload || PERMISSION_MATRIX }
+    case 'UPDATE_PERMISSIONS': {
+      const nextMatrix = action.payload || PERMISSION_MATRIX
+      writePersistedItem(PERSISTED_PERMISSIONS_KEY, nextMatrix)
+      void syncPermissionMatrixToSupabase(nextMatrix)
+      return { ...state, permissionMatrix: nextMatrix }
+    }
     case 'SET_CURRENT_USER': {
       // Ganti akun = unit ikut akun baru, bukan sisa pilihan sebelumnya.
       return {
@@ -4190,10 +4369,13 @@ export function SimPresProvider({ children }) {
           localUnits: unitsRef.current,
         })
       }
+      await flushPendingCoreSyncQueue()
       if (cancelled) return
-      const [remoteSettings, remoteUnits] = await Promise.all([
+      const [remoteSettings, remoteUnits, remoteStaff, remoteHolidays] = await Promise.all([
         fetchGlobalSettingsFromSupabase(),
         fetchUnitsFromSupabase(),
+        fetchStaffFromSupabase(),
+        fetchHolidaysFromSupabase(),
       ])
       if (cancelled) return
       if (remoteSettings) {
@@ -4201,6 +4383,12 @@ export function SimPresProvider({ children }) {
       }
       if (Array.isArray(remoteUnits) && remoteUnits.length > 0) {
         dispatch({ type: 'HYDRATE_UNITS_REMOTE', payload: remoteUnits })
+      }
+      if (Array.isArray(remoteStaff) && remoteStaff.length > 0) {
+        dispatch({ type: 'HYDRATE_STAFF_REMOTE', payload: remoteStaff })
+      }
+      if (Array.isArray(remoteHolidays) && remoteHolidays.length > 0) {
+        dispatch({ type: 'HYDRATE_HOLIDAYS_REMOTE', payload: remoteHolidays })
       }
     }
 
@@ -5222,13 +5410,13 @@ export function selectRekapTableData(state, unitId = null, period = 'Bulanan', t
       stMasukType = status.terlambat ? 'late' : 'good'
       stPulang = s.pulang ? calculateCheckoutStatus(tanggal, s.pulang).label : 'Belum absen'
       stPulangType = 'good'
-      ket = s.unitId === 'smp' ? 'Tugas Pengawas Ujian' : s.unitId === 'sd' ? (s.id === 2 ? 'Dispensasi Rapat Gugus' : s.id === 3 ? 'Lupa tap pulang / verifikasi TU' : 'Guru Kelas Reguler') : s.unitId === 'sma' ? (s.id === 6 ? 'Cuti Alasan Penting (Lampiran SK)' : 'Guru Kelas Reguler') : s.unitId === 'tk' ? 'Izin dinas di luar jam kerja' : 'Surat Sakit Dokter RS Radja'
+      ket = status.terlambat ? `Terlambat ${status.lateMinutes} menit (${s.method || 'Presensi'})` : (s.method || 'Hadir tepat waktu')
     } else if (s.status === 'Nonaktif') {
-      stMasuk = 'Izin'
+      stMasuk = 'Nonaktif'
       stMasukType = 'leave'
-      stPulang = 'Izin'
+      stPulang = 'Nonaktif'
       stPulangType = 'leave'
-      ket = 'Cuti Alasan Penting (Lampiran SK)'
+      ket = 'Pegawai nonaktif'
     }
     const unitName = unit ? unit.nama : '-'
     const roleLabel = s.role
@@ -5904,10 +6092,14 @@ export function selectMonitoringActivity(state, tanggal = new Date()) {
 
     // Geofence
     const isOutsideRadius = s.outsideRadius === true
-    const distance = 20 + (s.id % 30) // simulasi jarak
+    const rawDist = Number(s.distanceMeters ?? s.distance)
+    const hasDist = Number.isFinite(rawDist) && rawDist >= 0
+    const distLabel = hasDist ? ` (${Math.round(rawDist)}m)` : ''
     const geofenceLabel = isOutsideRadius
-      ? `Di Luar Radius (${distance}m)`
-      : `Dalam Radius (${distance}m)`
+      ? `Di Luar Radius${distLabel}`
+      : s.masuk
+        ? `Dalam Radius${distLabel}`
+        : 'Menunggu lokasi'
     const geofenceColor = isOutsideRadius ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'
     const geofenceIcon = isOutsideRadius ? 'gps_off' : 'gps_fixed'
 
@@ -6073,7 +6265,11 @@ export function selectPresensiRules(state, unitId, tanggal = getTrustedNowOrFall
   const presensi = state.settings?.presensi || {}
   const unit = selectUnitById(state, unitId)
   const radius = getUnitEffectiveRadius(unit, state.settings)
-  const jamKerja = jamKerjaRules(tanggal, unitId, state.settings)
+  const settingsWithHolidays = {
+    ...(state.settings || {}),
+    holidays: state.holidays || state.settings?.holidays || [],
+  }
+  const jamKerja = jamKerjaRules(tanggal, unitId, settingsWithHolidays)
   return {
     ...jamKerja,
     jamMasuk: jamKerja.jamMasuk,
@@ -6393,12 +6589,12 @@ export function selectApprovalsByUnit(state, unitId) {
  * Build entri riwayat presensi dari approval yang disetujui, sesuai format
  * attendanceHistory agar Rekap dan Ranking langsung terbaca.
  */
-export function buildAttendanceHistoryEntryFromApproval(approval, staff) {
+export function buildAttendanceHistoryEntryFromApproval(approval, staff, settings = null) {
   const tanggal = approval.tanggal
   const jamMasuk = approval.jam_masuk || null
   const jamPulang = approval.jam_pulang || null
-  const rules = jamKerjaRules(new Date(tanggal), staff?.unitId, approval.settings)
-  const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk)
+  const rules = jamKerjaRules(new Date(tanggal), staff?.unitId || approval.unit_id, settings || approval.settings)
+  const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk, { jamPulang, rules })
   return {
     id: `approval-${approval.id}`,
     staffId: staff ? staff.id : approval.staff_id,
@@ -6427,15 +6623,12 @@ export function buildAttendanceHistoryEntryFromApproval(approval, staff) {
  * Build entri riwayat presensi dari hasil edit presensi (pada tabel attendance).
  * Cocokkan format history agar Rekap/Ranking tidak beda.
  */
-export function buildAttendanceHistoryEntryFromEdit(record, staff) {
+export function buildAttendanceHistoryEntryFromEdit(record, staff, settings = null) {
   const tanggal = record.tanggal
   const jamMasuk = record.jam_masuk || null
   const jamPulang = record.jam_pulang || null
-  const rules = jamKerjaRules(new Date(tanggal), staff?.unitId, record.settings)
-  const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk, {
-    jamPulang,
-    lateMinutes: record.late_minutes != null ? record.late_minutes : hasil.lateMinutes,
-  })
+  const rules = jamKerjaRules(new Date(tanggal), staff?.unitId || record.unit_id, settings || record.settings)
+  const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk, { jamPulang, rules })
   return {
     id: `edit-${record.id || record.staff_id}-${tanggal}`,
     staffId: staff ? staff.id : record.staff_id,

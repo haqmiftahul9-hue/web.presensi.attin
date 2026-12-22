@@ -1,5 +1,5 @@
 import { useState } from 'react'
-
+import { useSimPres, selectMinPasswordLength } from '../store/simPresStore.jsx'
 import { secureRandomInt } from '../utils/secureRandom.js'
 
 function generateRandomPassword() {
@@ -12,6 +12,8 @@ function generateRandomPassword() {
 }
 
 function ResetStaffPasswordModal({ staff, onClose, onConfirm }) {
+  const { state } = useSimPres()
+  const minLength = selectMinPasswordLength(state)
   const [passwordMode, setPasswordMode] = useState('default') // 'default' | 'custom'
   const [customPassword, setCustomPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -41,8 +43,8 @@ function ResetStaffPasswordModal({ staff, onClose, onConfirm }) {
         setError('Kata sandi baru tidak boleh kosong.')
         return
       }
-      if (customPassword.trim().length < 6) {
-        setError('Kata sandi minimal 6 karakter.')
+      if (customPassword.trim().length < minLength) {
+        setError(`Kata sandi minimal ${minLength} karakter.`)
         return
       }
     }

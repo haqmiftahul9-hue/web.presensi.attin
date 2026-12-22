@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import toast from 'react-hot-toast'
 import * as XLSX from 'xlsx'
 import DocumentPreviewPanel from '../../components/DocumentPreviewPanel.jsx'
@@ -78,7 +79,7 @@ function KehadiranSiswaPage() {
     hasPermission(state, currentRole, 'kesiswaanKehadiran', 'add')
   const canInputUnitAttendance = !isPrincipal && canManageAttendance
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const today = useMemo(() => todayWibISO(), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
   const [activeTab, setActiveTab] = useState(() => (currentRole === ROLE_KEPALA_SEKOLAH ? 'monitor' : 'recap')) // 'monitor' | 'recap' | 'logs' | 'input'

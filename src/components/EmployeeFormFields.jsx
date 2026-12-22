@@ -84,11 +84,9 @@ function EmployeeFormFields({ form, setForm, errors }) {
                       <input
                         className={`${INPUT_CLASS} ${err ? ERROR_INPUT_CLASS : ''}`}
                         id={`emp-${col.key}`}
-                        type={col.type === 'date' ? 'text' : col.type}
+                        type={col.type === 'date' ? 'date' : col.type}
                         placeholder={
-                          col.type === 'date'
-                            ? 'YYYY-MM-DD'
-                            : col.key === 'role'
+                          col.key === 'role'
                             ? 'Ketik nama jabatan'
                             : col.label
                         }

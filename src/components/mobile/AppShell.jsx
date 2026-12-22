@@ -76,14 +76,13 @@ export function GlassTopBar({ staff }) {
       <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
         <ThemeToggle size="sm" />
         <AppearanceSettings size="sm" />
-        <button
-          type="button"
-          aria-label="Notifikasi"
+        <NavLink
+          to="/mobile/riwayat"
+          aria-label="Riwayat & Notifikasi"
           className="sp-press w-9 h-9 rounded-full flex items-center justify-center bg-[var(--sp-surface)] dark:bg-card border border-[var(--sp-min-line)] text-sp-ink dark:text-slate-100 relative transition-colors"
         >
           <Icon name="notifications" className="text-[18px]" />
-          <span className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full bg-[var(--sp-min-navy)] dark:bg-primary ring-2 ring-[var(--sp-surface)] dark:ring-card" />
-        </button>
+        </NavLink>
         <NavLink
           to="/mobile/profil"
           aria-label="Profil saya"

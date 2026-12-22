@@ -214,7 +214,6 @@ function buildBlokTandaTanganHtml(baris, tanggalCetak) {
 }
 
 function exportPresensiToExcel(data, unitLabel, periode, yayasanInfo = null, signatory = null, options = {}) {
-  console.log('[exportPresensiToExcel] Starting export', { dataLength: data?.length, unitLabel, periode, options })
   if (!data || !data.length) {
     console.error('[exportPresensiToExcel] No data provided')
     return
@@ -605,10 +604,8 @@ function exportPresensiToExcel(data, unitLabel, periode, yayasanInfo = null, sig
     }
 
     const fileName = `Rekap_Presensi_${unitLabel}_${periodLabel}.xlsx`
-    console.log('[exportPresensiToExcel] Writing file:', fileName)
     const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
     downloadBlob(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName)
-    console.log('[exportPresensiToExcel] File write completed')
   } catch (e) {
     console.error('[exportPresensiToExcel] Error:', e)
     throw e
@@ -616,7 +613,6 @@ function exportPresensiToExcel(data, unitLabel, periode, yayasanInfo = null, sig
 }
 
 function exportCutiToExcel(data, unitLabel, periode, yayasanInfo = null, signatory = null, options = {}) {
-  console.log('[exportCutiToExcel] Starting export', { dataLength: data?.length, unitLabel, periode })
   if (!data || !data.length) {
     console.error('[exportCutiToExcel] No data provided')
     return
@@ -711,10 +707,8 @@ function exportCutiToExcel(data, unitLabel, periode, yayasanInfo = null, signato
     XLSX.utils.book_append_sheet(wb, ws, 'Rekap Cuti Izin')
     
     const fileName = `Rekap_Cuti_Izin_${unitLabel}_${periodLabel}.xlsx`
-    console.log('[exportCutiToExcel] Writing file:', fileName)
     const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
     downloadBlob(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName)
-    console.log('[exportCutiToExcel] File write completed')
   } catch (e) {
     console.error('[exportCutiToExcel] Error:', e)
     throw e
@@ -1376,7 +1370,7 @@ function DetailModal({ employee, isOpen, onClose, state }) {
                   </thead>
                   <tbody className="divide-y divide-border/60">
                     {staffAttendance.slice().reverse().slice(0, 10).map((a) => {
-                      const presensi = calculateAttendanceStatus(a.tanggal, a.masuk)
+                      const presensi = calculateAttendanceStatus(a.tanggal, a.masuk, { unitId: employee.unitId, settings: { ...(state.settings || {}), holidays: state.holidays || [] } })
                       return (
                         <tr key={a.id} className="hover:bg-muted/40 transition-colors">
                           <td className="py-2.5 px-3 text-muted-foreground">{a.tanggal || presensi.tanggal || '-'}</td>
@@ -2045,8 +2039,8 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
         periode: periodLabel,
         periodType: period,
         totalHariKerja: effHariKerja,
-        hari: sAtt.hari || jamKerjaRules().hari,
-        jamKerja: sAtt.jamKerja || jamKerjaRules().jamKerja,
+        hari: sAtt.hari || jamKerjaRules(sAtt.tanggal || periodeInfo.start || undefined, s.unitId, { ...(state.settings || {}), holidays: state.holidays || [] }).hari,
+        jamKerja: sAtt.jamKerja || jamKerjaRules(sAtt.tanggal || periodeInfo.start || undefined, s.unitId, { ...(state.settings || {}), holidays: state.holidays || [] }).jamKerja,
         jamMasuk: jamMasukToday,
         jamPulang: jamPulangToday,
         statusPresensi: statusPresensiToday,

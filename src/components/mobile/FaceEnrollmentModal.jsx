@@ -612,7 +612,16 @@ export function FaceEnrollmentModal({
               <span className="font-body-md text-status-danger-text font-semibold">{modelError}</span>
               <button
                 type="button"
-                onClick={() => setModelLoading(true)}
+                onClick={() => {
+                  setModelError(null)
+                  setModelLoading(true)
+                  loadFaceApiModels((msg) => setLoadingText(msg))
+                    .then(() => setModelLoading(false))
+                    .catch((err) => {
+                      setModelLoading(false)
+                      setModelError(err?.message || 'Gagal memuat model deteksi wajah')
+                    })
+                }}
                 className="sp-btn px-4 py-2 bg-primary text-white font-label-md text-sm rounded-xl mt-2 cursor-pointer"
               >
                 Coba Lagi

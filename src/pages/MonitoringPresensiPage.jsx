@@ -1,12 +1,17 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import toast from 'react-hot-toast'
 import { motion } from 'framer-motion'
 import { useSimPres, selectSearchTerm } from '../store/simPresStore.jsx'
+import { addAnnouncement } from '../services/announcementService.js'
 import { selectJumlahHadir, selectJumlahTerlambat, selectTotalPegawai, selectUnitSummary, selectFilterTabCounts, selectMonitoringActivity, selectBelumPresensi, selectHadirHariIni, selectCanSwitchUnit, selectActiveUnitId, selectUnitOptionsById, ALL_UNITS } from '../store/simPresStore.jsx'
 import { daftarJamKerja, jamKerjaRules } from '../data/jamKerja.js'
 import { AnimatedNumber, SP_SPRING_TAB } from '../components/ui/motion-primitives.jsx'
 
 function MonitoringPresensiPage() {
   const { state, dispatch } = useSimPres()
+  const navigate = useNavigate()
+  const [sendingReminder, setSendingReminder] = useState(false)
   const [activeFilter, setActiveFilter] = useState('semua')
   const searchTerm = selectSearchTerm(state)
   const [autoRefresh, setAutoRefresh] = useState('15s')
@@ -429,7 +434,7 @@ function MonitoringPresensiPage() {
                   Menampilkan <strong className="font-semibold text-foreground">{filteredActivity.length}</strong> dari <strong className="font-semibold text-foreground">{selectJumlahHadir(state)}</strong> presensi
                 </span>
                 <button
-                  onClick={() => alert('Membuka Rekap Log Lengkap...')}
+                  onClick={() => navigate('/rekap-dan-laporan')}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-card hover:bg-accent rounded-lg text-foreground font-medium text-xs border border-input transition-colors cursor-pointer"
                   type="button"
                 >
@@ -525,12 +530,29 @@ function MonitoringPresensiPage() {
                 Masih ada <strong className="text-sidebar-foreground font-semibold">{belum}</strong> pegawai belum presensi. Kirim notifikasi dorongan instan via WhatsApp gateway yayasan.
               </p>
               <button
-                onClick={() => alert(`Mengirim broadcast pengingat ke ${belum} Guru/Staf...`)}
-                className="w-full py-2.5 px-3 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                disabled={sendingReminder || belum === 0}
+                onClick={async () => {
+                  setSendingReminder(true)
+                  try {
+                    await addAnnouncement({
+                      title: 'Pengingat Presensi Hari Ini',
+                      body: `Mohon segera melakukan presensi kehadiran hari ini. Saat ini masih tercatat ${belum} pegawai belum presensi.`,
+                      author: state.currentUser?.name || 'Admin Presensi',
+                      target: selectedUnit === ALL_UNITS ? 'all' : 'unit',
+                      targetUnit: selectedUnit === ALL_UNITS ? null : selectedUnit,
+                    })
+                    toast.success(`Pengumuman pengingat terkirim ke dashboard mobile (${belum} pegawai belum presensi).`)
+                  } catch (err) {
+                    toast.error(`Gagal mengirim pengingat: ${err?.message || 'terjadi kesalahan'}`)
+                  } finally {
+                    setSendingReminder(false)
+                  }
+                }}
+                className="w-full py-2.5 px-3 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
                 type="button"
               >
                 <span className="material-symbols-outlined text-[16px]">send</span>
-                <span>Broadcast Pengingat ({belum} Pegawai)</span>
+                <span>{sendingReminder ? 'Mengirim...' : `Kirim Pengingat (${belum} Pegawai)`}</span>
               </button>
             </div>
           </div>

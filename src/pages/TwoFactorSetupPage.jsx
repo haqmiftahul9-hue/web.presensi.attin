@@ -4,6 +4,7 @@ import { toast } from 'react-hot-toast'
 import { secureRandomString } from '../utils/secureRandom.js'
 import { verifyTotpCode, hashBackupCode } from '../utils/totp.js'
 import { supabase } from '../lib/supabaseClient.js'
+import QRCodeSvg from '../components/cards/QRCodeSvg.jsx'
 
 const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
 const BACKUP_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -24,7 +25,8 @@ function TwoFactorSetupPage() {
   const generate2FA = async () => {
     setIsLoading(true)
     try {
-      const token = state.session?.access_token || localStorage.getItem('simpres.token') || ''
+      const sessionToken = supabase ? (await supabase.auth.getSession())?.data?.session?.access_token : ''
+      const token = sessionToken || state.session?.access_token || ''
       const userId = state.currentUser?.id || 0
 
       // Generate secret (simplified - in production use speakeasy)
@@ -139,9 +141,12 @@ function TwoFactorSetupPage() {
             <div>
               <h3 className="text-sm font-bold text-foreground mb-2">Scan QR Code dengan Aplikasi Authenticator</h3>
               <div className="bg-muted/40 p-4 rounded-lg border border-border">
-                {/* QR code akan di-render dengan library atau placeholder */}
-                <div className="flex items-center justify-center p-4 bg-white text-slate-700 border-2 border-dashed border-border rounded-lg text-sm">
-                  [QR Code: {qrUrl}]
+                <div className="flex items-center justify-center p-4 bg-white border border-border rounded-lg">
+                  {qrCode ? (
+                    <QRCodeSvg value={qrCode} className="w-44 h-44 text-[#111827]" title="QR Code Two-Factor Authentication" />
+                  ) : (
+                    <span className="text-xs text-slate-500">Menyiapkan QR Code...</span>
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-2">
                   Atau masukkan secret key secara manual ke aplikasi authenticator Anda.

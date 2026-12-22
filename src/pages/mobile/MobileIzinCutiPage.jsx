@@ -276,7 +276,7 @@ export function FormPengajuan({
               ref={inputLampiran}
               id="izin-lampiran"
               type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
               onChange={onUbahBerkas}
               className="w-full text-[12px] text-slate-600 dark:text-slate-300 file:mr-3 file:rounded-full file:border file:border-[var(--sp-min-line)] file:bg-[var(--sp-min-muted)] file:px-3.5 file:py-2 file:font-label-md file:text-[12px] file:font-semibold file:text-sp-ink dark:file:text-white"
             />
@@ -555,6 +555,23 @@ function MobileIzinCutiPage() {
         ? `Pengajuan ${pengajuan.jenis} terkirim dan diteruskan langsung ke Superadmin Yayasan.`
         : `Pengajuan ${pengajuan.jenis} terkirim dan menunggu persetujuan Kepala Sekolah unit Anda.`,
     )
+  }
+
+  function handleBatalkanPengajuan(item) {
+    if (!item || !isLeavePending(item.status)) return
+    if (!window.confirm(`Batalkan pengajuan ${item.jenis} (${item.periode})?`)) return
+    dispatch({ type: 'DELETE_LEAVE', payload: { id: item.id } })
+    addActivityLog(
+      dispatch,
+      state,
+      'Cabut',
+      `Cuti/Izin • ${staff.name}`,
+      `${getEmployeeGreeting(staff, { unit })} membatalkan pengajuan ${item.jenis} (${item.periode})`,
+      null,
+      null,
+      staff.unitId,
+    )
+    setPesan(`Pengajuan ${item.jenis} (${item.periode}) berhasil dibatalkan.`)
   }
 
   return (
@@ -932,6 +949,18 @@ function MobileIzinCutiPage() {
                           <span>{isSakit(item.jenis) ? 'Lihat Surat Dokter' : 'Lihat Surat'}</span>
                         </span>
                       </button>
+                    )}
+                    {isLeavePending(item.status) && (
+                      <div className="pt-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleBatalkanPengajuan(item)}
+                          className="sp-press px-3 py-1.5 rounded-full bg-status-danger-soft text-status-danger-text border border-status-danger-border font-label-sm text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Icon name="delete_outline" className="text-[14px]" />
+                          <span>Batalkan Pengajuan</span>
+                        </button>
+                      </div>
                     )}
                     </motion.li>
                   )

@@ -5,7 +5,8 @@ import {
   useSimPresOptional, selectSelfStaff, addActivityLog,
   selectCurrentUserRole, ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
-import { jamMenitDariDate, isoHariIni } from '../../data/presensiMobile.js'
+import { todayWibISO, currentTimeWib } from '../../utils/dateWib.js'
+import { attendanceApprovalService } from '../../services/attendanceApprovalService.js'
 import { buildPengajuan } from '../../data/jenisIzinCuti.js'
 import { jamKerjaRules, calculateAttendanceStatus } from '../../data/jamKerja.js'
 import { LoadingState } from '../../components/mobile/Feedback.jsx'
@@ -36,9 +37,9 @@ export default function MobileAdminPresensiManualPage() {
   }, [state, isSuperadmin, userUnitId])
 
   const [selectedStaffId, setSelectedStaffId] = useState('')
-  const [tanggal, setTanggal] = useState(() => new Date().toISOString().slice(0, 10))
+  const [tanggal, setTanggal] = useState(() => todayWibISO())
   const [statusKehadiran, setStatusKehadiran] = useState('Hadir')
-  const [jamMasuk, setJamMasuk] = useState(() => jamMenitDariDate(new Date()))
+  const [jamMasuk, setJamMasuk] = useState(() => currentTimeWib())
   const [jamPulang, setJamPulang] = useState('')
   const [keterangan, setKeterangan] = useState('')
   const [pesan, setPesan] = useState('')
@@ -70,9 +71,11 @@ export default function MobileAdminPresensiManualPage() {
 
     setBusy(true)
     try {
-      const hariIni = isoHariIni()
+      const hariIni = todayWibISO(Date.now(), state?.settings?.zonaWaktu || 'WIB')
       const jenisIzin = JENIS_DARI_STATUS[statusKehadiran] || null
-      const jamMasukTerpakai = jamMasuk || staff.masuk || '07:15'
+      const jamMasukTerpakai = typeof jamMasuk === 'string' && /^\d{1,2}:\d{2}/.test(jamMasuk)
+        ? jamMasuk.slice(0, 5)
+        : (staff.masuk || '07:10')
       const jamPulangTerpakai = jamPulang || staff.pulang || null
 
       if (jenisIzin) {
@@ -86,16 +89,42 @@ export default function MobileAdminPresensiManualPage() {
         })
         dispatch({
           type: 'ADD_LEAVE',
-          payload: {
-            ...pengajuan,
-            status: 'Disetujui',
-            tahapApproval: 3,
-          },
+          payload: isSuperadmin
+            ? {
+                ...pengajuan,
+                status: 'Disetujui',
+                tahapApproval: 3,
+              }
+            : pengajuan,
         })
       }
 
       const rules = jamKerjaRules(new Date(tanggal), staff.unitId, state.settings)
-      const hasil = calculateAttendanceStatus(new Date(tanggal), jenisIzin ? null : jamMasukTerpakai)
+      const hasil = calculateAttendanceStatus(new Date(tanggal), jenisIzin ? null : jamMasukTerpakai, {
+        unitId: staff.unitId,
+        settings: state.settings,
+        rules,
+      })
+
+      if (!isSuperadmin && !jenisIzin) {
+        attendanceApprovalService.createApproval({
+          staff_id: staff.id,
+          staff_name: staff.name,
+          staff_niy: staff.niy,
+          unit_id: staff.unitId,
+          tanggal,
+          jam_masuk: jamMasukTerpakai,
+          jam_pulang: jamPulangTerpakai,
+          status: 'pending',
+          catatan: keterangan || `Input manual mobile oleh ${state.currentUser?.name || 'Admin'} (${statusKehadiran})`,
+          requested_by: state.currentUser?.name || 'Admin Mobile',
+        }).catch(() => {})
+        setPesan(`Pengajuan presensi manual ${staff.name} dikirim untuk persetujuan Superadmin.`)
+        setPesanTipe('info')
+        setBusy(false)
+        return
+      }
+
       dispatch({
         type: 'ADD_ATTENDANCE_HISTORY',
         payload: {
@@ -128,7 +157,7 @@ export default function MobileAdminPresensiManualPage() {
             masuk: jamMasukTerpakai,
             pulang: jamPulangTerpakai,
             method: 'Manual (Admin Mobile)',
-            ...(statusKehadiran === 'Terlambat' ? { lateMinutes: 15 } : {}),
+            lateMinutes: hasil.lateMinutes,
           },
         })
       }

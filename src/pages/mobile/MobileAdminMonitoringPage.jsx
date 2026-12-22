@@ -6,7 +6,8 @@ import {
   useSimPresOptional, selectUnitById, selectSelfStaff,
   selectCurrentUserRole, ROLE_SUPERADMIN,
 } from '../../store/simPresStore.jsx'
-import { tanggalPanjang, jamPendek } from '../../data/presensiMobile.js'
+import { tanggalPanjang, jamPendek, rentangPengajuan } from '../../data/presensiMobile.js'
+import { todayWibISO } from '../../utils/dateWib.js'
 import StaffAvatar from '../../components/mobile/StaffAvatar.jsx'
 import { EmptyState, LoadingState } from '../../components/mobile/Feedback.jsx'
 import { AnimatedNumber, SP_EASE_OUT, SP_SPRING_TAB } from '../../components/ui/motion-primitives.jsx'
@@ -37,9 +38,13 @@ export default function MobileAdminMonitoringPage() {
       const isLate = Number(s.lateMinutes || 0) > 0
       const isAlpha = Boolean(s.alpha)
 
-      const hasApprovedLeave = (state?.leaves || []).some(
-        (l) => l.staffId === s.id && l.status === 'Disetujui'
-      )
+      const todayIso = todayWibISO(Date.now(), state?.settings?.zonaWaktu || 'WIB')
+      const hasApprovedLeave = (state?.leaves || []).some((l) => {
+        if (l.staffId !== s.id || l.status !== 'Disetujui') return false
+        const range = rentangPengajuan(l)
+        if (!range) return false
+        return todayIso >= range.mulai && todayIso <= range.selesai
+      })
 
       let statusCategory = 'belum'
       let statusLabel = 'Belum Hadir'

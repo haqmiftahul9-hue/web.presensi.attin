@@ -71,7 +71,11 @@ function AttendanceApprovalsPage() {
         const tanggal = approval.tanggal
         const jamMasuk = approval.jam_masuk || null
         const jamPulang = approval.jam_pulang || null
-        const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk, { jamPulang })
+        const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk, {
+          jamPulang,
+          unitId: approval.unit_id || staff?.unitId,
+          settings: state.settings,
+        })
 
         // Simpan ke tabel attendance Supabase (idempotent via presensi_id)
         const presensiId = `${approval.staff_id}-${tanggal}`
@@ -84,7 +88,7 @@ function AttendanceApprovalsPage() {
           status: hasil.status,
           late_minutes: hasil.lateMinutes,
           method: 'Manual',
-          presensi_id,
+          presensi_id: presensiId,
           catatan: `Disetujui oleh Superadmin: ${approval.catatan || '-'}`,
           photo_bucket: null,
           updated_at: new Date().toISOString(),
@@ -229,11 +233,6 @@ function AttendanceApprovalsPage() {
       )}
     </div>
   )
-}
-
-function getToken() {
-  if (typeof window === 'undefined') return ''
-  return window.sessionStorage.getItem('simpres.token') || window.localStorage.getItem('simpres.token') || ''
 }
 
 function selectUnitNameById(state, unitId) {

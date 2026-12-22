@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom'
 import { useSimPres, selectCurrentUser, selectActiveUnitLabel, selectIsAllUnits, selectSearchTerm } from '../store/simPresStore.jsx'
 import { ThemeToggle } from './ui/ThemeToggle.jsx'
 import { AppearanceSettings } from './ui/AppearanceSettings.jsx'
@@ -13,6 +14,7 @@ import { AppearanceSettings } from './ui/AppearanceSettings.jsx'
  * Tidak ada fixed width: headernya selalu mengikuti lebar viewport.
  */
 function Header({ onBukaMenu } = {}) {
+  const navigate = useNavigate()
   const { state, dispatch } = useSimPres()
   const currentUser = selectCurrentUser(state)
   const settings = state.settings
@@ -52,22 +54,22 @@ function Header({ onBukaMenu } = {}) {
 
         <button
           type="button"
-          aria-label="Pesan"
-          className="relative hidden sm:flex w-9 h-9 rounded-lg border border-border bg-card items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs"
-          title="Pesan internal"
+          onClick={() => navigate('/pengaturan-global')}
+          aria-label="Pengumuman dan Pengaturan"
+          className="relative hidden sm:flex w-9 h-9 rounded-lg border border-border bg-card items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs cursor-pointer"
+          title="Pengumuman & Pesan Internal"
         >
           <span className="material-symbols-outlined text-[19px]">chat</span>
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary ring-2 ring-card" />
         </button>
 
         <button
           type="button"
-          aria-label="Notifikasi"
-          className="relative w-9 h-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs"
-          title="Notifikasi sistem"
+          onClick={() => navigate('/pengajuan-izin-dan-cuti')}
+          aria-label="Notifikasi pengajuan"
+          className="relative w-9 h-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs cursor-pointer"
+          title="Notifikasi & Pengajuan Menunggu"
         >
           <span className="material-symbols-outlined text-[19px]">notifications</span>
-          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-destructive ring-2 ring-card" />
         </button>
 
         <div className="h-5 w-px bg-border mx-1 hidden sm:block" />

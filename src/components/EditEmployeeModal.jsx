@@ -3,29 +3,59 @@ import { useSimPres } from '../store/simPresStore.jsx'
 import EmployeeFormFields from './EmployeeFormFields.jsx'
 import { toEmployeeForm, validateEmployee } from '../data/employeeSchema.js'
 import { bacaFoto, MAKS_FOTO_BYTES } from '../data/profilGuru.js'
-import { uploadStaffPhoto, deleteStaffPhoto } from '../services/photoStorageService.js'
+import { uploadStaffPhotoDetailed, deleteStaffPhotoDetailed } from '../services/photoStorageService.js'
+import { deleteRegisteredFaceData } from '../services/faceRecognitionService.js'
 
 function EditEmployeeModal({ staff, onClose, onSave }) {
-  const { state } = useSimPres()
+  const { state, dispatch } = useSimPres()
   const [form, setForm] = useState(() => toEmployeeForm(staff, state))
   const [errors, setErrors] = useState({})
   const [newPassword, setNewPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [foto, setFoto] = useState(staff?.foto || '')
+  const [fotoPath, setFotoPath] = useState(staff?.fotoPath || '')
+  const [pendingPhotoDataUrl, setPendingPhotoDataUrl] = useState(null)
+  const [pendingDeleteOldFoto, setPendingDeleteOldFoto] = useState(false)
   const [uploadingFoto, setUploadingFoto] = useState(false)
   const [fotoGalat, setFotoGalat] = useState('')
   const inputFotoRef = useRef(null)
+  const canResetFace = ['Superadmin', 'Admin Unit'].includes(state.currentUser?.role)
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const found = validateEmployee(form, {
       staff: state.staff,
       units: state.units,
+      settings: state.settings,
       excludeId: staff?.id,
     })
     setErrors(found)
     if (Object.keys(found).length > 0) {
       const firstKey = Object.keys(found)[0]
       document.getElementById(`emp-${firstKey}`)?.focus()
+      return
+    }
+
+    setUploadingFoto(true)
+    setFotoGalat('')
+    let finalFoto = foto
+    let finalFotoPath = fotoPath
+
+    try {
+      // Hapus file lama di Storage HANYA ketika user benar-benar menekan Simpan Perubahan
+      if (pendingDeleteOldFoto && (staff?.fotoPath || staff?.foto)) {
+        await deleteStaffPhotoDetailed(staff, staff?.fotoPath || staff?.foto)
+      }
+      if (pendingPhotoDataUrl) {
+        const uploaded = await uploadStaffPhotoDetailed({ ...staff, unitId: form.unitId || staff?.unitId }, pendingPhotoDataUrl)
+        finalFoto = uploaded.url || pendingPhotoDataUrl
+        finalFotoPath = uploaded.path || ''
+      } else if (pendingDeleteOldFoto) {
+        finalFoto = ''
+        finalFotoPath = ''
+      }
+    } catch (error) {
+      setFotoGalat(error?.message || 'Gagal memproses perubahan foto profil.')
+      setUploadingFoto(false)
       return
     }
 
@@ -37,7 +67,8 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
     onSave({
       ...trimmed,
       id: staff.id,
-      foto,
+      foto: finalFoto,
+      fotoPath: finalFotoPath,
       ...(newPassword.trim() ? { password: newPassword.trim() } : {}),
       // Field presensi bukan milik form ini dan harus tetap terjaga.
       masuk: staff.masuk,
@@ -46,6 +77,7 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
       alpha: staff.alpha,
       outsideRadius: staff.outsideRadius,
     })
+    setUploadingFoto(false)
     onClose()
   }
 
@@ -61,10 +93,11 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
     setFotoGalat('')
     try {
       const dataUrl = await bacaFoto(berkas)
-      const fotoUrl = await uploadStaffPhoto(staff, dataUrl)
-      setFoto(fotoUrl || dataUrl)
+      setPendingPhotoDataUrl(dataUrl)
+      if (staff?.foto || staff?.fotoPath) setPendingDeleteOldFoto(true)
+      setFoto(dataUrl)
     } catch (error) {
-      console.warn('Gagal membaca/mengunggah foto:', error)
+      console.warn('Gagal membaca foto:', error)
       setFotoGalat(error?.message || 'Foto gagal dibaca.')
     } finally {
       setUploadingFoto(false)
@@ -72,19 +105,19 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
     }
   }
 
-  async function hapusFoto() {
-    if (!window.confirm('Apakah Anda yakin ingin menghapus foto profil ini?')) return
-    setUploadingFoto(true)
+  function hapusFoto() {
+    if (!window.confirm('Tandai foto profil untuk dihapus? Perubahan berlaku setelah klik Simpan Perubahan.')) return
     setFotoGalat('')
-    try {
-      if (foto) await deleteStaffPhoto(staff, foto)
-      setFoto('')
-    } catch (error) {
-      console.warn('Gagal menghapus foto profil:', error)
-      setFotoGalat(error?.message || 'Gagal menghapus foto.')
-    } finally {
-      setUploadingFoto(false)
-    }
+    setPendingPhotoDataUrl(null)
+    setPendingDeleteOldFoto(true)
+    setFoto('')
+    setFotoPath('')
+  }
+
+  function handleResetFace() {
+    if (!window.confirm(`Reset data biometrik wajah milik ${staff?.name}? Pegawai perlu mendaftarkan ulang wajahnya saat presensi berikutnya.`)) return
+    deleteRegisteredFaceData(staff)
+    dispatch({ type: 'RESET_FACE', payload: { staffId: staff.id, niy: staff.niy } })
   }
 
   return (
@@ -204,6 +237,30 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
               </button>
             </div>
           </div>
+
+          {canResetFace && (
+            <div className="pt-4 border-t border-border flex items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[16px] text-amber-600">face_retouching_off</span>
+                  Data Biometrik Wajah
+                </span>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {staff?.faceRegisteredAt
+                    ? `Terdaftar pada ${new Date(staff.faceRegisteredAt).toLocaleDateString('id-ID')}. Reset bila pegawai perlu daftar ulang.`
+                    : 'Belum ada data wajah biometrik terdaftar.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetFace}
+                disabled={!staff?.faceRegisteredAt && !staff?.faceDescriptor}
+                className="h-8 px-3 rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-semibold cursor-pointer disabled:opacity-40"
+              >
+                Reset Wajah
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="px-6 py-3.5 bg-muted/30 border-t border-border flex items-center justify-between gap-3">

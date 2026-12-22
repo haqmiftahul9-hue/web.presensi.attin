@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { todayWibISO } from '../../utils/dateWib.js'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Icon from '../../components/Icon.jsx'
@@ -92,7 +93,7 @@ function MobileKehadiranSiswaPage() {
   const hasHomeroom = homeroomClasses.length > 0
   const hasSubjectSchedules = mySchedules.length > 0
 
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), [])
+  const today = useMemo(() => todayWibISO(), [])
   const currentMonth = useMemo(() => today.slice(0, 7), [today])
 
   const initialModeParam = searchParams.get('mode')

@@ -44,7 +44,7 @@ export async function loadAnnouncements({ unitId, niy } = {}) {
       // filter client-side by target
       return rows.filter((a) => {
         if (a.targetUnit && a.targetUnit !== unitId && a.targetUnit !== 'all') return false
-        if (a.target && a.target !== 'all' && a.target !== niy) return false
+        if (a.target && a.target !== 'all' && a.target !== 'unit' && a.target !== niy) return false
         return true
       })
     } catch (err) {
@@ -54,7 +54,7 @@ export async function loadAnnouncements({ unitId, niy } = {}) {
   const list = localLoad()
   return list.filter((a) => {
     if (a.targetUnit && a.targetUnit !== unitId && a.targetUnit !== 'all') return false
-    if (a.target && a.target !== 'all' && a.target !== niy) return false
+    if (a.target && a.target !== 'all' && a.target !== 'unit' && a.target !== niy) return false
     return true
   })
 }

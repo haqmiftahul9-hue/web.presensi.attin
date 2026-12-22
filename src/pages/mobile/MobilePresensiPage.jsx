@@ -579,10 +579,10 @@ function MobilePresensiPage() {
         }
       }
       return {
-        ok: true,
+        ok: false,
         icon: 'qr_code_scanner',
         judul: 'Validasi Barcode',
-        detail: `Kartu ID ${staff.niy} dikenali (simulasi pemindaian)`,
+        detail: 'Browser ini belum mendukung pemindaian QR otomatis (BarcodeDetector). Gunakan Face Recognition atau browser Chrome/Edge.',
       }
     }
 
@@ -1036,6 +1036,8 @@ function MobilePresensiPage() {
     }
 
     // Upload foto scan wajah presensi pulang jika mode face & kamera aktif
+    let faceSnapshotPulangUrl = null
+    let photoBucketPulang = null
     if (mode === 'face' && kamera.videoRef?.current) {
       try {
         const uploadRes = await uploadAttendanceFacePhoto({
@@ -1048,6 +1050,8 @@ function MobilePresensiPage() {
         })
 
         if (uploadRes?.url) {
+          faceSnapshotPulangUrl = uploadRes.url
+          photoBucketPulang = uploadRes.bucket || null
           console.info('[FaceRec] Foto bukti presensi pulang terupload ke unit bucket:', uploadRes.bucket, uploadRes.url)
           await syncAttendanceToSupabase({
             staff,
@@ -1113,6 +1117,9 @@ function MobilePresensiPage() {
         pulang: jamPulangServer,
         tanggal: tanggalServerISO,
         method: mode === 'face' ? 'Face Recognition' : 'QR Code',
+        ...(faceSnapshotPulangUrl ? { faceSnapshotPulangUrl } : {}),
+        ...(faceConfidencePulang != null ? { faceConfidence: faceConfidencePulang } : {}),
+        ...(photoBucketPulang ? { photoBucket: photoBucketPulang } : {}),
       },
     })
 

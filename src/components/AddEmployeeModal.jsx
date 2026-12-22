@@ -3,19 +3,20 @@ import { useSimPres, nextStaffId } from '../store/simPresStore.jsx'
 import EmployeeFormFields from './EmployeeFormFields.jsx'
 import { toEmptyEmployee, validateEmployee } from '../data/employeeSchema.js'
 import { bacaFoto, MAKS_FOTO_BYTES } from '../data/profilGuru.js'
-import { uploadStaffPhoto, deleteStaffPhoto } from '../services/photoStorageService.js'
+import { uploadStaffPhotoDetailed } from '../services/photoStorageService.js'
 
 function AddEmployeeModal({ onClose, onSave }) {
   const { state } = useSimPres()
   const [form, setForm] = useState(() => toEmptyEmployee(state))
   const [errors, setErrors] = useState({})
   const [foto, setFoto] = useState('')
+  const [pendingPhotoDataUrl, setPendingPhotoDataUrl] = useState(null)
   const [uploadingFoto, setUploadingFoto] = useState(false)
   const [fotoGalat, setFotoGalat] = useState('')
   const inputFotoRef = useRef(null)
 
-  const handleSave = () => {
-    const found = validateEmployee(form, { staff: state.staff, units: state.units })
+  const handleSave = async () => {
+    const found = validateEmployee(form, { staff: state.staff, units: state.units, settings: state.settings })
     setErrors(found)
     if (Object.keys(found).length > 0) {
       const firstKey = Object.keys(found)[0]
@@ -28,10 +29,29 @@ function AddEmployeeModal({ onClose, onSave }) {
       trimmed[key] = typeof value === 'string' ? value.trim() : value
     }
 
+    const newId = nextStaffId(state)
+    let finalFoto = ''
+    let finalFotoPath = ''
+
+    if (pendingPhotoDataUrl) {
+      setUploadingFoto(true)
+      try {
+        const uploaded = await uploadStaffPhotoDetailed({ id: newId, niy: trimmed.niy, unitId: trimmed.unitId }, pendingPhotoDataUrl)
+        finalFoto = uploaded.url || pendingPhotoDataUrl
+        finalFotoPath = uploaded.path || ''
+      } catch (err) {
+        setFotoGalat(err?.message || 'Gagal mengunggah foto profil.')
+        setUploadingFoto(false)
+        return
+      }
+      setUploadingFoto(false)
+    }
+
     onSave({
       ...trimmed,
-      id: nextStaffId(state),
-      foto,
+      id: newId,
+      foto: finalFoto,
+      fotoPath: finalFotoPath,
       masuk: null,
       method: null,
       lateMinutes: 0,
@@ -53,10 +73,10 @@ function AddEmployeeModal({ onClose, onSave }) {
     setFotoGalat('')
     try {
       const dataUrl = await bacaFoto(berkas)
-      const fotoUrl = await uploadStaffPhoto({ niy: form.niy }, dataUrl)
-      setFoto(fotoUrl || dataUrl)
+      setPendingPhotoDataUrl(dataUrl)
+      setFoto(dataUrl)
     } catch (error) {
-      console.warn('Gagal membaca/mengunggah foto:', error)
+      console.warn('Gagal membaca foto:', error)
       setFotoGalat(error?.message || 'Foto gagal dibaca.')
     } finally {
       setUploadingFoto(false)
@@ -64,19 +84,11 @@ function AddEmployeeModal({ onClose, onSave }) {
     }
   }
 
-  async function hapusFoto() {
+  function hapusFoto() {
     if (!window.confirm('Apakah Anda yakin ingin menghapus foto profil ini?')) return
-    setUploadingFoto(true)
     setFotoGalat('')
-    try {
-      if (foto) await deleteStaffPhoto({ niy: form.niy }, foto)
-      setFoto('')
-    } catch (error) {
-      console.warn('Gagal menghapus foto profil:', error)
-      setFotoGalat(error?.message || 'Gagal menghapus foto.')
-    } finally {
-      setUploadingFoto(false)
-    }
+    setPendingPhotoDataUrl(null)
+    setFoto('')
   }
 
   return (

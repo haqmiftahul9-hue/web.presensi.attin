@@ -99,9 +99,18 @@ export default function MobileAdminScanPage() {
       const presensiId = `${staff.id}-${zoned.tanggalISO}`
       const statusHadir = calculateAttendanceStatus(saat, zoned.jamPendek, { unitId: staff.unitId, settings: state?.settings })
 
+      const isSuperadminActor = state.currentUser?.role === 'Superadmin'
+      const actorUnit = state.currentUser?.unitId
+      if (!isSuperadminActor && actorUnit && staff.unitId && staff.unitId !== actorUnit) {
+        setPesan(`Akses ditolak: ${staff.name} bukan pegawai dari unit Anda.`)
+        setPesanTipe('error')
+        return
+      }
+
       if (tipe === 'masuk') {
+        let syncedRemote = true
         try {
-          await syncAttendanceToSupabase({
+          const syncRes = await syncAttendanceToSupabase({
             staff,
             unitId: staff.unitId || 'sd',
             tanggal: saat,
@@ -111,10 +120,11 @@ export default function MobileAdminScanPage() {
             status: statusHadir.lateMinutes > 0 ? 'Terlambat' : 'Tepat Waktu',
             lateMinutes: statusHadir.lateMinutes || 0,
             method: 'QR Code (Admin Mobile)',
-            coordinates: { distance: 0, outsideRadius: false },
+            coordinates: { distance: null, outsideRadius: false },
           })
+          if (syncRes === false) syncedRemote = false
         } catch {
-          /* Abaikan galat sinkronisasi cloud */
+          syncedRemote = false
         }
 
         dispatch({
@@ -132,16 +142,19 @@ export default function MobileAdminScanPage() {
           null,
           staff.unitId
         )
-        setPesan(`Presensi masuk ${staff.name} berhasil dicatat pukul ${jam} ${zonaWaktu}.`)
-        setPesanTipe('success')
+        setPesan(syncedRemote
+          ? `Presensi masuk ${staff.name} berhasil dicatat pukul ${jam} ${zonaWaktu}.`
+          : `Presensi masuk ${staff.name} tercatat lokal pukul ${jam} ${zonaWaktu} (gagal sinkron ke server).`)
+        setPesanTipe(syncedRemote ? 'success' : 'warning')
       } else {
         if (!staff.masuk) {
           setPesan(`Presensi masuk ${staff.name} belum tercatat hari ini. Catat presensi masuk terlebih dahulu sebelum presensi pulang.`)
           setPesanTipe('error')
           return
         }
+        let syncedRemote = false
         try {
-          await syncAttendanceToSupabase({
+          const syncRes = await syncAttendanceToSupabase({
             staff,
             unitId: staff.unitId || 'sd',
             tanggal: saat,
@@ -149,10 +162,10 @@ export default function MobileAdminScanPage() {
             jamPulang: jam,
             presensiId,
             method: 'QR Code (Admin Mobile)',
-            coordinates: { distance: 0, outsideRadius: false },
           })
+          syncedRemote = syncRes === true
         } catch {
-          /* Abaikan galat sinkronisasi cloud */
+          syncedRemote = false
         }
 
         dispatch({
@@ -170,8 +183,10 @@ export default function MobileAdminScanPage() {
           null,
           staff.unitId
         )
-        setPesan(`Presensi pulang ${staff.name} berhasil dicatat pukul ${jam} ${zonaWaktu}.`)
-        setPesanTipe('success')
+        setPesan(syncedRemote
+          ? `Presensi pulang ${staff.name} berhasil dicatat pukul ${jam} ${zonaWaktu}.`
+          : `Presensi pulang ${staff.name} tercatat lokal pukul ${jam} ${zonaWaktu} (gagal sinkron ke server).`)
+        setPesanTipe(syncedRemote ? 'success' : 'warning')
       }
     } catch (err) {
       console.error(err)

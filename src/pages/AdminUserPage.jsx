@@ -154,10 +154,11 @@ function AdminUserPage() {
       'Batalkan Admin',
       `Anda yakin ingin mencabut hak admin dari "${staff.name}"? Akun ini akan kembali sebagai Guru/Pegawai dan tidak lagi dapat mengakses halaman admin.`,
       () => {
-        dispatch({ type: 'UPDATE_STAFF', payload: { id: staff.id, role: ROLE_GURU_PEGAWAI } })
+        const previousTitle = staff.jabatanAsli || (['Admin Unit', 'Kepala Sekolah', 'Petugas Presensi', 'Admin'].includes(staff.role) ? ROLE_GURU_PEGAWAI : staff.role)
+        dispatch({ type: 'UPDATE_STAFF', payload: { id: staff.id, role: previousTitle } })
         addActivityLog(
           dispatch, state, 'Cabut Admin', `Pegawai • ${staff.name}`,
-          `Cabut hak admin ${staff.name} (${normalisasiRole(staff.role)} → Guru), NIY ${staff.niy}`,
+          `Cabut hak admin ${staff.name} (${normalisasiRole(staff.role)} → ${previousTitle}), NIY ${staff.niy}`,
           null, null, staff.unitId,
         )
         setSuccessMessage(`Hak admin ${staff.name} dicabut.`)
@@ -211,7 +212,7 @@ function AdminUserPage() {
 
   const handleResetPassword = () => {
     if (!resetTarget) return
-    const minLength = 8
+    const minLength = state.settings?.keamanan?.minimalPassword || 8
     const localErrors = {}
     if (!resetNewPassword) localErrors.newPassword = 'Kata sandi baru wajib diisi.'
     else if (resetNewPassword.length < minLength) localErrors.newPassword = `Minimal ${minLength} karakter.`
@@ -220,15 +221,23 @@ function AdminUserPage() {
     setResetFieldErrors(localErrors)
     if (Object.keys(localErrors).length > 0) return
 
-    const adminUser = state.adminUsers.find((u) => u.niy === resetTarget.niy)
-    if (!adminUser) {
-      setResetError('Akun portal untuk pengguna ini tidak ditemukan.')
+    const userAccount = (state.userAccounts || []).find((a) => a.niy === resetTarget.niy || a.pegawaiId === resetTarget.id)
+    const adminUser = (state.adminUsers || []).find((u) => u.niy === resetTarget.niy || u.staffId === resetTarget.id)
+    if (!userAccount && !adminUser) {
+      setResetError('Akun login untuk pengguna ini tidak ditemukan.')
       return
     }
 
+    // Perbarui KEDUA sumber (userAccounts + adminUsers bila ada) karena login memeriksa userAccounts terlebih dahulu.
+    if (adminUser) {
+      dispatch({
+        type: 'RESET_PASSWORD',
+        payload: { account: adminUser, password: resetNewPassword },
+      })
+    }
     dispatch({
-      type: 'RESET_PASSWORD',
-      payload: { account: adminUser, password: resetNewPassword },
+      type: 'RESET_STAFF_PASSWORD',
+      payload: { staffId: resetTarget.id, niy: resetTarget.niy, password: resetNewPassword, mustChangePassword: true },
     })
     addActivityLog(
       dispatch,

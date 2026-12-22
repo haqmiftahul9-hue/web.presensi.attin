@@ -4,6 +4,10 @@ import { useSimPres, addActivityLog } from '../store/simPresStore.jsx'
 import { daftarJamKerja } from '../data/jamKerja.js'
 import { loadAllAnnouncements, addAnnouncement, deleteAnnouncement, subscribeAnnouncements } from '../services/announcementService.js'
 import { validateBackupText } from '../utils/validateBackup.js'
+import { fetchGlobalSettingsFromSupabase, fetchUnitsFromSupabase, flushPendingUnitAndSettingsSync } from '../services/unitSettingsSyncService.js'
+import { flushPendingCoreSyncQueue, fetchStaffFromSupabase, fetchHolidaysFromSupabase } from '../services/coreMasterSyncService.js'
+import { flushPendingModuleSync } from '../services/schoolModulesService.js'
+import { todayWibISO } from '../utils/dateWib.js'
 
 const tabs = [
   { id: 'informasi', label: 'Informasi Aplikasi', icon: 'info' },
@@ -101,9 +105,13 @@ function PengaturanGlobalPage() {
   const [logoPreview, setLogoPreview] = useState(settings.logo || null)
   const [logoFile, setLogoFile] = useState(null)
   const [toggles, setToggles] = useState({
-    gantiPassword: true,
-    verifikasi2fa: true,
+    gantiPassword: settings.keamanan?.wajibGantiPasswordPertama !== false,
+    verifikasi2fa: Boolean(settings.keamanan?.verifikasi2faAktif),
   })
+  const [isSyncingAll, setIsSyncingAll] = useState(false)
+  const [newHolidayDate, setNewHolidayDate] = useState('')
+  const [newHolidayName, setNewHolidayName] = useState('')
+  const [showAddHoliday, setShowAddHoliday] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [notification, setNotification] = useState(null)
   const [selectedJamUnit, setSelectedJamUnit] = useState(null)
@@ -142,24 +150,81 @@ function PengaturanGlobalPage() {
   }, [settings?.remoteUpdatedAt])
 
   const handleInputChange = (field, value) => {
-    if (field.includes('.')) {
-      // Handle nested fields like "presensi.jamMasukDefault" or "penandatangan.kepalaYayasan.nama"
-      const keys = field.split('.')
-      const newFormData = { ...formData }
-      let current = newFormData
-      for (let i = 0; i < keys.length - 1; i++) {
-        current[keys[i]] = { ...current[keys[i]] }
-        current = current[keys[i]]
+    setFormData((prev) => {
+      if (field.includes('.')) {
+        const keys = field.split('.')
+        const clone = structuredClone(prev)
+        let current = clone
+        for (let i = 0; i < keys.length - 1; i++) {
+          if (!current[keys[i]] || typeof current[keys[i]] !== 'object') current[keys[i]] = {}
+          current = current[keys[i]]
+        }
+        current[keys[keys.length - 1]] = value
+        return clone
       }
-      current[keys[keys.length - 1]] = value
-      setFormData(newFormData)
-    } else {
-      setFormData({ ...formData, [field]: value })
-    }
+      return { ...prev, [field]: value }
+    })
   }
 
   const handleToggle = (key) => {
-    setToggles({ ...toggles, [key]: !toggles[key] })
+    setToggles((prev) => {
+      const nextVal = !prev[key]
+      if (key === 'gantiPassword') {
+        handleInputChange('keamanan.wajibGantiPasswordPertama', nextVal)
+      } else if (key === 'verifikasi2fa') {
+        handleInputChange('keamanan.verifikasi2faAktif', nextVal)
+      }
+      return { ...prev, [key]: nextVal }
+    })
+  }
+
+  const handleManualSyncAll = async () => {
+    setIsSyncingAll(true)
+    try {
+      await flushPendingUnitAndSettingsSync({ isSuperadmin: true, localUnits: state.units })
+      await flushPendingCoreSyncQueue()
+      await flushPendingModuleSync()
+      const [remoteSettings, remoteUnits, remoteStaff, remoteHolidays] = await Promise.all([
+        fetchGlobalSettingsFromSupabase(),
+        fetchUnitsFromSupabase(),
+        fetchStaffFromSupabase(),
+        fetchHolidaysFromSupabase(),
+      ])
+      if (remoteSettings) dispatch({ type: 'HYDRATE_SETTINGS_REMOTE', payload: remoteSettings })
+      if (Array.isArray(remoteUnits) && remoteUnits.length > 0) dispatch({ type: 'HYDRATE_UNITS_REMOTE', payload: remoteUnits })
+      if (Array.isArray(remoteStaff) && remoteStaff.length > 0) dispatch({ type: 'HYDRATE_STAFF_REMOTE', payload: remoteStaff })
+      if (Array.isArray(remoteHolidays) && remoteHolidays.length > 0) dispatch({ type: 'HYDRATE_HOLIDAYS_REMOTE', payload: remoteHolidays })
+      showNotification('Sinkronisasi unit, pegawai, pengaturan & hari libur selesai.', 'success')
+    } catch (err) {
+      showNotification(`Sinkronisasi gagal: ${err?.message || 'periksa koneksi Supabase'}`, 'error')
+    } finally {
+      setIsSyncingAll(false)
+    }
+  }
+
+  const handleAddHoliday = () => {
+    const cleanName = newHolidayName.trim()
+    if (!newHolidayDate || !cleanName) {
+      showNotification('Tanggal dan nama hari libur wajib diisi.', 'error')
+      return
+    }
+    dispatch({
+      type: 'ADD_HOLIDAY',
+      payload: { date: newHolidayDate, name: cleanName, isNational: true },
+    })
+    addActivityLog(dispatch, state, 'Tambah', 'Hari Libur', `Menambahkan hari libur ${newHolidayDate}: ${cleanName}`, null, null, state.currentUser?.unitId)
+    setNewHolidayDate('')
+    setNewHolidayName('')
+    setShowAddHoliday(false)
+    showNotification(`Hari libur "${cleanName}" ditambahkan.`, 'success')
+  }
+
+  const handleDeleteHoliday = (holiday) => {
+    if (!holiday?.date) return
+    if (!window.confirm(`Hapus hari libur "${holiday.name}" (${holiday.date})?`)) return
+    dispatch({ type: 'DELETE_HOLIDAY', payload: holiday.date })
+    addActivityLog(dispatch, state, 'Hapus', 'Hari Libur', `Menghapus hari libur ${holiday.date}: ${holiday.name}`, null, null, state.currentUser?.unitId)
+    showNotification(`Hari libur "${holiday.name}" dihapus.`, 'info')
   }
 
   const validateLogoFile = (file) => {
@@ -245,18 +310,28 @@ function PengaturanGlobalPage() {
     setIsSaving(true)
     setTimeout(() => {
       const oldSettings = state.settings
-      const payload = { ...formData, lastSaved: new Date().toISOString() }
+      const payload = {
+        ...formData,
+        keamanan: {
+          ...(formData.keamanan || {}),
+          wajibGantiPasswordPertama: toggles.gantiPassword,
+          verifikasi2faAktif: toggles.verifikasi2fa,
+        },
+        lastSaved: new Date().toISOString(),
+      }
       dispatch({ type: 'UPDATE_SETTINGS', payload })
       setIsSaving(false)
-      setOriginalFormData({ ...formData })
+      setOriginalFormData(structuredClone(payload))
       showNotification('Perubahan telah disimpan', 'success')
-      
-      const changes = Object.keys(payload).filter(key => payload[key] !== oldSettings[key])
+
+      const changes = Object.keys(payload).filter(
+        (key) => key !== 'lastSaved' && JSON.stringify(payload[key]) !== JSON.stringify(oldSettings[key]),
+      )
       if (changes.length > 0) {
-        addActivityLog(dispatch, state, 'Ubah', 'Pengaturan Global', 
+        addActivityLog(dispatch, state, 'Ubah', 'Pengaturan Global',
           `Mengubah pengaturan: ${changes.join(', ')}`, null, null, state.currentUser?.unitId)
       }
-    }, 500)
+    }, 300)
   }
 
   const handleReset = () => {
@@ -273,25 +348,43 @@ function PengaturanGlobalPage() {
 
   const handleExportBackup = () => {
     const payload = {
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       staff: state.staff,
       units: state.units,
       leaves: state.leaves,
       settings: state.settings,
       holidays: state.holidays,
+      adminUsers: state.adminUsers,
+      userAccounts: state.userAccounts,
+      attendanceHistory: state.attendanceHistory,
+      permissionMatrix: state.permissionMatrix,
+      employeeCards: state.employeeCards,
+      classes: state.classes,
+      subjects: state.subjects,
+      classSchedules: state.classSchedules,
+      students: state.students,
+      studentAttendances: state.studentAttendances,
+      gateDutySchedules: state.gateDutySchedules,
+      gateDutyAttendances: state.gateDutyAttendances,
+      gateDutyLogs: state.gateDutyLogs,
+      gateDutySettings: state.gateDutySettings,
+      teachingJournals: state.teachingJournals,
+      homeroomJournals: state.homeroomJournals,
+      staffDailyJournals: state.staffDailyJournals,
+      rppSubmissions: state.rppSubmissions,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `attin-smartschool-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `attin-smartschool-backup-${todayWibISO()}.json`
     document.body.appendChild(a)
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 2000)
-    showNotification('Backup data berhasil diunduh', 'success')
-    addActivityLog(dispatch, state, 'Ubah', 'Backup & Restore', 'Ekspor backup data sistem', null, null, state.currentUser?.unitId)
+    showNotification('Backup data lengkap berhasil diunduh', 'success')
+    addActivityLog(dispatch, state, 'Ubah', 'Backup & Restore', 'Ekspor backup data sistem lengkap', null, null, state.currentUser?.unitId)
   }
 
   const handleImportBackup = (e) => {
@@ -303,13 +396,36 @@ function PengaturanGlobalPage() {
         const check = validateBackupText(String(reader.result || ''))
         if (!check.ok) throw new Error(check.error)
         const parsed = check.data
-        if (parsed.staff) localStorage.setItem('simpres.staff', JSON.stringify(parsed.staff))
-        if (parsed.units) localStorage.setItem('simpres.units', JSON.stringify(parsed.units))
-        if (parsed.leaves) localStorage.setItem('simpres.leaves', JSON.stringify(parsed.leaves))
-        if (parsed.settings) localStorage.setItem('simpres.settings', JSON.stringify(parsed.settings))
-        if (parsed.holidays) localStorage.setItem('simpres.holidays', JSON.stringify(parsed.holidays))
+        const keyMap = {
+          staff: 'simpres.staff',
+          units: 'simpres.units',
+          leaves: 'simpres.leaves',
+          settings: 'simpres.settings',
+          holidays: 'simpres.holidays',
+          adminUsers: 'simpres.adminUsers',
+          userAccounts: 'simpres.userAccounts',
+          attendanceHistory: 'simpres.attendanceHistory',
+          permissionMatrix: 'simpres.permissionMatrix',
+          employeeCards: 'simpres.employeeCards',
+          classes: 'simpres.classes',
+          subjects: 'simpres.subjects',
+          classSchedules: 'simpres.classSchedules',
+          students: 'simpres.students',
+          studentAttendances: 'simpres.studentAttendances',
+          gateDutySchedules: 'simpres.gateDutySchedules',
+          gateDutyAttendances: 'simpres.gateDutyAttendances',
+          gateDutyLogs: 'simpres.gateDutyLogs',
+          gateDutySettings: 'simpres.gateDutySettings',
+          teachingJournals: 'simpres.teachingJournals',
+          homeroomJournals: 'simpres.homeroomJournals',
+          staffDailyJournals: 'simpres.staffDailyJournals',
+          rppSubmissions: 'simpres.rppSubmissions',
+        }
+        Object.entries(keyMap).forEach(([field, lsKey]) => {
+          if (parsed[field] !== undefined) localStorage.setItem(lsKey, JSON.stringify(parsed[field]))
+        })
         showNotification('Backup berhasil dipulihkan. Halaman akan dimuat ulang.', 'success')
-        addActivityLog(dispatch, state, 'Ubah', 'Backup & Restore', 'Impor backup data sistem', null, null, state.currentUser?.unitId)
+        addActivityLog(dispatch, state, 'Ubah', 'Backup & Restore', 'Impor backup data sistem lengkap', null, null, state.currentUser?.unitId)
         setTimeout(() => window.location.reload(), 1200)
       } catch (err) {
         showNotification(`Gagal memulihkan backup: ${err?.message || 'file tidak valid'}`, 'error')
@@ -708,16 +824,19 @@ function PengaturanGlobalPage() {
                         <span className="material-symbols-outlined text-[18px]">check_circle</span>
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-foreground">5 Unit Operasional Terkoneksi</p>
-                        <p className="text-[11px] text-muted-foreground">KB-TK, SDIT RJ, SMPIT RJ, SMAIT RJ, &amp; Pesantren Boarding</p>
+                        <p className="text-xs font-semibold text-foreground">{(state.units || []).length} Unit Operasional Terkoneksi</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {(state.units || []).map((u) => u.nama).join(', ') || 'Belum ada unit'}
+                        </p>
                       </div>
                     </div>
                     <button
-                      className="h-8 px-3 bg-card border border-border text-foreground text-xs font-semibold rounded-lg hover:bg-muted shadow-xs transition-colors cursor-pointer"
+                      className="h-8 px-3 bg-card border border-border text-foreground text-xs font-semibold rounded-lg hover:bg-muted shadow-xs transition-colors cursor-pointer disabled:opacity-60"
                       type="button"
-                      onClick={() => showNotification('Sinkronisasi dimulai...', 'info')}
+                      disabled={isSyncingAll}
+                      onClick={handleManualSyncAll}
                     >
-                      Sinkron Otomatis
+                      {isSyncingAll ? 'Menyinkronkan...' : 'Sinkron Otomatis'}
                     </button>
                   </div>
                 </div>
@@ -1660,18 +1779,55 @@ function PengaturanGlobalPage() {
                     <button
                       className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                       type="button"
-                      onClick={() => showNotification('Fitur tambah libur', 'info')}
+                      onClick={() => setShowAddHoliday((v) => !v)}
                     >
-                      + Tambah Libur
+                      {showAddHoliday ? 'Batal' : '+ Tambah Libur'}
                     </button>
                   </div>
+                  {showAddHoliday && (
+                    <div className="mb-3 p-3 rounded-lg bg-card border border-border grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="date"
+                        value={newHolidayDate}
+                        onChange={(e) => setNewHolidayDate(e.target.value)}
+                        className="h-8 px-2.5 rounded-lg border border-input bg-background text-xs text-foreground"
+                        aria-label="Tanggal libur"
+                      />
+                      <input
+                        type="text"
+                        value={newHolidayName}
+                        onChange={(e) => setNewHolidayName(e.target.value)}
+                        placeholder="Nama hari libur..."
+                        className="h-8 px-2.5 rounded-lg border border-input bg-background text-xs text-foreground"
+                        aria-label="Nama hari libur"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddHoliday}
+                        className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-semibold cursor-pointer hover:bg-primary/90"
+                      >
+                        Simpan Libur
+                      </button>
+                    </div>
+                  )}
                   <div className="space-y-1.5">
                     {holidayData.map((holiday, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-2.5 rounded-lg bg-card border border-border text-xs shadow-xs">
-                        <span className="font-semibold text-foreground font-mono">{holiday.date}</span>
-                        <span className="text-muted-foreground truncate max-w-[240px]">{holiday.name}</span>
+                      <div key={holiday.date || idx} className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-card border border-border text-xs shadow-xs">
+                        <span className="font-semibold text-foreground font-mono shrink-0">{holiday.date}</span>
+                        <span className="text-muted-foreground truncate flex-1">{holiday.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteHoliday(holiday)}
+                          aria-label={`Hapus libur ${holiday.name}`}
+                          className="h-7 w-7 rounded-md flex items-center justify-center text-destructive hover:bg-destructive/10 cursor-pointer shrink-0"
+                        >
+                          <span className="material-symbols-outlined text-[15px]">delete</span>
+                        </button>
                       </div>
                     ))}
+                    {holidayData.length === 0 && (
+                      <p className="text-[11px] text-muted-foreground italic text-center py-2">Belum ada hari libur terdaftar.</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1994,7 +2150,7 @@ function PengaturanGlobalPage() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-foreground">Logo Unit Sekolah</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              {Object.values(formData.logoPerUnit || {}).filter(Boolean).length} dari 4 unit kustom
+              {Object.values(formData.logoPerUnit || {}).filter(Boolean).length} dari {(state.units || []).length || 4} unit kustom
             </p>
           </div>
           <span className={`px-2 py-0.5 text-[11px] font-semibold rounded-full border shrink-0 ${

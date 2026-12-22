@@ -124,19 +124,41 @@ export function labelJamKerja({ jamMasuk, jamPulang }) {
  */
 export function jamKerjaRules(tanggal = getTrustedNowOrFallback(), unitId = null, settings = null) {
   const zonaWaktu = settings?.zonaWaktu || ZONA_WAKTU_DEFAULT
+  const iso = tanggalISO(tanggal, zonaWaktu)
   const hariIndex = hariIndexTanggal(tanggal, zonaWaktu)
   const hari = hariIndex == null ? '-' : HARI_ID[hariIndex]
   const presensi = settings?.presensi || {}
+  const holidayList = Array.isArray(settings?.holidays) ? settings.holidays : []
+  const holidayMatch = iso ? holidayList.find((h) => String(h?.date || '').slice(0, 10) === iso) : null
+  if (holidayMatch) {
+    return {
+      tanggal: iso,
+      hari,
+      hariIndex,
+      hariKerja: false,
+      isHoliday: true,
+      holidayName: holidayMatch.name || 'Hari Libur',
+      jamMasuk: null,
+      jamPulang: null,
+      jamKerja: `Libur (${holidayMatch.name || 'Nasional'})`,
+      batasMasuk: null,
+      batasMasukMenit: null,
+      batasPulangMenit: null,
+      pulangBebas: false,
+    }
+  }
   const override = (unitId && presensi.jamKerjaPerUnit?.[unitId]?.[hariIndex]) || null
   const { jamMasuk, jamPulang } = hariIndex == null
     ? { jamMasuk: null, jamPulang: null }
     : (override || aturanHari(hariIndex))
   const hariKerja = Boolean(jamMasuk)
   return {
-    tanggal: tanggalISO(tanggal, zonaWaktu),
+    tanggal: iso,
     hari,
     hariIndex,
     hariKerja,
+    isHoliday: false,
+    holidayName: null,
     jamMasuk,
     jamPulang,
     jamKerja: labelJamKerja({ jamMasuk, jamPulang }),
@@ -186,8 +208,10 @@ export function calculateAttendanceStatus(tanggal = getTrustedNowOrFallback(), j
     return {
       ...dasar,
       status: STATUS_HARI_LIBUR,
-      label: 'Hari libur',
-      keterangan: `${rules.hari} bukan hari kerja Attin Smartschool System.`,
+      label: rules.isHoliday ? `Libur: ${rules.holidayName}` : 'Hari libur',
+      keterangan: rules.isHoliday
+        ? `Tanggal ${rules.tanggal} adalah hari libur (${rules.holidayName}).`
+        : `${rules.hari} bukan hari kerja Attin Smartschool System.`,
     }
   }
 
