@@ -392,6 +392,143 @@ CREATE TRIGGER trg_enforce_admin_unit_staff_boundaries
 BEFORE INSERT OR UPDATE ON public.staff
 FOR EACH ROW EXECUTE FUNCTION public.enforce_admin_unit_staff_boundaries();
 
+-- ------------------------------------------------------------------------------
+-- 6. PEMISAHAN `jabatan_asli` VS `role` AKSES & SINKRONISASI LINTAS PERANGKAT
+--    `public.staff` -> `public.users` + SUPABASE REALTIME
+-- ------------------------------------------------------------------------------
+-- Pegawai/guru yang diberi akses Admin Unit / Kepala Sekolah / Petugas Presensi
+-- tetap menyimpan nama jabatan aslinya (mis. 'Operator/Pegawai', 'Guru Kelas 1')
+-- pada kolom `jabatan_asli`, sedangkan kolom `role` menjadi sumber hak akses.
+ALTER TABLE public.staff
+  ADD COLUMN IF NOT EXISTS jabatan_asli TEXT;
+
+-- Normalisasi role staf ke enum `public.user_role` (tidak pernah menaikkan ke Superadmin).
+CREATE OR REPLACE FUNCTION public.normalize_staff_access_role(p_role TEXT)
+RETURNS public.user_role AS $$
+DECLARE
+  v_lower TEXT := REGEXP_REPLACE(LOWER(TRIM(COALESCE(p_role, ''))), '\s+', ' ', 'g');
+BEGIN
+  IF v_lower = '' THEN
+    RETURN 'Guru'::public.user_role;
+  END IF;
+  -- Wakil Kepala Sekolah / Wakasek tetap pada role akses Guru.
+  IF v_lower ~ '\m(wakil\s+kepala|wakasek|waka)\M' THEN
+    RETURN 'Guru'::public.user_role;
+  END IF;
+  IF v_lower ~ '(kepala\s+sekolah|kepala_sekolah|kepalasekolah|kepsek|kepala\s+unit|kepala_unit|kepalaunit)' THEN
+    RETURN 'Kepala Sekolah'::public.user_role;
+  END IF;
+  IF v_lower IN ('admin', 'admin unit', 'adminunit', 'admin_unit', 'unit admin', 'admin sekolah', 'admin sd', 'admin smp', 'admin sma', 'admin tk', 'administrator unit', 'staf admin', 'staff admin')
+     OR v_lower ~ '(admin unit|unit admin|admin sekolah|^admin\s|\sadmin$)' THEN
+    RETURN 'Admin Unit'::public.user_role;
+  END IF;
+  IF v_lower ~ 'petugas' THEN
+    RETURN 'Petugas Presensi'::public.user_role;
+  END IF;
+  RETURN 'Guru'::public.user_role;
+END;
+$$ LANGUAGE plpgsql IMMUTABLE SET search_path = public;
+
+-- Trigger sinkronisasi otomatis role/unit/status dari `public.staff` ke `public.users`
+-- hanya saat diubah oleh Superadmin atau provisioning server (auth.uid() IS NULL).
+-- Tidak pernah menurunkan akun `Superadmin` di `public.users` dan tidak pernah
+-- menaikkan akun biasa menjadi `Superadmin`.
+CREATE OR REPLACE FUNCTION public.sync_staff_role_to_public_users()
+RETURNS TRIGGER AS $$
+DECLARE
+  v_actor_role TEXT := COALESCE(public.get_current_user_role()::text, '');
+  v_target_role public.user_role;
+BEGIN
+  IF (SELECT auth.uid()) IS NOT NULL AND v_actor_role <> 'Superadmin' THEN
+    RETURN NEW;
+  END IF;
+
+  v_target_role := public.normalize_staff_access_role(NEW.role);
+
+  UPDATE public.users u
+  SET
+    role = v_target_role,
+    unit_id = COALESCE(NEW.unit_id, u.unit_id),
+    staff_id = COALESCE(u.staff_id, NEW.id),
+    name = COALESCE(NULLIF(TRIM(NEW.name), ''), u.name),
+    status = COALESCE(NEW.status, u.status),
+    updated_at = now()
+  WHERE (
+    u.staff_id = NEW.id
+    OR (COALESCE(TRIM(NEW.niy), '') <> '' AND LOWER(TRIM(COALESCE(u.niy, ''))) = LOWER(TRIM(NEW.niy)))
+  )
+  AND u.role::text <> 'Superadmin'
+  AND (
+    u.role IS DISTINCT FROM v_target_role
+    OR u.unit_id IS DISTINCT FROM COALESCE(NEW.unit_id, u.unit_id)
+    OR u.staff_id IS DISTINCT FROM COALESCE(u.staff_id, NEW.id)
+    OR u.name IS DISTINCT FROM COALESCE(NULLIF(TRIM(NEW.name), ''), u.name)
+    OR u.status IS DISTINCT FROM COALESCE(NEW.status, u.status)
+  );
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- Blokir pemanggilan langsung lewat RPC oleh anon/authenticated (hanya dipanggil trigger).
+REVOKE ALL ON FUNCTION public.sync_staff_role_to_public_users() FROM PUBLIC;
+
+DROP TRIGGER IF EXISTS trg_sync_staff_role_to_public_users ON public.staff;
+CREATE TRIGGER trg_sync_staff_role_to_public_users
+AFTER INSERT OR UPDATE OF role, unit_id, status, name, niy ON public.staff
+FOR EACH ROW EXECUTE FUNCTION public.sync_staff_role_to_public_users();
+
+-- Backfill idempotent: simpan jabatan asli Operator/Pegawai untuk Elisa (021720004)
+-- dan pastikan role aksesnya Admin Unit bila masih tertulis sebagai jabatan.
+UPDATE public.staff
+SET
+  jabatan_asli = COALESCE(NULLIF(TRIM(jabatan_asli), ''), 'Operator/Pegawai'),
+  role = 'Admin Unit'
+WHERE niy = '021720004'
+  AND LOWER(TRIM(COALESCE(role, ''))) = 'operator/pegawai';
+
+-- Backfill sinkronisasi role/unit/staff_id awal dari `public.staff` -> `public.users`
+-- untuk seluruh akun non-Superadmin yang terhubung melalui staff_id atau NIY.
+UPDATE public.users u
+SET
+  role = public.normalize_staff_access_role(s.role),
+  unit_id = COALESCE(s.unit_id, u.unit_id),
+  staff_id = COALESCE(u.staff_id, s.id),
+  status = COALESCE(s.status, u.status),
+  updated_at = now()
+FROM public.staff s
+WHERE (
+  u.staff_id = s.id
+  OR (COALESCE(TRIM(s.niy), '') <> '' AND LOWER(TRIM(COALESCE(u.niy, ''))) = LOWER(TRIM(s.niy)))
+)
+AND u.role::text <> 'Superadmin'
+AND (
+  u.role IS DISTINCT FROM public.normalize_staff_access_role(s.role)
+  OR u.unit_id IS DISTINCT FROM COALESCE(s.unit_id, u.unit_id)
+  OR u.staff_id IS DISTINCT FROM COALESCE(u.staff_id, s.id)
+  OR u.status IS DISTINCT FROM COALESCE(s.status, u.status)
+);
+
+-- Aktifkan publikasi Supabase Realtime untuk `public.staff` dan `public.users`
+-- agar perubahan role oleh Superadmin langsung diterima di HP/perangkat lain.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'staff'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.staff;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'users'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.users;
+    END IF;
+  END IF;
+END $$;
+
 -- ==============================================================================
 -- AKHIR MIGRASI 022
 -- ==============================================================================

@@ -258,6 +258,29 @@ export async function restoreSupabaseSession() {
   }
 }
 
+/**
+ * Ambil ulang profil otoritatif pengguna aktif dari `public.users` tanpa
+ * mewajibkan login ulang — dipakai saat event Realtime/focus lintas perangkat.
+ */
+export async function refreshCurrentSupabaseUserProfile() {
+  if (!isSupabaseConfigured || !supabase || typeof supabase.auth?.getSession !== 'function') {
+    return null
+  }
+  try {
+    const { data, error } = await supabase.auth.getSession()
+    if (error || !data?.session?.user) return null
+    const profile = await fetchAuthorizedUserProfile(data.session.user)
+    if (!profile) return null
+    if (profile.status !== 'Aktif') {
+      await supabase.auth.signOut()
+      return { inactive: true, user: profile }
+    }
+    return { inactive: false, user: profile }
+  } catch {
+    return null
+  }
+}
+
 export async function updateSupabasePassword(newPassword) {
   if (!isSupabaseConfigured || !supabase || typeof supabase.auth?.updateUser !== 'function') {
     return { ok: false, skipped: true }

@@ -1,12 +1,41 @@
 import assert from 'node:assert/strict'
-import { createTestServer } from './_test-server.mjs'
+import fs from 'node:fs'
+import React from 'react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { createTestServer, loadRender } from './_test-server.mjs'
+
+const navObj = { userAgent: 'iPhone', maxTouchPoints: 5, onLine: true, standalone: false }
+Object.defineProperty(globalThis, 'navigator', { configurable: true, value: navObj })
+globalThis.window = {
+  innerWidth: 390,
+  navigator: navObj,
+  location: { pathname: '/mobile/home' },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  scrollTo: () => {},
+  atob: globalThis.atob.bind(globalThis),
+  btoa: globalThis.btoa.bind(globalThis),
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+}
 
 const server = await createTestServer()
 
+const { renderToString } = await loadRender(server)
 const store = await server.ssrLoadModule('/src/store/simPresStore.jsx')
 const schemaMod = await server.ssrLoadModule('/src/data/employeeSchema.js')
 const importMod = await server.ssrLoadModule('/src/data/employeeImport.js')
 const approvalMod = await server.ssrLoadModule('/src/services/attendanceApprovalService.js')
+const { default: ProtectedRoute } = await server.ssrLoadModule('/src/components/ProtectedRoute.jsx')
+const { default: MobileLayout } = await server.ssrLoadModule('/src/components/mobile/MobileLayout.jsx')
+const { default: MobileBerandaPage } = await server.ssrLoadModule('/src/pages/mobile/MobileBerandaPage.jsx')
+const { default: MobileAdminRekapPage } = await server.ssrLoadModule('/src/pages/mobile/MobileAdminRekapPage.jsx')
+const { default: MobileAdminPresensiManualPage } = await server.ssrLoadModule('/src/pages/mobile/MobileAdminPresensiManualPage.jsx')
+const { default: MobileAdminStaffPage } = await server.ssrLoadModule('/src/pages/mobile/MobileAdminStaffPage.jsx')
+const { MotionConfig } = await server.ssrLoadModule('framer-motion')
+const { ThemeProvider } = await server.ssrLoadModule('/src/context/ThemeContext.jsx')
+const { AppearanceProvider } = await server.ssrLoadModule('/src/context/AppearanceContext.jsx')
 
 await server.close()
 
@@ -465,6 +494,271 @@ test('enforceRoleMenuBoundaries membersihkan matriks lama Admin Unit & memulihka
   assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/mobile/admin-staff'), true)
   assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/mobile/admin-presensi-manual'), true)
   assert.equal(canAccessPath(afterHydrate, ROLE_KEPALA_SEKOLAH, '/mobile/persetujuan-presensi-manual'), true)
+})
+
+// 7. Regresi navigasi mobile Admin Unit (trailing slash, alias role, sinkronisasi role & konsistensi Beranda vs ProtectedRoute)
+test('Navigasi mobile Admin Unit konsisten antara Beranda, ProtectedRoute, trailing slash, dan sinkronisasi role', () => {
+  // Trailing slash & alias role
+  assert.equal(canAccessPath(stateAdminSD, ROLE_ADMIN_UNIT, '/mobile/admin-rekap/'), true)
+  assert.equal(canAccessPath(stateAdminSD, ROLE_ADMIN_UNIT, '/mobile/admin-presensi-manual/'), true)
+  assert.equal(canAccessPath(stateAdminSD, ROLE_ADMIN_UNIT, '/mobile/admin-staff/'), true)
+  assert.equal(canAccessPath(stateAdminSD, 'admin_unit', '/mobile/admin-rekap'), true)
+  assert.equal(canAccessPath(stateAdminSD, 'Admin SD', '/mobile/admin-staff'), true)
+  assert.equal(hasPermission(stateAdminSD, 'admin_unit', 'dataGuruPegawai', 'edit'), true)
+  assert.equal(hasPermission(stateAdminSD, 'admin_unit', 'dataGuruPegawai', 'delete'), false)
+
+  const renderRoute = (user, path, staffOverride = null) => {
+    const memSession = new Map()
+    const memLocal = new Map()
+    memLocal.set('simpres.auth.session', JSON.stringify({ user: store.sanitizeSessionUser(user), remember: true, at: Date.now() }))
+    if (staffOverride) {
+      memLocal.set('simpres.staff', JSON.stringify(staffOverride))
+    }
+    const localStorageMock = {
+      getItem: (k) => memLocal.get(k) ?? null,
+      setItem: (k, v) => memLocal.set(k, String(v)),
+      removeItem: (k) => memLocal.delete(k),
+    }
+    const sessionStorageMock = {
+      getItem: (k) => memSession.get(k) ?? null,
+      setItem: (k, v) => memSession.set(k, String(v)),
+      removeItem: (k) => memSession.delete(k),
+    }
+    globalThis.window.localStorage = localStorageMock
+    globalThis.window.sessionStorage = sessionStorageMock
+    globalThis.localStorage = localStorageMock
+    globalThis.sessionStorage = sessionStorageMock
+    globalThis.window.location.pathname = path
+
+    return renderToString(
+      React.createElement(ThemeProvider, null,
+        React.createElement(AppearanceProvider, null,
+          React.createElement(store.SimPresProvider, null,
+            React.createElement(MotionConfig, { reducedMotion: 'user' },
+              React.createElement(MemoryRouter, { initialEntries: [path] },
+                React.createElement(Routes, null,
+                  React.createElement(Route, { path: '/login', element: React.createElement('div', null, 'LOGIN_PAGE') }),
+                  React.createElement(Route, { element: React.createElement(ProtectedRoute, null, React.createElement(MobileLayout, null)) },
+                    React.createElement(Route, { path: '/mobile/home', element: React.createElement(MobileBerandaPage, null) }),
+                    React.createElement(Route, { path: '/mobile/admin-rekap', element: React.createElement(MobileAdminRekapPage, null) }),
+                    React.createElement(Route, { path: '/mobile/admin-presensi-manual', element: React.createElement(MobileAdminPresensiManualPage, null) }),
+                    React.createElement(Route, { path: '/mobile/admin-staff', element: React.createElement(MobileAdminStaffPage, null) }),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    )
+  }
+
+  // adminsd1 dan admintk: semua 3 menu operasional ter-render di bawah ProtectedRoute + MobileLayout
+  for (const accId of ['adminsd1', 'admintk']) {
+    const acc = store.findAccountByIdentifier(initialState, accId)
+    assert.equal(acc.role, ROLE_ADMIN_UNIT)
+    const homeHtml = renderRoute(acc, '/mobile/home')
+    assert.ok(homeHtml.includes('Menu Operasional Admin Unit'), `${accId} melihat Menu Operasional Admin Unit`)
+    assert.ok(homeHtml.includes('/mobile/admin-rekap'), `${accId} punya tautan /mobile/admin-rekap`)
+    assert.ok(homeHtml.includes('/mobile/admin-presensi-manual'), `${accId} punya tautan /mobile/admin-presensi-manual`)
+    assert.ok(homeHtml.includes('/mobile/admin-staff'), `${accId} punya tautan /mobile/admin-staff`)
+    assert.ok(homeHtml.includes('/dashboard'), `${accId} punya tautan /dashboard`)
+
+    assert.ok(renderRoute(acc, '/mobile/admin-rekap').includes('Rekap Presensi Unit'), `${accId} membuka Rekap Presensi`)
+    assert.ok(renderRoute(acc, '/mobile/admin-presensi-manual').includes('Pengajuan Presensi Manual'), `${accId} membuka Presensi Manual`)
+    assert.ok(renderRoute(acc, '/mobile/admin-staff').includes('Data Guru &amp; Pegawai'), `${accId} membuka Data Pegawai`)
+  }
+
+  // Mismatch case (mis. akun Supabase Auth role='Guru' sementara staff.role='Admin Unit'):
+  // Beranda tidak boleh menampilkan kartu operasional yang akan memantul ke Beranda saat diklik.
+  const supaGuruMismatchState = {
+    ...initialState,
+    staff: initialState.staff.map((s) => (s.id === 104 ? { ...s, role: ROLE_ADMIN_UNIT } : s)),
+    currentUser: {
+      id: 'uid-104',
+      username: 'elisa-jwt',
+      niy: '021720004',
+      staffId: 104,
+      pegawaiId: 104,
+      role: ROLE_GURU,
+      unitId: 'sd',
+      status: 'Aktif',
+      supabaseAuthenticated: true,
+    },
+    isAuthenticated: true,
+    selectedUnitId: 'sd',
+  }
+  const afterRemoteForSupa = simPresReducer(supaGuruMismatchState, {
+    type: 'HYDRATE_STAFF_REMOTE',
+    payload: [{ niy: '021720004', name: 'Elisa Pitriani, S.Pd', role: ROLE_ADMIN_UNIT, unitId: 'sd', status: 'Aktif' }],
+  })
+  assert.equal(afterRemoteForSupa.currentUser.role, ROLE_GURU, 'Sesi JWT Supabase tidak boleh dinaikkan dari tabel staff')
+
+  // Akun lokal (non-JWT) yang dipromosikan di public.staff -> currentUser tersinkron ke Admin Unit
+  const localGuruState = {
+    ...initialState,
+    currentUser: {
+      id: 'USR-105',
+      username: '021719005',
+      niy: '021719005',
+      staffId: 105,
+      pegawaiId: 105,
+      role: ROLE_GURU,
+      unitId: 'sd',
+      status: 'Aktif',
+      isStaffAccount: true,
+    },
+    isAuthenticated: true,
+    selectedUnitId: 'sd',
+  }
+  const afterHydratePromote = simPresReducer(localGuruState, {
+    type: 'HYDRATE_STAFF_REMOTE',
+    payload: [{ niy: '021719005', name: 'Safira Martin, S.Pd', role: ROLE_ADMIN_UNIT, unitId: 'sd', status: 'Aktif' }],
+  })
+  assert.equal(afterHydratePromote.currentUser.role, ROLE_ADMIN_UNIT)
+  assert.equal(canAccessPath(afterHydratePromote, afterHydratePromote.currentUser.role, '/mobile/admin-rekap'), true)
+
+  // SYNC_STORAGE_STAFF juga menyinkronkan akun lokal tanpa menaikkan ke Superadmin
+  const afterSyncSuper = simPresReducer(localGuruState, {
+    type: 'SYNC_STORAGE_STAFF',
+    payload: localGuruState.staff.map((s) => (s.id === 105 ? { ...s, role: ROLE_SUPERADMIN } : s)),
+  })
+  assert.equal(afterSyncSuper.currentUser.role, ROLE_GURU, 'Tidak boleh otomatis naik ke Superadmin dari staff')
+
+  // adminsd1 (isStaffAccount: false, staff.role: 'Operator/Pegawai') TIDAK boleh turun ke Guru saat HYDRATE_STAFF_REMOTE
+  const adminSdLocal = {
+    ...stateAdminSD,
+    currentUser: { ...adminSdUser, isStaffAccount: false },
+  }
+  const afterHydrateAdminSd = simPresReducer(adminSdLocal, {
+    type: 'HYDRATE_STAFF_REMOTE',
+    payload: [{ niy: '021720004', name: 'Elisa Pitriani, S.Pd', role: 'Operator/Pegawai', unitId: 'sd', status: 'Aktif' }],
+  })
+  assert.equal(afterHydrateAdminSd.currentUser.role, ROLE_ADMIN_UNIT, 'adminsd1 tetap Admin Unit meski jabatan di tabel staff Operator/Pegawai')
+
+  // Pastikan MobileBerandaPage tidak memakai staff.role sebagai override role akses (satu sumber kebenaran selectCurrentUserRole)
+  const berandaSrc = fs.readFileSync('src/pages/mobile/MobileBerandaPage.jsx', 'utf8')
+  assert.equal(/const\s+staffRole\s*=/.test(berandaSrc), false, 'MobileBerandaPage tidak boleh meng-override role akses dengan staff.role')
+  assert.ok(berandaSrc.includes('canAccessPath(state, currentRole, item.to)'), 'MobileBerandaPage memfilter shortcut lewat canAccessPath')
+
+  // UPDATE_ADMIN_USER menyinkronkan sesi aktif lokal
+  const withAdminRow = {
+    ...localGuruState,
+    adminUsers: [
+      ...localGuruState.adminUsers,
+      { id: 999, niy: '021719005', staffId: 105, role: ROLE_GURU, unitId: 'sd', name: 'Safira Martin, S.Pd', status: 'Aktif' },
+    ],
+  }
+  const afterUpdateAdmin = simPresReducer(withAdminRow, {
+    type: 'UPDATE_ADMIN_USER',
+    payload: { id: 999, niy: '021719005', staffId: 105, role: ROLE_ADMIN_UNIT, unitId: 'sd', name: 'Safira Martin, S.Pd' },
+  })
+  assert.equal(afterUpdateAdmin.currentUser.role, ROLE_ADMIN_UNIT)
+})
+
+// 8. Login menggunakan NIY guru/pegawai yang dijadikan Admin Unit (seed & hasil promosi UPDATE_STAFF)
+test('Login memakai NIY guru/pegawai yang dijadikan Admin Unit tetap berhak membuka seluruh menu operasional', () => {
+  // 8a. Akun bawaan Elisa (NIY 021720004, adminsd1): sandi portal memberi role Admin Unit; sandi default NIY tetap Guru
+  const loginNiyPortal = store.authenticateCredentials(initialState, '021720004', 'SDit@2026')
+  assert.equal(loginNiyPortal.ok, true)
+  assert.equal(loginNiyPortal.user.role, ROLE_ADMIN_UNIT)
+  assert.equal(loginNiyPortal.user.username, 'adminsd1')
+  assert.equal(loginNiyPortal.user.staffId, 104)
+  assert.equal(loginNiyPortal.user.isStaffAccount, false)
+  assert.equal(store.accountLoginKey(store.sanitizeSessionUser(loginNiyPortal.user)), 'adminsd1')
+  assert.equal(store.findAccountByIdentifier(initialState, 'adminsd1').role, ROLE_ADMIN_UNIT)
+  assert.equal(canAccessPath(initialState, loginNiyPortal.user.role, '/mobile/admin-rekap'), true)
+  assert.equal(canAccessPath(initialState, loginNiyPortal.user.role, '/mobile/admin-presensi-manual'), true)
+  assert.equal(canAccessPath(initialState, loginNiyPortal.user.role, '/mobile/admin-staff'), true)
+  assert.equal(canAccessPath(initialState, loginNiyPortal.user.role, '/dashboard'), true)
+
+  const loginNiyDefault = store.authenticateCredentials(initialState, '021720004', '021720004')
+  assert.equal(loginNiyDefault.ok, true)
+  assert.equal(loginNiyDefault.user.role, ROLE_ADMIN_UNIT, 'Akun pegawai Elisa (jabatanAsli Operator/Pegawai, role Admin Unit) login via NIY & sandi sendiri sebagai Admin Unit')
+  assert.equal(loginNiyDefault.user.isStaffAccount, true)
+  assert.equal(loginNiyDefault.user.staffId, 104)
+  assert.equal(initialState.staff.find((s) => s.id === 104).jabatanAsli, 'Operator/Pegawai')
+
+  // 8b. Guru yang dipromosikan ke Admin Unit via UPDATE_STAFF (Safira Martin, NIY 021719005)
+  const promotedState = simPresReducer(stateSuper, {
+    type: 'UPDATE_STAFF',
+    payload: { id: 105, role: ROLE_ADMIN_UNIT },
+  })
+  assert.equal(promotedState.staff.find((s) => s.id === 105).jabatanAsli, 'Guru Kelas 1', 'Jabatan asli Guru Kelas 1 wajib tersimpan saat dipromosikan')
+  assert.equal(
+    store.selectStaffJournalKind(promotedState, promotedState.staff.find((s) => s.id === 105)),
+    'teaching',
+    'Guru yang diberi role Admin Unit tetap memiliki jenis jurnal mengajar (teaching)',
+  )
+  assert.equal(
+    store.selectStaffJournalKind(initialState, initialState.staff.find((s) => s.id === 104)),
+    'staff_daily',
+    'Elisa (Operator/Pegawai yang diberi role Admin Unit) tetap memiliki jurnal harian pegawai',
+  )
+  const loginPromoted = store.authenticateCredentials(promotedState, '021719005', '021719005')
+  assert.equal(loginPromoted.ok, true)
+  assert.equal(loginPromoted.user.role, ROLE_ADMIN_UNIT)
+  assert.equal(loginPromoted.user.unitId, 'sd')
+  assert.equal(loginPromoted.user.staffId, 105)
+
+  // Tetap Admin Unit walau Supabase mengembalikan role lama (Guru Kelas 1) pada HYDRATE_STAFF_REMOTE
+  const loggedInPromoted = {
+    ...promotedState,
+    currentUser: loginPromoted.user,
+    isAuthenticated: true,
+    selectedUnitId: 'sd',
+  }
+  const afterStaleRemote = simPresReducer(loggedInPromoted, {
+    type: 'HYDRATE_STAFF_REMOTE',
+    payload: [{ niy: '021719005', name: 'Safira Martin, S.Pd', role: 'Guru Kelas 1', unitId: 'sd', status: 'Aktif' }],
+  })
+  assert.equal(afterStaleRemote.staff.find((s) => s.id === 105).role, ROLE_ADMIN_UNIT)
+  assert.equal(afterStaleRemote.currentUser.role, ROLE_ADMIN_UNIT)
+  assert.equal(canAccessPath(afterStaleRemote, afterStaleRemote.currentUser.role, '/mobile/admin-rekap'), true)
+  assert.equal(canAccessPath(afterStaleRemote, afterStaleRemote.currentUser.role, '/mobile/admin-presensi-manual'), true)
+  assert.equal(canAccessPath(afterStaleRemote, afterStaleRemote.currentUser.role, '/mobile/admin-staff'), true)
+  assert.equal(canAccessPath(afterStaleRemote, afterStaleRemote.currentUser.role, '/dashboard'), true)
+
+  // Bahkan bila state.staff sudah terlanjur berisi role lama, adminUsers tanpa sandi tetap menjaga hak Admin Unit pada findAccountByIdentifier
+  const staffRevertedOnly = {
+    ...promotedState,
+    staff: promotedState.staff.map((s) => (s.id === 105 ? { ...s, role: 'Guru Kelas 1' } : s)),
+  }
+  assert.equal(store.findAccountByIdentifier(staffRevertedOnly, '021719005').role, ROLE_ADMIN_UNIT)
+
+  // Pencabutan hak kembali ke Guru lewat dropdown generik memulihkan jabatan asli (Guru Kelas 1)
+  const demotedState = simPresReducer({ ...promotedState, currentUser: superadminUser }, {
+    type: 'UPDATE_STAFF',
+    payload: { id: 105, role: ROLE_GURU },
+  })
+  assert.equal(demotedState.staff.find((s) => s.id === 105).role, 'Guru Kelas 1', 'Jabatan asli Guru Kelas 1 harus pulih saat dikembalikan ke Guru')
+  assert.equal(demotedState.adminUsers.some((u) => u.staffId === 105), false)
+  assert.equal(store.authenticateCredentials(demotedState, '021719005', '021719005').user.role, ROLE_GURU)
+
+  // REFRESH_CURRENT_USER memperbarui role JWT lintas perangkat tanpa relogin
+  const jwtGuruState = {
+    ...initialState,
+    currentUser: { id: 'uid-105', authUid: 'uid-105', niy: '021719005', staffId: 105, role: ROLE_GURU, unitId: 'sd', status: 'Aktif', supabaseAuthenticated: true },
+    isAuthenticated: true,
+    selectedUnitId: 'sd',
+  }
+  const refreshed = simPresReducer(jwtGuruState, {
+    type: 'REFRESH_CURRENT_USER',
+    payload: { ...jwtGuruState.currentUser, role: ROLE_ADMIN_UNIT },
+  })
+  assert.equal(refreshed.currentUser.role, ROLE_ADMIN_UNIT)
+  assert.equal(refreshed.selectedUnitId, 'sd')
+  assert.equal(canAccessPath(refreshed, refreshed.currentUser.role, '/mobile/admin-rekap'), true)
+
+  // Verifikasi struktur sinkronisasi DB pada migrasi 022
+  const sql022 = fs.readFileSync('supabase/migrations/022_admin_unit_scope_and_manual_attendance_approval.sql', 'utf8')
+  assert.ok(sql022.includes('ADD COLUMN IF NOT EXISTS jabatan_asli TEXT'), 'Migrasi 022 menambah kolom jabatan_asli')
+  assert.ok(sql022.includes('normalize_staff_access_role'), 'Migrasi 022 punya normalizer role SQL')
+  assert.ok(sql022.includes('sync_staff_role_to_public_users'), 'Migrasi 022 punya trigger sinkronisasi public.staff -> public.users')
+  assert.ok(sql022.includes("u.role::text <> 'Superadmin'"), 'Trigger tidak boleh menurunkan akun Superadmin')
+  assert.ok(sql022.includes('REVOKE ALL ON FUNCTION public.sync_staff_role_to_public_users() FROM PUBLIC'), 'Fungsi trigger tidak boleh dapat dipanggil langsung lewat RPC')
+  assert.ok(sql022.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.staff'), 'Publikasi realtime mencakup public.staff')
+  assert.ok(sql022.includes('ALTER PUBLICATION supabase_realtime ADD TABLE public.users'), 'Publikasi realtime mencakup public.users')
 })
 
 console.log('\n' + '='.repeat(80))

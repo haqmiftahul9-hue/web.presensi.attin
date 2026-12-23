@@ -30,6 +30,8 @@ import {
   syncActivityLogToSupabase,
   syncPermissionMatrixToSupabase,
   flushPendingCoreSyncQueue,
+  hasPendingStaffSync,
+  subscribeStaffAndUsersRealtime,
 } from '../services/coreMasterSyncService.js'
 import { getPeriodeInfo } from '../utils/periodFormatter.js'
 import { stripCredentialSecrets } from '../utils/passwordHash.js'
@@ -37,6 +39,7 @@ import {
   isStrictSupabaseAuthEnabled,
   signInWithSupabase,
   restoreSupabaseSession,
+  refreshCurrentSupabaseUserProfile,
   updateSupabasePassword,
   signOutSupabase,
   subscribeSupabaseAuthState,
@@ -708,46 +711,53 @@ export const ROUTE_ROLES = {
   '/mobile/sekolah-aman': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
 }
 
+function normalizeRoutePath(path) {
+  const raw = String(path || '').trim()
+  if (!raw) return ''
+  return raw.length > 1 ? raw.replace(/\/+$/, '') : raw
+}
+
 /** Role yang boleh membuka sebuah path, atau null bila path tidak membatasi role. */
 export function roleBolehPath(path, role) {
+  const p = normalizeRoutePath(path)
   const normRole = normalisasiRole(role)
-  if (path === '/kesiswaan/sekolah-aman' || path === '/mobile/sekolah-aman') {
+  if (p === '/kesiswaan/sekolah-aman' || p === '/mobile/sekolah-aman') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/jurnal-mengajar' || path === '/mobile/rpp-rpm') {
+  if (p === '/mobile/jurnal-mengajar' || p === '/mobile/rpp-rpm') {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/jurnal-harian') {
+  if (p === '/mobile/jurnal-harian') {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/supervisi-jurnal' || path === '/mobile/supervisi-rpp-rpm' || path === '/akademik/rpp-rpm') {
+  if (p === '/mobile/supervisi-jurnal' || p === '/mobile/supervisi-rpp-rpm' || p === '/akademik/rpp-rpm') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/akademik' || path === '/mobile/kehadiran-siswa') {
+  if (p === '/mobile/akademik' || p === '/mobile/kehadiran-siswa') {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/piket-gerbang') {
+  if (p === '/mobile/piket-gerbang') {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/persetujuan-izin') {
+  if (p === '/mobile/persetujuan-izin') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/persetujuan-presensi-manual' || path === '/attendance-approvals') {
+  if (p === '/mobile/persetujuan-presensi-manual' || p === '/attendance-approvals') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (path === '/mobile/admin-monitoring') {
+  if (p === '/mobile/admin-monitoring') {
     return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
   }
-  if (path === '/mobile/admin-scan') {
+  if (p === '/mobile/admin-scan') {
     return [ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
   }
-  if (path === '/mobile/admin-presensi-manual' || path === '/mobile/admin-rekap' || path === '/mobile/admin-staff') {
+  if (p === '/mobile/admin-presensi-manual' || p === '/mobile/admin-rekap' || p === '/mobile/admin-staff') {
     return [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
   }
-  if (String(path || '').startsWith('/mobile')) {
+  if (p.startsWith('/mobile')) {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
   }
-  const daftar = ROUTE_ROLES[path]
+  const daftar = ROUTE_ROLES[p]
   return daftar ? daftar.includes(normRole) : true
 }
 
@@ -1733,14 +1743,37 @@ function reducerDasar(state, action) {
       const staffBaru = { ...sebelum, ...perubahan }
       if (!staffBaru) return state
 
-      const nextStaff = (state.staff || []).map((s) => (s.id === id ? staffBaru : s))
-      writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
-
       const roleSebelum = normalisasiRole(sebelum.role)
-      const roleBaru =
+      const requestedRole =
         perubahan.role != null && String(perubahan.role).trim() !== ''
           ? normalisasiRole(perubahan.role)
           : roleSebelum
+      const isPromotingFromStaff =
+        roleSebelum === ROLE_GURU &&
+        [ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN].includes(requestedRole)
+      if (isPromotingFromStaff) {
+        // Simpan nama jabatan asli (mis. "Operator/Pegawai", "Guru Kelas 1") agar
+        // tetap tampil sebagai jabatan dan pulih saat hak admin dicabut kembali.
+        staffBaru.jabatanAsli = sebelum.jabatanAsli || sebelum.role
+      } else if (
+        perubahan.role != null &&
+        String(perubahan.role).trim().toLowerCase() === 'guru' &&
+        sebelum.jabatanAsli
+      ) {
+        // Saat dikembalikan ke role Guru/Pegawai dari dropdown tabel, pulihkan nama jabatan asli.
+        staffBaru.role = sebelum.jabatanAsli
+      } else if (
+        perubahan.role != null &&
+        requestedRole === ROLE_GURU &&
+        !isStructuralAdminRole(perubahan.role)
+      ) {
+        staffBaru.jabatanAsli = perubahan.role
+      }
+
+      const nextStaff = (state.staff || []).map((s) => (s.id === id ? staffBaru : s))
+      writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+
+      const roleBaru = normalisasiRole(staffBaru.role)
       const roleBerubah = roleBaru !== roleSebelum
 
       const isTargetAdminRole = [ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN].includes(roleBaru)
@@ -2354,12 +2387,42 @@ logs: [
         : state.userAccounts
       writePersistedItem(PERSISTED_ADMIN_USERS_KEY, nextAdminUsers)
       writePersistedItem(PERSISTED_USER_ACCOUNTS_KEY, nextUserAccounts)
+      let nextCurrentUser = state.currentUser
+      let nextSelectedUnitId = state.selectedUnitId
+      if (
+        !isStrictSupabaseAuthEnabled() &&
+        state.currentUser &&
+        !state.currentUser.supabaseAuthenticated &&
+        (state.currentUser.id === payload.id ||
+          (targetNiy && normalizeIdentifier(state.currentUser.niy) === normalizeIdentifier(targetNiy)) ||
+          (payload.staffId != null && state.currentUser.staffId === payload.staffId))
+      ) {
+        const updatedAdmin = nextAdminUsers.find((u) => u.id === payload.id)
+        const nextRole = updatedAdmin?.role ? normalisasiRole(updatedAdmin.role) : normalisasiRole(state.currentUser.role)
+        const allowRoleUpdate = nextRole !== ROLE_SUPERADMIN || normalisasiRole(state.currentUser.role) === ROLE_SUPERADMIN
+        if (allowRoleUpdate && updatedAdmin) {
+          nextCurrentUser = {
+            ...state.currentUser,
+            role: nextRole,
+            unitId: updatedAdmin.unitId ?? state.currentUser.unitId,
+            name: updatedAdmin.name || state.currentUser.name,
+          }
+          nextSelectedUnitId = initialUnitScope(nextCurrentUser)
+          const stored = readStoredSession()
+          if (stored?.user) {
+            const keepRemember = Boolean(stored.remember) && isMobileSessionRole(nextRole)
+            writeStoredSession({ user: nextCurrentUser, remember: keepRemember, at: stored.at || Date.now() }, keepRemember)
+          }
+        }
+      }
       return {
         ...state,
         adminUsers: nextAdminUsers,
         staff: staffSetelah,
         // Akun mobile ikut diperbarui bila baris mengelola pegawai/guru atau kepala sekolah
         userAccounts: nextUserAccounts,
+        currentUser: nextCurrentUser,
+        selectedUnitId: nextSelectedUnitId,
       }
     }
     case 'RESET_STAFF_PASSWORD': {
@@ -2557,14 +2620,35 @@ logs: [
       const mergedStaff = (state.staff || []).map((existing) => {
         const remote = byNiy.get(String(existing.niy || '').trim())
         if (!remote) return existing
+        const existingRole = normalisasiRole(existing.role)
+        const remoteRole = normalisasiRole(remote.role)
+        const hasActiveLocalRoleGrant =
+          existingRole !== ROLE_GURU &&
+          existingRole !== ROLE_SUPERADMIN &&
+          remoteRole === ROLE_GURU &&
+          (state.adminUsers || []).some(
+            (u) =>
+              u.status === 'Aktif' &&
+              (u.staffId === existing.id ||
+                (existing.niy && normalizeIdentifier(u.niy) === normalizeIdentifier(existing.niy))) &&
+              normalisasiRole(u.role) === existingRole,
+          )
+        const keepLocalRole = !isStrictSupabaseAuthEnabled() && (hasPendingStaffSync(existing.niy) || hasActiveLocalRoleGrant)
         return {
           ...existing,
           ...remote,
+          ...(keepLocalRole ? { role: existing.role } : {}),
+          jabatanAsli: remote.jabatanAsli || existing.jabatanAsli || '',
           foto: remote.foto || (String(existing.foto || '').startsWith('data:') ? existing.foto : ''),
         }
       })
       writePersistedItem(PERSISTED_STAFF_KEY, mergedStaff)
-      return { ...state, staff: mergedStaff }
+      const synced = syncCurrentUserFromLocalStaff(state, mergedStaff)
+      return {
+        ...state,
+        staff: mergedStaff,
+        ...(synced ? { currentUser: synced.currentUser, selectedUnitId: synced.selectedUnitId } : {}),
+      }
     }
     case 'ADD_HOLIDAY': {
       const h = action.payload || {}
@@ -2616,8 +2700,15 @@ logs: [
     }
     case 'SYNC_STORAGE_UNITS':
       return { ...state, units: action.payload }
-    case 'SYNC_STORAGE_STAFF':
-      return { ...state, staff: action.payload }
+    case 'SYNC_STORAGE_STAFF': {
+      const nextStaff = Array.isArray(action.payload) ? action.payload : state.staff
+      const synced = syncCurrentUserFromLocalStaff(state, nextStaff)
+      return {
+        ...state,
+        staff: nextStaff,
+        ...(synced ? { currentUser: synced.currentUser, selectedUnitId: synced.selectedUnitId } : {}),
+      }
+    }
     case 'SYNC_STORAGE_LEAVES':
       return { ...state, leaves: action.payload }
     case 'SYNC_STORAGE_SETTINGS':
@@ -2707,6 +2798,26 @@ logs: [
         authErrorCode: null,
         passwordChangeRequested: false,
       }
+    case 'REFRESH_CURRENT_USER': {
+      const nextUser = action.payload
+      if (!nextUser) return state
+      const prev = state.currentUser
+      if (
+        prev &&
+        prev.role === nextUser.role &&
+        prev.unitId === nextUser.unitId &&
+        prev.status === nextUser.status &&
+        prev.staffId === nextUser.staffId &&
+        prev.name === nextUser.name
+      ) {
+        return state
+      }
+      return {
+        ...state,
+        currentUser: nextUser,
+        selectedUnitId: initialUnitScope(nextUser),
+      }
+    }
     case 'LOGIN_FAILURE':
       // Kode penyebab disimpan terpisah dari pesan supaya halaman login bisa
       // menampilkan keduanya tanpa parsesi teks.
@@ -4048,8 +4159,20 @@ export function findAccountByIdentifier(state, identifier) {
     const staffMatch = userAccount.pegawaiId
       ? state.staff?.find((s) => s.id === userAccount.pegawaiId)
       : (userAccount.niy ? state.staff?.find((s) => normalizeIdentifier(s.niy) === normalizeIdentifier(userAccount.niy)) : null)
-    const effectiveRole = staffMatch?.role ? normalisasiRole(staffMatch.role) : normalisasiRole(userAccount.role || ROLE_GURU_PEGAWAI)
-    const effectiveUnitId = staffMatch?.unitId || userAccount.unitId
+    const adminMatch = (state.adminUsers || []).find(
+      (u) =>
+        u.status === 'Aktif' &&
+        !u.password &&
+        ((userAccount.pegawaiId != null && u.staffId === userAccount.pegawaiId) ||
+          (userAccount.niy && normalizeIdentifier(u.niy) === normalizeIdentifier(userAccount.niy))),
+    )
+    const staffRole = staffMatch?.role ? normalisasiRole(staffMatch.role) : null
+    const adminRole = adminMatch?.role ? normalisasiRole(adminMatch.role) : null
+    const effectiveRole =
+      adminRole && adminRole !== ROLE_SUPERADMIN && (!staffRole || staffRole === ROLE_GURU_PEGAWAI)
+        ? adminRole
+        : (staffRole || normalisasiRole(userAccount.role || ROLE_GURU_PEGAWAI))
+    const effectiveUnitId = adminMatch?.unitId || staffMatch?.unitId || userAccount.unitId
     return {
       ...userAccount,
       role: effectiveRole,
@@ -4118,8 +4241,45 @@ function buildStaffAccount(state, staff) {
   }
 }
 
+function syncCurrentUserFromLocalStaff(state, nextStaff) {
+  if (isStrictSupabaseAuthEnabled()) return null
+  const current = state?.currentUser
+  if (!current || current.supabaseAuthenticated || !Array.isArray(nextStaff)) return null
+  const staffId = current.staffId ?? current.pegawaiId ?? null
+  const curNiy = normalizeIdentifier(current.niy)
+  const match = nextStaff.find((s) =>
+    (staffId != null && s.id === staffId) ||
+    (curNiy && normalizeIdentifier(s.niy) === curNiy),
+  )
+  if (!match) return null
+  const curRole = normalisasiRole(current.role)
+  const matchRole = normalisasiRole(match.role)
+  if (!matchRole || curRole === ROLE_SUPERADMIN || matchRole === ROLE_SUPERADMIN) return null
+  // Jangan turunkan akun portal/adminUsers (mis. adminsd1 yang di tabel staff berjabatan Operator/Pegawai).
+  const isStaffGrantedUnitRole = curRole === ROLE_GURU && [ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI].includes(matchRole)
+  const shouldSyncRole = current.isStaffAccount ? matchRole !== curRole : isStaffGrantedUnitRole
+  const nextRole = shouldSyncRole ? matchRole : curRole
+  const nextUnitId = match.unitId || current.unitId
+  if (nextRole === curRole && nextUnitId === current.unitId) return null
+  const nextCurrentUser = {
+    ...current,
+    role: nextRole,
+    unitId: nextUnitId,
+  }
+  const stored = readStoredSession()
+  if (stored?.user) {
+    const keepRemember = Boolean(stored.remember) && isMobileSessionRole(nextRole)
+    writeStoredSession({ user: nextCurrentUser, remember: keepRemember, at: stored.at || Date.now() }, keepRemember)
+  }
+  return {
+    currentUser: nextCurrentUser,
+    selectedUnitId: initialUnitScope(nextCurrentUser),
+  }
+}
+
 export function roleCanViewMenu(state, role, menuKey) {
-  const permissions = state.permissionMatrix?.[role]
+  const normRole = normalisasiRole(role)
+  const permissions = state.permissionMatrix?.[normRole] ?? state.permissionMatrix?.[role]
   if (!permissions) return false
   const perms = permissions[menuKey]
   return Array.isArray(perms) ? perms.includes('view') : false
@@ -4136,13 +4296,14 @@ export function roleCanViewMenu(state, role, menuKey) {
  * mungkin ada tempat yang menilai hak akses dengan aturan berbeda.
  */
 export function canAccessPath(state, role, path) {
-  if (!roleBolehPath(path, role)) return false
+  const p = normalizeRoutePath(path)
+  if (!roleBolehPath(p, role)) return false
   // Halaman terminal /403 bukan bagian dari aplikasi mobile maupun desktop,
   // jadi dikecualikan dari aturan mode — itulah yang membuatnya bisa menjadi
   // tempat mendarat untuk role dari kedua mode.
-  const terminal = path === ACCESS_DENIED_PATH
-  if (!terminal && normalisasiRole(role) === ROLE_GURU && !String(path || '').startsWith('/mobile')) return false
-  const menuKey = ROUTE_MENU_KEYS[path]
+  const terminal = p === ACCESS_DENIED_PATH
+  if (!terminal && normalisasiRole(role) === ROLE_GURU && !p.startsWith('/mobile')) return false
+  const menuKey = ROUTE_MENU_KEYS[p]
   if (!menuKey) return false
   return roleCanViewMenu(state, role, menuKey)
 }
@@ -4246,16 +4407,38 @@ export function authenticateCredentials(state, identifier, password) {
 
   const expectedPassword = account.password || account.niy || INITIAL_ACCOUNT_PASSWORD
   if (password !== expectedPassword) {
-    // Jika akun pegawai masih memakai sandi bawaan NIY tetapi akunnya juga terdaftar
-    // di adminUsers dengan sandi portal (mis. Kepala Sekolah login via NIY/email),
-    // izinkan login menggunakan sandi adminUsers tersebut.
+    // Jika guru/pegawai yang juga terdaftar di adminUsers (mis. Admin Unit / Kepala Sekolah)
+    // login memakai NIY/email dengan sandi portal adminUsers, gunakan peran & identitas portalnya.
     const adminPortalMatch = (state.adminUsers || []).find(
-      (u) => identifierMatches(u, normalizeIdentifier(identifier)) || (account.niy && normalizeIdentifier(u.niy) === normalizeIdentifier(account.niy)),
+      (u) =>
+        u.status !== 'Nonaktif' &&
+        (identifierMatches(u, normalizeIdentifier(identifier)) ||
+          (account.niy && normalizeIdentifier(u.niy) === normalizeIdentifier(account.niy))),
     )
-    const isDefaultNiyPassword = account.isStaffAccount && expectedPassword === account.niy
-    if (!(isDefaultNiyPassword && adminPortalMatch?.password && password === adminPortalMatch.password)) {
-      return { ok: false, error: AUTH_ERRORS.WRONG_PASSWORD, code: 'PASSWORD_SALAH' }
+    if (account.isStaffAccount && adminPortalMatch?.password && password === adminPortalMatch.password && password !== account.niy) {
+      const portalRole = normalisasiRole(adminPortalMatch.role)
+      if (!roleDikenal(portalRole) || !state.permissionMatrix?.[portalRole]) {
+        return { ok: false, error: AUTH_ERRORS.ROLE_UNAVAILABLE, code: 'ROLE_TIDAK_TERSEDIA' }
+      }
+      const portalUnitId = adminPortalMatch.unitId || account.unitId
+      if (portalRole !== ROLE_SUPERADMIN && (!portalUnitId || !(state.units || []).some((u) => u.id === portalUnitId))) {
+        return { ok: false, error: AUTH_ERRORS.UNIT_NOT_FOUND, code: 'UNIT_TIDAK_DITEMUKAN' }
+      }
+      const portalIsStaffMobileRole = portalRole === ROLE_GURU_PEGAWAI || portalRole === ROLE_KEPALA_SEKOLAH
+      return {
+        ok: true,
+        user: {
+          ...adminPortalMatch,
+          role: portalRole,
+          unitId: portalUnitId,
+          staffId: account.staffId ?? adminPortalMatch.staffId ?? null,
+          pegawaiId: account.pegawaiId ?? adminPortalMatch.pegawaiId ?? adminPortalMatch.staffId ?? null,
+          status,
+          isStaffAccount: portalIsStaffMobileRole,
+        },
+      }
     }
+    return { ok: false, error: AUTH_ERRORS.WRONG_PASSWORD, code: 'PASSWORD_SALAH' }
   }
 
   return { ok: true, user: { ...account, role, status } }
@@ -4578,11 +4761,12 @@ export function SimPresProvider({ children }) {
       }
       await flushPendingCoreSyncQueue()
       if (cancelled) return
-      const [remoteSettings, remoteUnits, remoteStaff, remoteHolidays] = await Promise.all([
+      const [remoteSettings, remoteUnits, remoteStaff, remoteHolidays, refreshedProfile] = await Promise.all([
         fetchGlobalSettingsFromSupabase(),
         fetchUnitsFromSupabase(),
         fetchStaffFromSupabase(),
         fetchHolidaysFromSupabase(),
+        refreshCurrentSupabaseUserProfile(),
       ])
       if (cancelled) return
       if (remoteSettings) {
@@ -4596,6 +4780,12 @@ export function SimPresProvider({ children }) {
       }
       if (Array.isArray(remoteHolidays) && remoteHolidays.length > 0) {
         dispatch({ type: 'HYDRATE_HOLIDAYS_REMOTE', payload: remoteHolidays })
+      }
+      if (refreshedProfile?.inactive) {
+        clearStoredSession()
+        dispatch({ type: 'LOGOUT' })
+      } else if (refreshedProfile?.user) {
+        dispatch({ type: 'REFRESH_CURRENT_USER', payload: refreshedProfile.user })
       }
     }
 
@@ -4618,21 +4808,55 @@ export function SimPresProvider({ children }) {
       },
     })
 
+    const unsubStaffUsers = subscribeStaffAndUsersRealtime({
+      authUserId: state.currentUser?.authUid || null,
+      onStaffChange: () => {
+        fetchStaffFromSupabase().then((rows) => {
+          if (!cancelled && Array.isArray(rows) && rows.length > 0) {
+            dispatch({ type: 'HYDRATE_STAFF_REMOTE', payload: rows })
+          }
+        })
+      },
+      onCurrentUserChange: () => {
+        refreshCurrentSupabaseUserProfile().then((res) => {
+          if (cancelled || !res) return
+          if (res.inactive) {
+            clearStoredSession()
+            dispatch({ type: 'LOGOUT' })
+          } else if (res.user) {
+            dispatch({ type: 'REFRESH_CURRENT_USER', payload: res.user })
+          }
+        })
+      },
+    })
+
     const onWindowFocus = () => {
       void syncUnitsAndSettingsFromServer()
     }
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        void syncUnitsAndSettingsFromServer()
+      }
+    }
     if (typeof window !== 'undefined') {
       window.addEventListener('focus', onWindowFocus)
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange)
     }
 
     return () => {
       cancelled = true
       unsubRealtime()
+      unsubStaffUsers()
       if (typeof window !== 'undefined') {
         window.removeEventListener('focus', onWindowFocus)
       }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange)
+      }
     }
-  }, [state.currentUser?.id, state.currentUser?.role])
+  }, [state.currentUser?.id, state.currentUser?.authUid, state.currentUser?.role])
 
   useEffect(() => {
     if (!state.currentUser) {
@@ -5074,7 +5298,8 @@ export function getRolePermissions(state, role) {
 }
 
 export function hasPermission(state, role, menuKey, action) {
-  const permissions = state.permissionMatrix?.[role]
+  const normRole = normalisasiRole(role)
+  const permissions = state.permissionMatrix?.[normRole] ?? state.permissionMatrix?.[role]
   if (!permissions) return false
   const perms = permissions[menuKey]
   return Array.isArray(perms) ? perms.includes(action) : false
@@ -7213,7 +7438,7 @@ export function isNonTeachingStaff(staff, { schedules = [], homeroomClasses = []
   if (Array.isArray(homeroomClasses) && homeroomClasses.length > 0) return false
   if (Array.isArray(schedules) && schedules.length > 0) return false
 
-  const roleText = String(staff.role || '').trim().toLowerCase()
+  const roleText = String(staff.jabatanAsli || staff.role || '').trim().toLowerCase()
   const empStatus = String(staff.statusPegawai || '').trim().toLowerCase()
 
   // Guru tetap dianggap pendidik walau merangkap (mis. "Guru Biologi & Laboran")

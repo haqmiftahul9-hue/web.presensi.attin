@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectSelfLeaves,
-  selectCurrentUserRole, hasPermission, normalisasiRole, selectActionablePendingLeavesCount,
+  selectCurrentUserRole, hasPermission, canAccessPath, selectActionablePendingLeavesCount,
   ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI,
   selectTeacherSchedules, selectTeacherHomeroomClasses, selectTeacherGateDutySchedules,
   selectStaffJournalKind,
@@ -114,12 +114,9 @@ function MobileBerandaPage() {
   const izin = useMemo(() => (state ? selectSelfLeaves(state) : []), [state])
   const menungguIzin = izin.filter((l) => isLeavePending(l.status)).length
 
-  const userRole = state ? selectCurrentUserRole(state) : ''
-  const normUserRole = state ? normalisasiRole(userRole) : ''
-  const staffRole = staff?.role ? normalisasiRole(staff.role) : null
-  const currentRole = [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normUserRole)
-    ? normUserRole
-    : (staffRole || normUserRole)
+  // Gunakan satu sumber kebenaran yang sama dengan ProtectedRoute (selectCurrentUserRole)
+  // agar kartu operasional yang tampil tidak pernah memantul kembali ke Beranda saat diklik.
+  const currentRole = state ? selectCurrentUserRole(state) : ''
   const effectiveUnitId = staff?.unitId || state?.currentUser?.unitId || null
   const effectiveUnit = effectiveUnitId && state ? selectUnitById(state, effectiveUnitId) : unit
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
@@ -198,6 +195,8 @@ function MobileBerandaPage() {
     if (!isLeaderOrAdmin) return []
     const items = []
 
+    const allowItem = (item) => !state || canAccessPath(state, currentRole, item.to)
+
     // Admin Unit: TEPAT 3 menu tambahan (Rekap Presensi Unit, Pengajuan Presensi Manual,
     // Manajemen Data Guru & Pegawai Unit) + tautan Portal Desktop.
     if (isAdminUnit) {
@@ -231,7 +230,7 @@ function MobileBerandaPage() {
           warna: 'bg-[var(--sp-min-muted)] text-primary border border-[var(--sp-min-line)]',
           fullWidth: true,
         },
-      ]
+      ].filter(allowItem)
     }
 
     if (canApproveLeaves) {
@@ -329,8 +328,8 @@ function MobileBerandaPage() {
       fullWidth: useFullWidthPortalRow,
     })
 
-    return items
-  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, pendingManualCount, pendingRppCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
+    return items.filter(allowItem)
+  }, [state, currentRole, isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, pendingManualCount, pendingRppCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
 
   const academicQuickMenuItems = useMemo(() => {
     const journalCard = isNonTeaching
@@ -554,7 +553,7 @@ function MobileBerandaPage() {
               {roleSalutation ? leaderDisplayName : staff.name}
             </h1>
             <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate mt-0.5">
-              {roleSalutation || staff?.role || 'Pegawai'}
+              {roleSalutation || staff?.jabatanAsli || staff?.role || 'Pegawai'}
             </span>
           </div>
         </div>

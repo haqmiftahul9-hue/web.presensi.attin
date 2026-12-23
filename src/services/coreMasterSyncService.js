@@ -51,6 +51,14 @@ function clearOp(entity, key) {
   writeQueue(next)
 }
 
+export function hasPendingStaffSync(niy) {
+  const target = String(niy || '').trim().toLowerCase()
+  if (!target) return false
+  return readQueue().some(
+    (x) => x.entity === 'staff' && x.op === 'upsert' && String(x.key || '').trim().toLowerCase() === target,
+  )
+}
+
 export function staffToRow(staff = {}) {
   const empStatus = ALLOWED_EMP_STATUS.has(staff.statusPegawai)
     ? staff.statusPegawai
@@ -62,6 +70,7 @@ export function staffToRow(staff = {}) {
     niy: String(staff.niy || '').trim(),
     name: String(staff.name || '').trim(),
     role: String(staff.role || 'Guru').trim(),
+    jabatan_asli: staff.jabatanAsli || null,
     unit_id: staff.unitId || staff.unit_id || null,
     status: staff.status === 'Nonaktif' ? 'Nonaktif' : 'Aktif',
     status_pegawai: empStatus,
@@ -88,6 +97,7 @@ export function rowToStaffPatch(row = {}) {
     ...(row.niy ? { niy: row.niy } : {}),
     ...(row.name ? { name: row.name } : {}),
     ...(row.role ? { role: row.role } : {}),
+    ...(row.jabatan_asli ? { jabatanAsli: row.jabatan_asli } : {}),
     ...(row.unit_id ? { unitId: row.unit_id } : {}),
     ...(row.status ? { status: row.status } : {}),
     ...(row.status_pegawai ? { statusPegawai: row.status_pegawai } : {}),
@@ -116,10 +126,12 @@ export async function syncStaffToSupabase(staff, { queueOnError = true } = {}) {
       .from('staff')
       .upsert(cleanRow, { onConflict: 'niy' })
     if (error) {
-      // Fallback bila kolom foto_path belum dimigrasi pada database lama
-      if (/foto_path/i.test(error.message || '')) {
-        const { foto_path, ...withoutFotoPath } = cleanRow
-        const retry = await supabase.from('staff').upsert(withoutFotoPath, { onConflict: 'niy' })
+      // Fallback bila kolom foto_path atau jabatan_asli belum dimigrasi pada database lama
+      if (/foto_path|jabatan_asli/i.test(error.message || '')) {
+        const cleaned = { ...cleanRow }
+        if (/foto_path/i.test(error.message || '')) delete cleaned.foto_path
+        if (/jabatan_asli/i.test(error.message || '')) delete cleaned.jabatan_asli
+        const retry = await supabase.from('staff').upsert(cleaned, { onConflict: 'niy' })
         if (!retry.error) {
           clearOp('staff', staff.niy)
           return true
@@ -278,4 +290,37 @@ export async function flushPendingCoreSyncQueue() {
     if (ok) flushed += 1
   }
   return { flushed, remaining: readQueue().length }
+}
+
+/**
+ * Langganan Realtime lintas perangkat untuk perubahan data/role pegawai (`public.staff`)
+ * dan profil akses akun yang sedang login (`public.users`).
+ */
+export function subscribeStaffAndUsersRealtime({ authUserId = null, onStaffChange, onCurrentUserChange } = {}) {
+  if (!isSupabaseConfigured || !supabase || typeof supabase.channel !== 'function') return () => {}
+  const channelName = authUserId
+    ? `simpres-staff-user-sync-${authUserId}`
+    : 'simpres-staff-sync'
+  let channel = supabase
+    .channel(channelName)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'staff' }, () => {
+      onStaffChange?.()
+    })
+  if (authUserId) {
+    channel = channel.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'users', filter: `id=eq.${authUserId}` },
+      () => {
+        onCurrentUserChange?.()
+      },
+    )
+  }
+  channel.subscribe()
+  return () => {
+    try {
+      supabase.removeChannel(channel)
+    } catch {
+      /* ignore */
+    }
+  }
 }

@@ -249,7 +249,7 @@ function MobileProfilPage() {
     if (isKepsek) return { label: 'Kepala Sekolah', ikon: 'person', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
     if (isAdminUnit) return { label: 'Admin Unit', ikon: 'admin_panel_settings', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
     if (isPetugas) return { label: 'Petugas Presensi', ikon: 'qr_code_scanner', kelas: 'bg-[var(--sp-role-badge,var(--sp-min-ice))] text-[var(--sp-role-badge-text,var(--sp-min-navy))] border-[var(--sp-role-badge-border,var(--sp-min-ice-border))]' }
-    return { label: staff?.role || 'Guru / Pegawai', ikon: 'school', kelas: 'bg-[var(--sp-min-muted)] text-slate-600 dark:text-slate-300 border-[var(--sp-min-line)]' }
+    return { label: staff?.jabatanAsli || staff?.role || 'Guru / Pegawai', ikon: 'school', kelas: 'bg-[var(--sp-min-muted)] text-slate-600 dark:text-slate-300 border-[var(--sp-min-line)]' }
   })()
 
   const roleSalutation = (() => {

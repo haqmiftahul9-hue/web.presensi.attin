@@ -88,7 +88,7 @@ function StaffTable({ unitFilter, searchTerm, statusFilter, currentPage, setCurr
       niy: s.niy,
       initials: initialsOf(s.name).charAt(0),
       name: s.name,
-      extraRole: roleDisplayMap[s.role] || s.role,
+      extraRole: roleDisplayMap[s.jabatanAsli || s.role] || s.jabatanAsli || s.role,
       unit: selectUnitName(state, s.unitId),
       unitIcon: s.unitId === 'tk' ? 'child_care' : 'school',
       assignment: s.role,
