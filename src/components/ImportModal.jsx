@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { useSimPres, addActivityLog, selectCurrentUser, nextStaffId } from '../store/simPresStore.jsx'
+import { useSimPres, addActivityLog, selectCurrentUser, nextStaffId, selectCanSwitchUnit, selectActiveUnitLabel } from '../store/simPresStore.jsx'
 import { readSpreadsheet, validateImport, draftToStaff } from '../data/employeeImport.js'
 import { downloadTemplate } from '../data/employeeTemplate.js'
 import { EMPLOYEE_COLUMNS } from '../data/employeeSchema.js'
@@ -7,6 +7,8 @@ import { EMPLOYEE_COLUMNS } from '../data/employeeSchema.js'
 function ImportModal({ show, onClose, onImported }) {
   const { state, dispatch } = useSimPres()
   const currentUser = selectCurrentUser(state)
+  const canSwitchUnit = selectCanSwitchUnit(state)
+  const activeUnitLabel = selectActiveUnitLabel(state)
   const [selectedFile, setSelectedFile] = useState(null)
   const [preview, setPreview] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -200,6 +202,11 @@ function ImportModal({ show, onClose, onImported }) {
                 <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">Fitur Cerdas NIY:</strong> Kolom NIY di Excel <em>boleh dikosongkan</em>. Sistem akan otomatis membuatkan NIY resmi berurutan sesuai unit dan tahun masuk.
               </li>
               <li>Kolom <strong className="text-foreground">Nama Lengkap</strong> dan <strong className="text-foreground">Unit Sekolah</strong> wajib diisi persis sesuai unit di sistem.</li>
+              {!canSwitchUnit && (
+                <li>
+                  <strong className="text-amber-600 dark:text-amber-400">Pembatasan Unit:</strong> Anda hanya dapat mengimpor pegawai untuk unit <strong className="text-foreground">{activeUnitLabel}</strong> dan jabatan non-struktural.
+                </li>
+              )}
               <li>Jabatan default &quot;Guru&quot; jika kosong, Status default &quot;Aktif&quot;.</li>
             </ul>
             <div className="pt-2 border-t border-border/60 flex items-center justify-between">

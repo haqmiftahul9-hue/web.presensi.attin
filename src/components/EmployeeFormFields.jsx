@@ -1,4 +1,4 @@
-import { useSimPres } from '../store/simPresStore.jsx'
+import { useSimPres, selectCanSwitchUnit, selectActiveUnitId, selectActiveUnitLabel } from '../store/simPresStore.jsx'
 import { EMPLOYEE_COLUMNS, EMPLOYEE_GROUPS } from '../data/employeeSchema.js'
 import { generateNiy } from '../data/niyHelper.js'
 
@@ -11,13 +11,16 @@ const HELP_CLASS = 'text-[11px] text-muted-foreground'
 // Form bersama untuk Tambah & Edit: satu definisi kolom, satu tampilan.
 function EmployeeFormFields({ form, setForm, errors }) {
   const { state } = useSimPres()
+  const canSwitchUnit = selectCanSwitchUnit(state)
+  const activeUnitId = selectActiveUnitId(state)
+  const activeUnitLabel = selectActiveUnitLabel(state)
 
   const setValue = (key, value) => setForm((prev) => ({ ...prev, [key]: value }))
   const errorOf = (key) => errors?.[key]
 
   const handleAutoGenerateNiy = () => {
     const generated = generateNiy({
-      unitId: form.unitId || state.units[0]?.id || 'tk',
+      unitId: (!canSwitchUnit ? activeUnitId : form.unitId) || state.units[0]?.id || 'tk',
       tanggalMasuk: form.tanggalMasuk,
       staffList: state.staff,
       settings: state.settings,
@@ -59,17 +62,28 @@ function EmployeeFormFields({ form, setForm, errors }) {
                     </div>
 
                     {col.type === 'unit' ? (
-                      <select
-                        className={`${INPUT_CLASS} ${err ? ERROR_INPUT_CLASS : ''}`}
-                        id={`emp-${col.key}`}
-                        value={form.unitId || ''}
-                        onChange={(e) => setValue('unitId', e.target.value)}
-                      >
-                        <option value="">Pilih Unit Sekolah</option>
-                        {state.units.map((u) => (
-                          <option key={u.id} value={u.id}>{u.nama}</option>
-                        ))}
-                      </select>
+                      canSwitchUnit ? (
+                        <select
+                          className={`${INPUT_CLASS} ${err ? ERROR_INPUT_CLASS : ''}`}
+                          id={`emp-${col.key}`}
+                          value={form.unitId || ''}
+                          onChange={(e) => setValue('unitId', e.target.value)}
+                        >
+                          <option value="">Pilih Unit Sekolah</option>
+                          {state.units.map((u) => (
+                            <option key={u.id} value={u.id}>{u.nama}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div
+                          id={`emp-${col.key}`}
+                          className="w-full h-9 px-3 rounded-lg bg-muted/60 border border-border text-xs font-semibold text-foreground flex items-center justify-between gap-2 cursor-not-allowed"
+                          title="Admin Unit hanya dapat mengelola pegawai di unitnya sendiri"
+                        >
+                          <span className="truncate">{activeUnitLabel}</span>
+                          <span className="material-symbols-outlined text-[15px] text-muted-foreground shrink-0">lock</span>
+                        </div>
+                      )
                     ) : col.type === 'select' ? (
                       <select
                         className={`${INPUT_CLASS} ${err ? ERROR_INPUT_CLASS : ''}`}
@@ -104,6 +118,10 @@ function EmployeeFormFields({ form, setForm, errors }) {
                     ) : col.key === 'niy' ? (
                       <span className={HELP_CLASS}>
                         Format 9 digit: [Unit: TK=01, SD=02, SMP=03, SMA=04][17][Tahun Masuk: 2 digit][Urut: 3 digit], cth: 011722012
+                      </span>
+                    ) : col.key === 'role' && !canSwitchUnit ? (
+                      <span className={HELP_CLASS}>
+                        Isi jabatan pendidik/pegawai unit (mis. Guru Kelas, Staf TU). Jabatan struktural Kepsek/Admin/Superadmin khusus Superadmin.
                       </span>
                     ) : null}
                   </div>

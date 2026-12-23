@@ -44,31 +44,17 @@ async function run() {
     // ─── 1. Hak akses rute desktop ───
     console.log('\n--- 1. Uji Hak Akses Rute Desktop Admin Unit ---')
 
-    // Rute yang BOLEH diakses
+    // Rute yang BOLEH diakses: Dashboard + tepat 3 menu tambahan Admin Unit
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/dashboard'), true,
       'Admin Unit boleh mengakses /dashboard')
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/data-guru-dan-pegawai'), true,
-      'Admin Unit boleh mengakses /data-guru-dan-pegawai')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/cetak-kartu-id'), true,
-      'Admin Unit boleh mengakses /cetak-kartu-id')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/presensi'), true,
-      'Admin Unit boleh mengakses /presensi')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/presensi-scan'), true,
-      'Admin Unit boleh mengakses /presensi-scan (Kios)')
+      'Admin Unit boleh mengakses /data-guru-dan-pegawai (khusus unitnya)')
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/presensi-manual'), true,
-      'Admin Unit boleh mengakses /presensi-manual')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/edit-presensi'), true,
-      'Admin Unit boleh mengakses /edit-presensi')
+      'Admin Unit boleh mengakses /presensi-manual (pengajuan ke Kepsek)')
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/rekap-dan-laporan'), true,
-      'Admin Unit boleh mengakses /rekap-dan-laporan')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/ranking-kehadiran'), true,
-      'Admin Unit boleh mengakses /ranking-kehadiran')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/pengajuan-izin-dan-cuti'), true,
-      'Admin Unit boleh mengakses /pengajuan-izin-dan-cuti')
-    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/log-aktivitas'), true,
-      'Admin Unit boleh mengakses /log-aktivitas')
+      'Admin Unit boleh mengakses /rekap-dan-laporan (Rekap Presensi unitnya)')
 
-    // Rute yang DITOLAK (hanya Superadmin)
+    // Rute yang DITOLAK (bukan hak Admin Unit)
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/unit-sd-islam-rj'), false,
       'Admin Unit DITOLAK dari Manajemen Unit')
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/manajemen-admin-user'), false,
@@ -76,8 +62,22 @@ async function run() {
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/pengaturan-global'), false,
       'Admin Unit DITOLAK dari Pengaturan Global')
     assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/attendance-approvals'), false,
-      'Admin Unit DITOLAK dari Attendance Approvals')
-    console.log('✅ LULUS: canAccessPath mengizinkan 11 rute operasional dan menolak 4 rute Superadmin')
+      'Admin Unit DITOLAK dari Attendance Approvals (wewenang Kepsek/Superadmin)')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/cetak-kartu-id'), false,
+      'Admin Unit DITOLAK dari Cetak Kartu ID')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/presensi'), false,
+      'Admin Unit DITOLAK dari Monitoring Presensi Live')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/presensi-scan'), false,
+      'Admin Unit DITOLAK dari Scan Presensi (Kios)')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/edit-presensi'), false,
+      'Admin Unit DITOLAK dari Edit Presensi langsung')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/ranking-kehadiran'), false,
+      'Admin Unit DITOLAK dari Ranking Kehadiran')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/pengajuan-izin-dan-cuti'), false,
+      'Admin Unit DITOLAK dari Pengajuan Izin/Cuti Admin')
+    assert.equal(canAccessPath(stateAdmin, ROLE_ADMIN_UNIT, '/log-aktivitas'), false,
+      'Admin Unit DITOLAK dari Log Aktivitas')
+    console.log('✅ LULUS: canAccessPath mengizinkan Dashboard + 3 menu tambahan dan menolak seluruh rute lain')
 
     // ─── 2. Filter item sidebar desktop ───
     console.log('\n--- 2. Evaluasi Filter Item Menu Sidebar Desktop ---')
@@ -94,7 +94,7 @@ async function run() {
       { path: '/ranking-kehadiran', label: 'Ranking Kehadiran', icon: 'leaderboard', menuKey: 'rankingKehadiran' },
       { path: '/pengajuan-izin-dan-cuti', label: 'Pengajuan Izin/Cuti', icon: 'event_available', menuKey: 'pengajuanIzinCuti' },
       { path: '/presensi-manual', label: 'Presensi Manual', icon: 'edit_calendar', menuKey: 'presensiManual' },
-      { path: '/attendance-approvals', label: 'Persetujuan Presensi', icon: 'check_circle', menuKey: 'attendanceApprovals', onlyRole: 'Superadmin' },
+      { path: '/attendance-approvals', label: 'Persetujuan Presensi', icon: 'check_circle', menuKey: 'attendanceApprovals', allowedRoles: [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH] },
       { path: '/edit-presensi', label: 'Edit Presensi', icon: 'edit', menuKey: 'editPresensi' },
       { path: '/log-aktivitas', label: 'Log Aktivitas', icon: 'history', menuKey: 'logAktivitas' },
       { path: '/pengaturan-global', label: 'Pengaturan Global', icon: 'settings', menuKey: 'pengaturanGlobal' },
@@ -119,29 +119,29 @@ async function run() {
 
     console.log('Menu terlihat untuk Admin Unit:', visibleLabels)
 
-    // Menu yang HARUS muncul
+    // Menu yang HARUS muncul (Dashboard + tepat 3 menu tambahan)
     assert.ok(visiblePaths.includes('/dashboard'), 'Dashboard harus muncul')
     assert.ok(visiblePaths.includes('/data-guru-dan-pegawai'), 'Data Guru/Pegawai harus muncul')
-    assert.ok(visiblePaths.includes('/cetak-kartu-id'), 'Cetak Kartu ID harus muncul')
-    assert.ok(visiblePaths.includes('/presensi'), 'Presensi harus muncul')
-    assert.ok(visiblePaths.includes('/presensi-scan'), 'Scan Presensi (Kios) harus muncul')
-    assert.ok(visiblePaths.includes('/presensi-manual'), 'Presensi Manual harus muncul')
-    assert.ok(visiblePaths.includes('/edit-presensi'), 'Edit Presensi harus muncul')
-    assert.ok(visiblePaths.includes('/rekap-dan-laporan'), 'Rekap & Laporan harus muncul')
-    assert.ok(visiblePaths.includes('/ranking-kehadiran'), 'Ranking Kehadiran harus muncul')
-    assert.ok(visiblePaths.includes('/pengajuan-izin-dan-cuti'), 'Pengajuan Izin/Cuti harus muncul')
-    assert.ok(visiblePaths.includes('/log-aktivitas'), 'Log Aktivitas harus muncul')
+    assert.ok(visiblePaths.includes('/presensi-manual'), 'Pengajuan Presensi Manual harus muncul')
+    assert.ok(visiblePaths.includes('/rekap-dan-laporan'), 'Rekap Presensi harus muncul')
 
     // Menu yang TIDAK boleh muncul
     assert.ok(!visiblePaths.includes('/unit-sd-islam-rj'), 'Manajemen Unit TIDAK boleh muncul')
     assert.ok(!visiblePaths.includes('/manajemen-admin-user'), 'Manajemen Admin TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/cetak-kartu-id'), 'Cetak Kartu ID TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/presensi'), 'Presensi Live TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/presensi-scan'), 'Scan Presensi Kios TIDAK boleh muncul')
     assert.ok(!visiblePaths.includes('/attendance-approvals'), 'Attendance Approvals TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/edit-presensi'), 'Edit Presensi TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/ranking-kehadiran'), 'Ranking Kehadiran TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/pengajuan-izin-dan-cuti'), 'Pengajuan Izin/Cuti Admin TIDAK boleh muncul')
+    assert.ok(!visiblePaths.includes('/log-aktivitas'), 'Log Aktivitas TIDAK boleh muncul')
     assert.ok(!visiblePaths.includes('/pengaturan-global'), 'Pengaturan Global TIDAK boleh muncul')
 
-    assert.equal(visibleItems.length, 11,
-      `Sidebar Admin Unit harus menampilkan tepat 11 menu, bukan ${visibleItems.length}`)
+    assert.equal(visibleItems.length, 4,
+      `Sidebar Admin Unit harus menampilkan tepat 4 menu (Dashboard + 3 menu tambahan), bukan ${visibleItems.length}`)
 
-    console.log('✅ LULUS: Sidebar desktop Admin Unit menampilkan tepat 11 menu operasional (tanpa menu Superadmin)')
+    console.log('✅ LULUS: Sidebar desktop Admin Unit menampilkan tepat 4 menu (Dashboard + 3 menu tambahan)')
 
     // ─── 3. Verifikasi identitas & roleMap ───
     console.log('\n--- 3. Verifikasi Status Akun & Identitas Pengguna di Footer Sidebar ---')

@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { useSimPres } from '../store/simPresStore.jsx'
+import { useSimPres, selectCanSwitchUnit, selectActiveUnitId, canAdminUnitManageStaff } from '../store/simPresStore.jsx'
 import EmployeeFormFields from './EmployeeFormFields.jsx'
 import { toEmployeeForm, validateEmployee } from '../data/employeeSchema.js'
 import { bacaFoto, MAKS_FOTO_BYTES } from '../data/profilGuru.js'
@@ -19,14 +19,19 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
   const [uploadingFoto, setUploadingFoto] = useState(false)
   const [fotoGalat, setFotoGalat] = useState('')
   const inputFotoRef = useRef(null)
-  const canResetFace = ['Superadmin', 'Admin Unit'].includes(state.currentUser?.role)
+  const canSwitchUnit = selectCanSwitchUnit(state)
+  const activeUnitId = selectActiveUnitId(state)
+  const canResetFace = state.currentUser?.role === 'Superadmin' || canAdminUnitManageStaff(state, staff)
 
   const handleSave = async () => {
-    const found = validateEmployee(form, {
+    const normalizedForm = canSwitchUnit ? form : { ...form, unitId: staff?.unitId || activeUnitId }
+    const found = validateEmployee(normalizedForm, {
       staff: state.staff,
       units: state.units,
       settings: state.settings,
       excludeId: staff?.id,
+      lockedUnitId: canSwitchUnit ? null : activeUnitId,
+      forbidStructuralRole: !canSwitchUnit,
     })
     setErrors(found)
     if (Object.keys(found).length > 0) {
@@ -60,7 +65,7 @@ function EditEmployeeModal({ staff, onClose, onSave }) {
     }
 
     const trimmed = {}
-    for (const [key, value] of Object.entries(form)) {
+    for (const [key, value] of Object.entries(normalizedForm)) {
       trimmed[key] = typeof value === 'string' ? value.trim() : value
     }
 

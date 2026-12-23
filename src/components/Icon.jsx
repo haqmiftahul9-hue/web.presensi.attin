@@ -98,6 +98,9 @@ const PATHS = {
 
   // Aksi dasar & dokumen
   add: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+  send: <><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></>,
+  person_add: <><circle cx="9.5" cy="8" r="3.5" /><path d="M3 20a6.5 6.5 0 0 1 13 0" /><path d="M19 8v6M16 11h6" /></>,
+  edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" /></>,
   download: UNDUH,
   history: HISTORI,
   list_alt: <><path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" strokeLinecap="round" strokeWidth="2.4" /><path d="M9 6.5h11M9 12h11M9 17.5h11" /></>,

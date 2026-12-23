@@ -204,19 +204,22 @@ export const PERMISSION_MATRIX = {
     dashboard: ['view'],
     manajemenUnit: [],
     manajemenAdminUser: [],
+    // Admin Unit mengelola data guru/pegawai khusus unitnya sendiri
+    // (tambah, edit, import, reset sandi/wajah, aktif/nonaktifkan).
+    // Hapus permanen & ubah role struktural tetap khusus Superadmin.
     dataGuruPegawai: ['view', 'add', 'edit'],
-    // Admin Unit boleh mencetak, tapi hanya pegawai unitnya sendiri: pembatasan
-    // datanya ditegakkan oleh selectScopedStaff(), bukan oleh menu.
-    cetakKartuId: ['view', 'add'],
-    presensi: ['view', 'add', 'edit'],
+    cetakKartuId: [],
+    presensi: [],
     presensiManual: ['view', 'add'],
     attendanceApprovals: [],
-    editPresensi: ['view', 'edit', 'delete'],
+    editPresensi: [],
+    // Khusus Rekap Presensi unitnya sendiri (Rekap Izin/Cuti disembunyikan).
     rekapLaporan: ['view'],
-    rankingKehadiran: ['view'],
-    pengajuanIzinCuti: ['view', 'add'],
-    logAktivitas: ['view'],
+    rankingKehadiran: [],
+    pengajuanIzinCuti: [],
+    logAktivitas: [],
     pengaturanGlobal: [],
+    // 8 menu mobile layanan mandiri pegawai (pribadi).
     berandaMobile: ['view'],
     presensiMobile: ['view', 'add'],
     riwayatMobile: ['view'],
@@ -225,21 +228,21 @@ export const PERMISSION_MATRIX = {
     kartuIdMobile: ['view', 'add'],
     qrPresensiMobile: ['view'],
     profilMobile: ['view', 'edit'],
-    akademikKelas: ['view', 'add', 'edit', 'delete'],
-    akademikMapel: ['view', 'add', 'edit', 'delete'],
-    akademikJadwal: ['view', 'add', 'edit', 'delete'],
-    akademikJurnal: ['view'],
-    akademikRpp: ['view'],
-    kesiswaanSiswa: ['view', 'add', 'edit', 'delete'],
-    kesiswaanKehadiran: ['view', 'add', 'edit'],
+    akademikKelas: [],
+    akademikMapel: [],
+    akademikJadwal: [],
+    akademikJurnal: [],
+    akademikRpp: [],
+    kesiswaanSiswa: [],
+    kesiswaanKehadiran: [],
     sekolahAman: [],
-    piketGerbang: ['view', 'add', 'edit', 'delete'],
-    akademikMobile: ['view'],
+    piketGerbang: [],
+    akademikMobile: [],
     jurnalMengajarMobile: [],
-    jurnalHarianMobile: ['view', 'add', 'edit', 'delete'],
+    jurnalHarianMobile: [],
     rppRpmMobile: [],
-    kehadiranSiswaMobile: ['view', 'add', 'edit'],
-    piketGerbangMobile: ['view', 'add'],
+    kehadiranSiswaMobile: [],
+    piketGerbangMobile: [],
   },
   Guru: {
     aksesDeny: ['view'],
@@ -299,6 +302,7 @@ export const PERMISSION_MATRIX = {
     dataGuruPegawai: [],
     cetakKartuId: [],
     presensi: ['view'],
+    attendanceApprovals: ['view', 'edit'],
     rekapLaporan: [],
     rankingKehadiran: [],
     pengajuanIzinCuti: ['view', 'edit'],
@@ -456,6 +460,23 @@ export function normalisasiRole(value) {
   return mentah
 }
 
+/** Role struktural yang hanya dapat ditetapkan/dihapus/direset oleh Superadmin. */
+export function isStructuralAdminRole(role) {
+  return [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(normalisasiRole(role))
+}
+
+/** Apakah pengguna aktif boleh mengelola (edit/nonaktif/reset sandi/wajah) baris pegawai ini. */
+export function canAdminUnitManageStaff(state, targetStaff) {
+  if (!targetStaff) return false
+  const role = selectCurrentUserRole(state)
+  if (role === ROLE_SUPERADMIN) return true
+  if (role !== ROLE_ADMIN_UNIT) return false
+  const activeUnitId = selectActiveUnitId(state)
+  if (!activeUnitId || activeUnitId === ALL_UNITS) return false
+  if (targetStaff.unitId !== activeUnitId) return false
+  return !isStructuralAdminRole(targetStaff.role)
+}
+
 /** Kode role ada di daftar role aplikasi? Dipakai authenticateCredentials. */
 export function roleDikenal(role) {
   return Object.values(ROLE_CODES).includes(normalisasiRole(role))
@@ -590,6 +611,9 @@ export const ROUTE_MENU_KEYS = {
   '/mobile/admin-monitoring': 'presensi',
   '/mobile/admin-scan': 'presensi',
   '/mobile/admin-presensi-manual': 'presensiManual',
+  '/mobile/admin-rekap': 'rekapLaporan',
+  '/mobile/admin-staff': 'dataGuruPegawai',
+  '/mobile/persetujuan-presensi-manual': 'attendanceApprovals',
   // Modul Akademik, Kesiswaan, Piket Gerbang & Sekolah Aman (Mobile)
   '/mobile/akademik': 'akademikMobile',
   '/mobile/jurnal-mengajar': 'jurnalMengajarMobile',
@@ -648,36 +672,39 @@ export const ROUTE_ROLES = {
   '/unit-sd-islam-rj': [ROLE_SUPERADMIN],
   '/manajemen-admin-user': [ROLE_SUPERADMIN],
   '/pengaturan-global': [ROLE_SUPERADMIN],
-  '/attendance-approvals': [ROLE_SUPERADMIN],
-  '/cetak-kartu-id': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT],
+  '/attendance-approvals': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/cetak-kartu-id': [ROLE_SUPERADMIN],
   '/presensi-manual': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT],
-  '/edit-presensi': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT],
-  '/presensi-scan': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI],
+  '/edit-presensi': [ROLE_SUPERADMIN],
+  '/presensi-scan': [ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI],
   '/rekap-dan-laporan': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI],
   // Akademik, Kesiswaan, Piket Gerbang & Sekolah Aman
-  '/akademik/kelas': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
-  '/akademik/mata-pelajaran': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
-  '/akademik/jadwal-pelajaran': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
-  '/akademik/jurnal-mengajar': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
-  '/akademik/rpp-rpm': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
-  '/kesiswaan/data-siswa': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
-  '/kesiswaan/kehadiran-siswa': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH],
+  '/akademik/kelas': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/akademik/mata-pelajaran': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/akademik/jadwal-pelajaran': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/akademik/jurnal-mengajar': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/akademik/rpp-rpm': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/kesiswaan/data-siswa': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
+  '/kesiswaan/kehadiran-siswa': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
   '/kesiswaan/sekolah-aman': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH],
-  '/piket-gerbang': [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI],
+  '/piket-gerbang': [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI],
   // Seluruh prefix /mobile dapat diakses oleh semua role terdaftar
   '/mobile': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI],
-  '/mobile/persetujuan-izin': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
-  '/mobile/admin-monitoring': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI],
-  '/mobile/admin-scan': [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI],
+  '/mobile/persetujuan-izin': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/persetujuan-presensi-manual': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/admin-monitoring': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI],
+  '/mobile/admin-scan': [ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI],
   '/mobile/admin-presensi-manual': [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
-  '/mobile/akademik': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
+  '/mobile/admin-rekap': [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
+  '/mobile/admin-staff': [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
+  '/mobile/akademik': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
   '/mobile/jurnal-mengajar': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
-  '/mobile/jurnal-harian': [ROLE_GURU, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
-  '/mobile/supervisi-jurnal': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
+  '/mobile/jurnal-harian': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/supervisi-jurnal': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
   '/mobile/rpp-rpm': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
-  '/mobile/supervisi-rpp-rpm': [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
-  '/mobile/kehadiran-siswa': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN],
-  '/mobile/piket-gerbang': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN],
+  '/mobile/supervisi-rpp-rpm': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/kehadiran-siswa': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
+  '/mobile/piket-gerbang': [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN],
   '/mobile/sekolah-aman': [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN],
 }
 
@@ -691,27 +718,30 @@ export function roleBolehPath(path, role) {
     return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/jurnal-harian') {
-    return [ROLE_GURU, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
+    return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/supervisi-jurnal' || path === '/mobile/supervisi-rpp-rpm' || path === '/akademik/rpp-rpm') {
-    return [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
+    return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/akademik' || path === '/mobile/kehadiran-siswa') {
-    return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
+    return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/piket-gerbang') {
-    return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN].includes(normRole)
+    return [ROLE_GURU, ROLE_KEPALA_SEKOLAH, ROLE_PETUGAS_PRESENSI, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/persetujuan-izin') {
-    return [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
+    return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
+  }
+  if (path === '/mobile/persetujuan-presensi-manual' || path === '/attendance-approvals') {
+    return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN].includes(normRole)
   }
   if (path === '/mobile/admin-monitoring') {
-    return [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
+    return [ROLE_KEPALA_SEKOLAH, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
   }
   if (path === '/mobile/admin-scan') {
-    return [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
+    return [ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normRole)
   }
-  if (path === '/mobile/admin-presensi-manual') {
+  if (path === '/mobile/admin-presensi-manual' || path === '/mobile/admin-rekap' || path === '/mobile/admin-staff') {
     return [ROLE_ADMIN_UNIT, ROLE_SUPERADMIN].includes(normRole)
   }
   if (String(path || '').startsWith('/mobile')) {
@@ -735,11 +765,11 @@ export const ROLE_HOME_CANDIDATES = {
   // Superadmin tetap memakai dashboard desktop; '/superadmin' dipertahankan
   // sebagai halaman khusus Superadmin (bookmark lama) dan kandidat cadangan.
   [ROLE_SUPERADMIN]: ['/superadmin', '/dashboard', '/manajemen-admin-user', '/unit-sd-islam-rj', '/data-guru-dan-pegawai', '/cetak-kartu-id', '/presensi', '/presensi-manual', '/attendance-approvals', '/edit-presensi', '/rekap-dan-laporan', '/pengaturan-global', '/log-aktivitas'],
-  [ROLE_ADMIN_UNIT]: ['/mobile/home', '/dashboard', '/data-guru-dan-pegawai', '/cetak-kartu-id', '/presensi', '/presensi-manual', '/edit-presensi', '/pengajuan-izin-dan-cuti', '/rekap-dan-laporan', '/ranking-kehadiran', '/log-aktivitas'],
+  [ROLE_ADMIN_UNIT]: ['/mobile/home', '/mobile/admin-rekap', '/mobile/admin-presensi-manual', '/mobile/admin-staff', '/dashboard', '/rekap-dan-laporan', '/presensi-manual', '/data-guru-dan-pegawai'],
   // Guru/Pegawai hanya membuka aplikasi mobile; kandidat portal yang tersisa
   // dipakai hanya bila someday modul mobile ditutup untuk sebagian akun.
   [ROLE_GURU]: ['/mobile/home', '/mobile/presensi', '/mobile/riwayat', '/mobile/profil', '/mobile/slip', '/mobile/izin-cuti', '/mobile/kartu-id', '/mobile/qr'],
-  [ROLE_KEPALA_SEKOLAH]: ['/mobile/home', '/mobile/persetujuan-izin', '/mobile/presensi', '/mobile/riwayat', '/mobile/profil', '/mobile/slip', '/mobile/izin-cuti', '/mobile/kartu-id', '/mobile/qr'],
+  [ROLE_KEPALA_SEKOLAH]: ['/mobile/home', '/mobile/persetujuan-izin', '/mobile/persetujuan-presensi-manual', '/mobile/presensi', '/mobile/riwayat', '/mobile/profil', '/mobile/slip', '/mobile/izin-cuti', '/mobile/kartu-id', '/mobile/qr'],
   [ROLE_PETUGAS_PRESENSI]: ['/dashboard', '/mobile/home', '/presensi', '/data-guru-dan-pegawai', '/rekap-dan-laporan', '/ranking-kehadiran', '/pengajuan-izin-dan-cuti', '/log-aktivitas'],
 }
 
@@ -1616,7 +1646,29 @@ function reducerDasar(state, action) {
        */
       const { id, ...perubahan } = action.payload || {}
       const sebelum = state.staff.find((s) => s.id === id)
-      const staffBaru = sebelum ? { ...sebelum, ...perubahan } : null
+      if (!sebelum) return state
+
+      // Pagar keamanan Admin Unit di lapis reducer:
+      // hanya boleh mengubah pegawai non-struktural di unitnya sendiri,
+      // tidak boleh memindahkan unit, dan tidak boleh menetapkan role struktural.
+      const actorRole = selectCurrentUserRole(state)
+      if (state.currentUser && actorRole === ROLE_ADMIN_UNIT) {
+        const activeUnitId = selectActiveUnitId(state)
+        if (!activeUnitId || activeUnitId === ALL_UNITS) return state
+        if (sebelum.unitId !== activeUnitId) return state
+        if (perubahan.unitId != null && perubahan.unitId !== sebelum.unitId) return state
+        const nextRoleCheck =
+          perubahan.role != null && String(perubahan.role).trim() !== ''
+            ? normalisasiRole(perubahan.role)
+            : normalisasiRole(sebelum.role)
+        if (isStructuralAdminRole(sebelum.role)) {
+          // Akun struktural (Kepsek/Admin/Superadmin) tidak dapat dimodifikasi oleh Admin Unit.
+          return state
+        }
+        if (isStructuralAdminRole(nextRoleCheck)) return state
+      }
+
+      const staffBaru = { ...sebelum, ...perubahan }
       if (!staffBaru) return state
 
       const nextStaff = (state.staff || []).map((s) => (s.id === id ? staffBaru : s))
@@ -1788,11 +1840,21 @@ function reducerDasar(state, action) {
       }
     }
     case 'ADD_STAFF': {
+      // Pagar keamanan Admin Unit: hanya boleh menambah pegawai non-struktural
+      // di unitnya sendiri (unitId selalu dipaksa ke unit aktif).
+      const addActorRole = selectCurrentUserRole(state)
+      let payloadToAdd = action.payload
+      if (state.currentUser && addActorRole === ROLE_ADMIN_UNIT) {
+        const activeUnitId = selectActiveUnitId(state)
+        if (!activeUnitId || activeUnitId === ALL_UNITS) return state
+        if (isStructuralAdminRole(payloadToAdd?.role)) return state
+        payloadToAdd = { ...payloadToAdd, unitId: activeUnitId }
+      }
       // Id yang bentrok (mis. impor massal) selalu digenerate ulang dari data
       // yang ada, supaya tidak pernah menimpa pegawai lain.
-      const staffToAdd = state.staff.some((s) => s.id === action.payload.id)
-        ? { ...action.payload, id: nextIdFrom(state.staff) }
-        : action.payload
+      const staffToAdd = state.staff.some((s) => s.id === payloadToAdd.id)
+        ? { ...payloadToAdd, id: nextIdFrom(state.staff) }
+        : payloadToAdd
       const nextStaff = [...state.staff, staffToAdd]
       writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
       void syncStaffToSupabase(staffToAdd)
@@ -1806,6 +1868,8 @@ function reducerDasar(state, action) {
       };
     }
     case 'DELETE_STAFF':
+      // Hapus permanen pegawai eksklusif milik Superadmin (Admin Unit hanya Nonaktifkan).
+      if (state.currentUser && selectCurrentUserRole(state) !== ROLE_SUPERADMIN) return state
       const staffId = action.payload;
       const staffToDelete = state.staff.find((s) => s.id === staffId);
       const niyToDelete = staffToDelete?.niy;
@@ -1896,6 +1960,7 @@ function reducerDasar(state, action) {
       const targetId = action.payload?.staffId ?? action.payload?.id ?? action.payload
       const targetStaff = state.staff.find((s) => s.id === targetId || (action.payload?.niy && s.niy === action.payload.niy))
       if (!targetStaff) return state
+      if (state.currentUser && role === ROLE_ADMIN_UNIT && !canAdminUnitManageStaff(state, targetStaff)) return state
       const updatedStaff = {
         ...targetStaff,
         faceDescriptor: null,
@@ -2236,9 +2301,11 @@ logs: [
       }
     }
     case 'RESET_STAFF_PASSWORD': {
-      if (state.currentUser && selectCurrentUserRole(state) !== ROLE_SUPERADMIN) return state
+      const resetActorRole = selectCurrentUserRole(state)
+      if (state.currentUser && ![ROLE_SUPERADMIN, ROLE_ADMIN_UNIT].includes(resetActorRole)) return state
       const { staffId, niy, password, mustChangePassword } = action.payload || {}
       const targetStaff = state.staff.find((s) => (staffId && s.id === staffId) || (niy && s.niy === niy))
+      if (state.currentUser && resetActorRole === ROLE_ADMIN_UNIT && !canAdminUnitManageStaff(state, targetStaff)) return state
       const targetNiy = niy || targetStaff?.niy
       const targetId = staffId || targetStaff?.id
       const newPassword = password !== undefined ? password : targetStaff?.niy
@@ -2589,11 +2656,37 @@ logs: [
     case 'SYNC_ATTENDANCE': {
       const remote = action.payload || []
       if (!Array.isArray(remote) || remote.length === 0) return state
-      const map = new Map(state.attendanceHistory.map((h) => [`${h.staffId ?? h.staff_id}-${h.tanggal}`, h]))
+      const map = new Map(
+        (state.attendanceHistory || []).map((h) => [
+          `${h.staffId ?? h.staff_id}-${h.tanggal ?? h.date}`,
+          h,
+        ]),
+      )
       remote.forEach((r) => {
-        const key = `${r.staff_id}-${r.tanggal}`
+        const rawStaffId = r.staffId ?? r.staff_id
+        const tgl = r.tanggal ?? r.date
+        if (rawStaffId == null || !tgl) return
+        const numericId = Number(rawStaffId)
+        const normStaffId = Number.isFinite(numericId) && String(numericId) === String(rawStaffId)
+          ? numericId
+          : rawStaffId
+        const key = `${normStaffId}-${tgl}`
+        const masuk = r.masuk ?? r.jamMasuk ?? r.jam_masuk ?? null
+        const pulang = r.pulang ?? r.jamPulang ?? r.jam_pulang ?? null
+        const normalized = {
+          ...r,
+          staffId: normStaffId,
+          unitId: r.unitId ?? r.unit_id ?? null,
+          tanggal: tgl,
+          date: tgl,
+          masuk,
+          pulang,
+          jamMasuk: r.jamMasuk ?? r.jam_masuk ?? masuk,
+          jamPulang: r.jamPulang ?? r.jam_pulang ?? pulang,
+          lateMinutes: r.lateMinutes ?? r.late_minutes ?? 0,
+        }
         const existing = map.get(key)
-        map.set(key, existing ? { ...existing, ...r } : r)
+        map.set(key, existing ? { ...existing, ...normalized } : normalized)
       })
       return { ...state, attendanceHistory: Array.from(map.values()) }
     }
@@ -2643,6 +2736,55 @@ logs: [
         a.id === action.payload.id ? { ...a, ...action.payload.changes } : a
       )
       return { ...state, attendanceApprovals: next }
+    }
+    case 'APPLY_APPROVED_MANUAL_ATTENDANCE': {
+      // Aksi atomik saat Kepala Sekolah unit (atau Superadmin override) menyetujui
+      // pengajuan presensi manual: perbarui status approval, catat ke attendanceHistory,
+      // dan sinkronkan baris staff hari ini bila tanggalnya sama dengan hari ini.
+      const { approval, historyEntry, todayIso, changes } = action.payload || {}
+      if (!approval || !canActOnManualAttendanceApproval(state, approval)) return state
+
+      const nextApprovals = (state.attendanceApprovals || []).some((a) => a.id === approval.id)
+        ? (state.attendanceApprovals || []).map((a) =>
+            a.id === approval.id ? { ...a, ...(changes || { status: 'approved' }) } : a
+          )
+        : [{ ...approval, ...(changes || { status: 'approved' }) }, ...(state.attendanceApprovals || [])]
+
+      const nextHistory = historyEntry
+        ? upsertAttendanceRow(state.attendanceHistory, {
+            ...historyEntry,
+            id: historyEntry.id || `approval-${approval.id}`,
+            date: historyEntry.date || historyEntry.tanggal || approval.tanggal,
+            tanggal: historyEntry.tanggal || historyEntry.date || approval.tanggal,
+            createdAt: historyEntry.createdAt || new Date().toISOString(),
+          })
+        : state.attendanceHistory
+      if (historyEntry) writePersistedItem(PERSISTED_ATTENDANCE_HISTORY_KEY, nextHistory)
+
+      let nextStaff = state.staff
+      const entryDate = historyEntry?.tanggal || historyEntry?.date || approval.tanggal
+      if (todayIso && entryDate === todayIso && historyEntry) {
+        const rawSid = historyEntry.staffId ?? approval.staff_id ?? approval.staffId
+        nextStaff = (state.staff || []).map((s) => {
+          if (String(s.id) !== String(rawSid)) return s
+          return {
+            ...s,
+            masuk: historyEntry.masuk ?? s.masuk ?? null,
+            pulang: historyEntry.pulang ?? s.pulang ?? null,
+            method: 'Manual',
+            lateMinutes: historyEntry.lateMinutes ?? 0,
+            alpha: false,
+          }
+        })
+        writePersistedItem(PERSISTED_STAFF_KEY, nextStaff)
+      }
+
+      return {
+        ...state,
+        attendanceApprovals: nextApprovals,
+        attendanceHistory: nextHistory,
+        staff: nextStaff,
+      }
     }
     case 'LOGOUT':
       // Reset sesi/auth saja: data domain tetap utuh di memori (aman karena
@@ -6586,6 +6728,55 @@ export function selectApprovalsByUnit(state, unitId) {
 }
 
 /**
+ * Daftar pengajuan presensi manual sesuai cakupan unit & peran pengguna aktif.
+ * - Superadmin: seluruh unit (mengikuti filter unit aktif bila dipilih).
+ * - Kepala Sekolah / Admin Unit: terkunci ketat ke unit aktifnya sendiri.
+ * - Guru / lainnya: kosong.
+ */
+export function selectScopedAttendanceApprovals(state) {
+  const role = selectCurrentUserRole(state)
+  const list = state.attendanceApprovals || []
+  if (role === ROLE_SUPERADMIN) {
+    if (selectIsAllUnits(state)) return list
+    const activeId = selectActiveUnitId(state)
+    return list.filter((a) => (a.unit_id || a.unitId) === activeId)
+  }
+  if (role === ROLE_KEPALA_SEKOLAH || role === ROLE_ADMIN_UNIT) {
+    const activeId = selectActiveUnitId(state)
+    if (!activeId || activeId === ALL_UNITS) return []
+    return list.filter((a) => (a.unit_id || a.unitId) === activeId)
+  }
+  return []
+}
+
+/** Jumlah pengajuan presensi manual yang berstatus 'pending' dalam cakupan aktif. */
+export function selectPendingManualApprovalsCount(state) {
+  return selectScopedAttendanceApprovals(state).filter((a) => a.status === 'pending').length
+}
+
+/**
+ * Apakah pengguna aktif berwenang menyetujui / menolak pengajuan presensi manual ini.
+ * - Superadmin: berwenang lintas unit (monitor & override).
+ * - Kepala Sekolah: hanya untuk unitnya sendiri & bukan pengajuan miliknya sendiri.
+ * - Admin Unit / Guru / Petugas: tidak berwenang menyetujui.
+ */
+export function canActOnManualAttendanceApproval(state, approval) {
+  if (!approval) return false
+  const role = selectCurrentUserRole(state)
+  if (role === ROLE_SUPERADMIN) return true
+  if (role !== ROLE_KEPALA_SEKOLAH) return false
+  const activeUnitId = selectActiveUnitId(state)
+  const approvalUnitId = approval.unit_id || approval.unitId
+  if (!activeUnitId || activeUnitId === ALL_UNITS || approvalUnitId !== activeUnitId) return false
+  const selfStaffId = selectSelfStaffId(state)
+  const approvalStaffId = approval.staff_id ?? approval.staffId
+  if (selfStaffId != null && approvalStaffId != null && String(selfStaffId) === String(approvalStaffId)) {
+    return false
+  }
+  return true
+}
+
+/**
  * Build entri riwayat presensi dari approval yang disetujui, sesuai format
  * attendanceHistory agar Rekap dan Ranking langsung terbaca.
  */
@@ -7390,8 +7581,9 @@ export function selectScopedRppSubmissions(state) {
   if (role === ROLE_GURU) {
     return selectSelfRppSubmissions(state)
   }
+  if (role === ROLE_ADMIN_UNIT) return []
   const all = state.rppSubmissions || []
-  if (role === ROLE_KEPALA_SEKOLAH || role === ROLE_ADMIN_UNIT) {
+  if (role === ROLE_KEPALA_SEKOLAH) {
     const myUnit = state.currentUser?.unitId || selectSelfStaff(state)?.unitId || null
     if (!myUnit) return []
     return all
@@ -7410,7 +7602,7 @@ export function selectSelfRevisionRppCount(state, staffOverride = null) {
 /** Jumlah dokumen guru di unit Kepala Sekolah yang berstatus 'Menunggu Review'. */
 export function selectUnitPendingRppCount(state) {
   const role = selectCurrentUserRole(state)
-  if (role !== ROLE_KEPALA_SEKOLAH && role !== ROLE_SUPERADMIN && role !== ROLE_ADMIN_UNIT) return 0
+  if (role !== ROLE_KEPALA_SEKOLAH && role !== ROLE_SUPERADMIN) return 0
   return selectScopedRppSubmissions(state).filter((r) => r.status === 'Menunggu Review').length
 }
 

@@ -7,7 +7,7 @@ import {
   selectCanChangeOwnPassword, performLogout, selectAppHomePath, ROLE_SUPERADMIN,
   ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI, ROLE_KEPALA_SEKOLAH, selectSelfStaff,
   appModeOfRole, MODE_MOBILE, selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
-  selectActionablePendingLeavesCount, selectUnitPendingRppCount,
+  selectActionablePendingLeavesCount, selectUnitPendingRppCount, selectPendingManualApprovalsCount,
 } from '../store/simPresStore.jsx'
 import ConfirmDialog from './ConfirmDialog.jsx'
 import { buildUserMenuItems } from './userMenuItems.js'
@@ -57,7 +57,7 @@ const navSections = [
       { path: '/presensi', label: 'Presensi', icon: 'timer', activePath: '/presensi', menuKey: 'presensi' },
       { path: '/presensi-scan', label: 'Scan Presensi (Kios)', icon: 'qr_code_scanner', activePath: '/presensi-scan', menuKey: 'presensi', allowedRoles: [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_PETUGAS_PRESENSI] },
       { path: '/presensi-manual', label: 'Presensi Manual', icon: 'edit_calendar', activePath: '/presensi-manual', menuKey: 'presensiManual' },
-      { path: '/attendance-approvals', label: 'Persetujuan Presensi', icon: 'check_circle', activePath: '/attendance-approvals', menuKey: 'attendanceApprovals', onlyRole: 'Superadmin' },
+      { path: '/attendance-approvals', label: 'Persetujuan Presensi', icon: 'check_circle', activePath: '/attendance-approvals', menuKey: 'attendanceApprovals', allowedRoles: [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH] },
       { path: '/edit-presensi', label: 'Edit Presensi', icon: 'edit', activePath: '/edit-presensi', menuKey: 'editPresensi' },
     ],
   },
@@ -196,6 +196,9 @@ function UserMenu() {
   const pendingRppCount = [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(currentRole)
     ? selectUnitPendingRppCount(state)
     : 0
+  const pendingManualCount = [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH].includes(currentRole)
+    ? selectPendingManualApprovalsCount(state)
+    : 0
   const canChangePassword = selectCanChangeOwnPassword(state)
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
 
@@ -228,8 +231,10 @@ function UserMenu() {
     closeMenu()
     if (appModeOfRole(currentRole) === MODE_MOBILE) {
       navigate('/mobile/profil')
-    } else {
+    } else if (hasMenuPermission(state, 'dataGuruPegawai')) {
       navigate('/data-guru-dan-pegawai')
+    } else {
+      navigate('/dashboard')
     }
   }
 
@@ -357,6 +362,9 @@ function SidebarNav({ open = false, onTutup } = {}) {
   const pendingRppCount = [ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH].includes(currentRole)
     ? selectUnitPendingRppCount(state)
     : 0
+  const pendingManualCount = [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH].includes(currentRole)
+    ? selectPendingManualApprovalsCount(state)
+    : 0
   // Item beranda memakai path mode milik role: Superadmin -> /superadmin,
   // Admin Unit & Petugas & Kepala Sekolah -> /dashboard.
   const berandaPath = currentRole === ROLE_SUPERADMIN ? '/superadmin' : '/dashboard'
@@ -376,6 +384,11 @@ function SidebarNav({ open = false, onTutup } = {}) {
           if (currentRole === ROLE_KEPALA_SEKOLAH) {
             if (item.path === '/presensi') label = 'Monitoring Presensi'
             if (item.path === '/pengajuan-izin-dan-cuti') label = 'Persetujuan Izin/Cuti'
+            if (item.path === '/attendance-approvals') label = 'Persetujuan Presensi'
+          }
+          if (currentRole === ROLE_ADMIN_UNIT) {
+            if (item.path === '/rekap-dan-laporan') label = 'Rekap Presensi'
+            if (item.path === '/presensi-manual') label = 'Pengajuan Presensi Manual'
           }
           return {
             ...item,
@@ -474,6 +487,17 @@ function SidebarNav({ open = false, onTutup } = {}) {
                               }`}
                             >
                               {pendingRppCount}
+                            </span>
+                          )}
+                          {item.menuKey === 'attendanceApprovals' && pendingManualCount > 0 && (
+                            <span
+                              className={`relative z-10 shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                                isActive
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              }`}
+                            >
+                              {pendingManualCount}
                             </span>
                           )}
                           {item.menuKey === 'pengajuanIzinCuti' && canSeeSafeSchool && pendingLeavesCount > 0 && (

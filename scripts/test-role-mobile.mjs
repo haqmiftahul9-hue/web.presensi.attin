@@ -79,17 +79,26 @@ test("roleBolehPath('/mobile/home', Superadmin) should be true", () => {
 test("canAccessPath(Admin Unit, /mobile/home) should be true", () => {
   assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/home'), true)
 })
-test("canAccessPath(Admin Unit, /mobile/persetujuan-izin) should be true", () => {
-  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/persetujuan-izin'), true)
+test("canAccessPath(Admin Unit, /mobile/persetujuan-izin) should be false", () => {
+  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/persetujuan-izin'), false)
 })
-test("canAccessPath(Admin Unit, /mobile/admin-monitoring) should be true", () => {
-  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-monitoring'), true)
+test("canAccessPath(Admin Unit, /mobile/admin-monitoring) should be false", () => {
+  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-monitoring'), false)
 })
-test("canAccessPath(Admin Unit, /mobile/admin-scan) should be true", () => {
-  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-scan'), true)
+test("canAccessPath(Admin Unit, /mobile/admin-scan) should be false", () => {
+  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-scan'), false)
 })
 test("canAccessPath(Admin Unit, /mobile/admin-presensi-manual) should be true", () => {
   assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-presensi-manual'), true)
+})
+test("canAccessPath(Admin Unit, /mobile/admin-rekap) should be true", () => {
+  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-rekap'), true)
+})
+test("canAccessPath(Admin Unit, /mobile/admin-staff) should be true", () => {
+  assert.equal(canAccessPath(mockState, ROLE_ADMIN_UNIT, '/mobile/admin-staff'), true)
+})
+test("canAccessPath(Kepala Sekolah, /mobile/persetujuan-presensi-manual) should be true", () => {
+  assert.equal(canAccessPath(mockState, ROLE_KEPALA_SEKOLAH, '/mobile/persetujuan-presensi-manual'), true)
 })
 
 test("canAccessPath(Kepala Sekolah, /mobile/home) should be true", () => {

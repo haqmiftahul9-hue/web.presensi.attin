@@ -90,7 +90,9 @@ function DashboardPage() {
                   Mode Portal Desktop Penuh ({currentRole})
                 </span>
                 <span className="text-[11px] text-muted-foreground">
-                  Halaman desktop khusus {currentRole}: monitoring presensi & persetujuan izin/cuti.
+                  {currentRole === 'Admin Unit'
+                    ? 'Halaman desktop khusus Admin Unit: rekap presensi unit, pengajuan presensi manual (persetujuan Kepala Sekolah), dan manajemen data guru & pegawai unit.'
+                    : `Halaman desktop khusus ${currentRole}: monitoring presensi, akademik, persetujuan izin/cuti & presensi manual.`}
                 </span>
               </div>
             </div>

@@ -1,10 +1,12 @@
-import { useSimPres, selectTotalPegawai, selectScopedStaff } from '../store/simPresStore.jsx'
+import { useSimPres, selectTotalPegawai, selectScopedStaff, selectCanSwitchUnit, selectActiveUnitLabel } from '../store/simPresStore.jsx'
 
 function BreadcrumbHeader() {
   const { state } = useSimPres()
   // Angka mengikuti unit terpilih, bukan seluruh sekolah.
   const total = selectScopedStaff(state).length
   const aktif = selectTotalPegawai(state)
+  const canSwitch = selectCanSwitchUnit(state)
+  const activeUnitLabel = selectActiveUnitLabel(state)
 
   return (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1 border-b border-border">
@@ -25,7 +27,9 @@ function BreadcrumbHeader() {
           </h1>
         </div>
         <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-          Kelola direktori pendidik dan tenaga kependidikan terdaftar lintas unit sekolah
+          {canSwitch
+            ? 'Kelola direktori pendidik dan tenaga kependidikan terdaftar lintas unit sekolah'
+            : `Kelola direktori pendidik dan tenaga kependidikan khusus unit ${activeUnitLabel}`}
         </p>
       </div>
 

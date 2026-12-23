@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useSimPres, selectAppMode, selectAppHomePath, selectCurrentUserRole, hasPermission, MODE_MOBILE } from './store/simPresStore.jsx'
+import {
+  useSimPres, selectAppMode, selectAppHomePath, selectCurrentUserRole, selectActiveUnitId,
+  hasPermission, MODE_MOBILE, ROLE_SUPERADMIN, ROLE_ADMIN_UNIT, ROLE_KEPALA_SEKOLAH, ALL_UNITS,
+} from './store/simPresStore.jsx'
 import SidebarNav from './components/Sidebar.jsx'
 import Header from './components/Header.jsx'
 import { AnimatedPageOutlet, SP_EASE_OUT } from './components/ui/motion-primitives.jsx'
 import { fetchAttendanceFromSupabase, subscribeAttendance } from './services/attendanceRealtimeService.js'
+import { attendanceApprovalService } from './services/attendanceApprovalService.js'
 
 /**
  * Kerangka aplikasi desktop (Superadmin/Admin Unit/Petugas).
@@ -37,6 +41,31 @@ function Layout() {
     const id = setInterval(sync, 30000)
     return () => { mounted = false; unsub(); clearInterval(id) }
   }, [state?.currentUser?.id])
+
+  // Sinkronisasi antrean persetujuan presensi manual agar badge & halaman selalu segar.
+  useEffect(() => {
+    const role = selectCurrentUserRole(state)
+    if (!state?.currentUser || ![ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT].includes(role)) return
+    let mounted = true
+    const activeUnitId = selectActiveUnitId(state)
+    const syncApprovals = async () => {
+      try {
+        const params = { order: 'created_at.desc' }
+        if (role !== ROLE_SUPERADMIN && activeUnitId && activeUnitId !== ALL_UNITS) {
+          params.unit_id = activeUnitId
+        }
+        const rows = await attendanceApprovalService.listApprovals(params)
+        if (mounted && Array.isArray(rows)) {
+          dispatch({ type: 'SYNC_ATTENDANCE_APPROVALS', payload: rows })
+        }
+      } catch {
+        /* ignore offline fallback */
+      }
+    }
+    syncApprovals()
+    const timer = setInterval(syncApprovals, 30000)
+    return () => { mounted = false; clearInterval(timer) }
+  }, [state?.currentUser?.id, state?.currentUser?.role, state?.currentUser?.unitId])
 
   // Tutup drawer setiap pindah halaman, seperti aplikasi native.
   useEffect(() => {

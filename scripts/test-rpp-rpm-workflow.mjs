@@ -112,11 +112,11 @@ await test('1. RBAC rute & matriks hak akses modul RPP/RPM', () => {
   assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/akademik/rpp-rpm'), true)
   assert.equal(hasPermission(initialState, ROLE_KEPALA_SEKOLAH, 'akademikRpp', 'edit'), true)
 
-  // Admin Unit: hanya pantau unitnya (view only, tidak edit/approve, tidak upload personal)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/rpp-rpm'), true)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/mobile/supervisi-rpp-rpm'), true)
+  // Admin Unit: tidak memiliki akses modul RPP/RPM (menu tambahan Admin Unit hanya 3)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/rpp-rpm'), false)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/mobile/supervisi-rpp-rpm'), false)
   assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/mobile/rpp-rpm'), false)
-  assert.equal(hasPermission(initialState, ROLE_ADMIN_UNIT, 'akademikRpp', 'view'), true)
+  assert.equal(hasPermission(initialState, ROLE_ADMIN_UNIT, 'akademikRpp', 'view'), false)
   assert.equal(hasPermission(initialState, ROLE_ADMIN_UNIT, 'akademikRpp', 'edit'), false)
 
   // Superadmin: hanya pantau lintas unit (tidak bypass approve Kepala Sekolah)

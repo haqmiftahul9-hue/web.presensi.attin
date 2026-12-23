@@ -66,7 +66,7 @@ async function run() {
       { path: '/ranking-kehadiran', label: 'Ranking Kehadiran', icon: 'leaderboard', menuKey: 'rankingKehadiran' },
       { path: '/pengajuan-izin-dan-cuti', label: 'Pengajuan Izin/Cuti', icon: 'event_available', menuKey: 'pengajuanIzinCuti' },
       { path: '/presensi-manual', label: 'Presensi Manual', icon: 'edit_calendar', menuKey: 'presensiManual' },
-      { path: '/attendance-approvals', label: 'Persetujuan Presensi', icon: 'check_circle', menuKey: 'attendanceApprovals', onlyRole: 'Superadmin' },
+      { path: '/attendance-approvals', label: 'Persetujuan Presensi', icon: 'check_circle', menuKey: 'attendanceApprovals', allowedRoles: [ROLE_SUPERADMIN, ROLE_KEPALA_SEKOLAH] },
       { path: '/edit-presensi', label: 'Edit Presensi', icon: 'edit', menuKey: 'editPresensi' },
       { path: '/log-aktivitas', label: 'Log Aktivitas', icon: 'history', menuKey: 'logAktivitas' },
       { path: '/pengaturan-global', label: 'Pengaturan Global', icon: 'settings', menuKey: 'pengaturanGlobal' },
@@ -97,17 +97,17 @@ async function run() {
     console.log('Menu terlihat untuk Kepala Sekolah:', visibleLabels)
     assert.deepEqual(
       visibleLabels,
-      ['Dashboard', 'Monitoring Presensi', 'Persetujuan Izin/Cuti'],
-      'Hanya 3 menu tambahan yang boleh terlihat untuk Kepala Sekolah di portal desktop'
+      ['Dashboard', 'Monitoring Presensi', 'Persetujuan Izin/Cuti', 'Persetujuan Presensi'],
+      'Kepala Sekolah melihat Dashboard, Monitoring Presensi, Persetujuan Izin/Cuti, dan Persetujuan Presensi'
     )
     assert.deepEqual(
       visiblePaths,
-      ['/dashboard', '/presensi', '/pengajuan-izin-dan-cuti'],
+      ['/dashboard', '/presensi', '/pengajuan-izin-dan-cuti', '/attendance-approvals'],
       'Path harus sesuai dengan rute tujuan'
     )
     assert.ok(!visiblePaths.includes('/presensi-scan'), 'Scan Presensi Kios TIDAK boleh muncul')
     assert.ok(!visiblePaths.includes('/rekap-dan-laporan'), 'Rekap & Laporan TIDAK boleh muncul')
-    console.log('✅ LULUS: Menu sidebar desktop Kepala Sekolah hanya Dashboard, Monitoring Presensi, dan Persetujuan Izin/Cuti')
+    console.log('✅ LULUS: Menu sidebar desktop Kepala Sekolah mencakup Dashboard, Monitoring Presensi, Persetujuan Presensi, dan Persetujuan Izin/Cuti')
 
     // 3. Verifikasi Status Akun & Identitas Pengguna di Footer Sidebar
     console.log('\n--- 3. Verifikasi Status Akun Footer Sidebar ---')

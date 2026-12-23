@@ -1,5 +1,8 @@
 import { useNavigate } from 'react-router-dom'
-import { useSimPres, selectCurrentUser, selectActiveUnitLabel, selectIsAllUnits, selectSearchTerm } from '../store/simPresStore.jsx'
+import {
+  useSimPres, selectCurrentUser, selectActiveUnitLabel, selectIsAllUnits,
+  selectSearchTerm, hasMenuPermission, selectPendingManualApprovalsCount,
+} from '../store/simPresStore.jsx'
 import { ThemeToggle } from './ui/ThemeToggle.jsx'
 import { AppearanceSettings } from './ui/AppearanceSettings.jsx'
 
@@ -19,6 +22,18 @@ function Header({ onBukaMenu } = {}) {
   const currentUser = selectCurrentUser(state)
   const settings = state.settings
   const searchTerm = selectSearchTerm(state)
+  const canOpenSettings = hasMenuPermission(state, 'pengaturanGlobal')
+  const canOpenLeaves = hasMenuPermission(state, 'pengajuanIzinCuti')
+  const canOpenApprovals = hasMenuPermission(state, 'attendanceApprovals')
+  const canOpenManual = hasMenuPermission(state, 'presensiManual')
+  const pendingManualCount = canOpenApprovals ? selectPendingManualApprovalsCount(state) : 0
+  const notifTarget = canOpenLeaves
+    ? '/pengajuan-izin-dan-cuti'
+    : canOpenApprovals
+      ? '/attendance-approvals'
+      : canOpenManual
+        ? '/presensi-manual'
+        : null
 
   return (
     <header className="sp-portal-header fixed top-0 left-0 right-0 lg:left-[260px] z-40 flex items-center justify-between gap-3 bg-card/95 backdrop-blur-md border-b border-border px-4 md:px-6 pt-safe shadow-xs">
@@ -52,25 +67,34 @@ function Header({ onBukaMenu } = {}) {
         <ThemeToggle size="sm" />
         <AppearanceSettings size="sm" />
 
-        <button
-          type="button"
-          onClick={() => navigate('/pengaturan-global')}
-          aria-label="Pengumuman dan Pengaturan"
-          className="relative hidden sm:flex w-9 h-9 rounded-lg border border-border bg-card items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs cursor-pointer"
-          title="Pengumuman & Pesan Internal"
-        >
-          <span className="material-symbols-outlined text-[19px]">chat</span>
-        </button>
+        {canOpenSettings && (
+          <button
+            type="button"
+            onClick={() => navigate('/pengaturan-global')}
+            aria-label="Pengumuman dan Pengaturan"
+            className="relative hidden sm:flex w-9 h-9 rounded-lg border border-border bg-card items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs cursor-pointer"
+            title="Pengumuman & Pesan Internal"
+          >
+            <span className="material-symbols-outlined text-[19px]">chat</span>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => navigate('/pengajuan-izin-dan-cuti')}
-          aria-label="Notifikasi pengajuan"
-          className="relative w-9 h-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs cursor-pointer"
-          title="Notifikasi & Pengajuan Menunggu"
-        >
-          <span className="material-symbols-outlined text-[19px]">notifications</span>
-        </button>
+        {notifTarget && (
+          <button
+            type="button"
+            onClick={() => navigate(notifTarget)}
+            aria-label="Notifikasi pengajuan"
+            className="relative w-9 h-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-all shadow-2xs cursor-pointer"
+            title={notifTarget === '/presensi-manual' ? 'Status Pengajuan Presensi Manual' : 'Notifikasi & Pengajuan Menunggu'}
+          >
+            <span className="material-symbols-outlined text-[19px]">notifications</span>
+            {pendingManualCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center leading-none">
+                {pendingManualCount > 99 ? '99+' : pendingManualCount}
+              </span>
+            )}
+          </button>
+        )}
 
         <div className="h-5 w-px bg-border mx-1 hidden sm:block" />
 

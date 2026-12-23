@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function DeleteConfirmationModal({ staff, onCancel, onDelete, onToggleStatus }) {
+function DeleteConfirmationModal({ staff, onCancel, onDelete, onToggleStatus, canHardDelete = true }) {
   const [pending, setPending] = useState(null)
   const [error, setError] = useState('')
 
@@ -35,7 +35,9 @@ function DeleteConfirmationModal({ staff, onCancel, onDelete, onToggleStatus }) 
             </div>
             <div>
               <h2 className="text-base font-bold text-foreground leading-snug" id="modalTitle">
-                {isAktif ? 'Nonaktifkan / Hapus Pegawai' : 'Hapus Pegawai'}
+                {canHardDelete
+                  ? (isAktif ? 'Nonaktifkan / Hapus Pegawai' : 'Hapus Pegawai')
+                  : (isAktif ? 'Nonaktifkan Pegawai' : 'Aktifkan Kembali Pegawai')}
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {staff.name} &middot; NIY: {staff.niy}
@@ -58,17 +60,29 @@ function DeleteConfirmationModal({ staff, onCancel, onDelete, onToggleStatus }) 
           </p>
           <div className="p-3.5 bg-muted/40 rounded-xl border border-border/60 space-y-2">
             <div className="flex items-start gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1.5 shrink-0"></span>
+              <span className={`w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 ${isAktif ? 'bg-amber-500' : 'bg-emerald-500'}`}></span>
               <p className="text-muted-foreground leading-relaxed">
-                <strong className="text-foreground">Nonaktifkan</strong>: Status diubah menjadi Nonaktif, seluruh riwayat tetap tersimpan dan akun dapat diaktifkan kembali.
+                <strong className="text-foreground">{isAktif ? 'Nonaktifkan' : 'Aktifkan Kembali'}</strong>:{' '}
+                {isAktif
+                  ? 'Status diubah menjadi Nonaktif, seluruh riwayat tetap tersimpan dan akun dapat diaktifkan kembali.'
+                  : 'Status diubah kembali menjadi Aktif sehingga pegawai dapat kembali login dan presensi.'}
               </p>
             </div>
-            <div className="flex items-start gap-2 pt-2 border-t border-border/60">
-              <span className="w-1.5 h-1.5 rounded-full bg-destructive mt-1.5 shrink-0"></span>
-              <p className="text-muted-foreground leading-relaxed">
-                <strong className="text-foreground">Hapus</strong>: Data pegawai dihapus permanen dari sistem dan tidak dapat dipulihkan kembali.
-              </p>
-            </div>
+            {canHardDelete ? (
+              <div className="flex items-start gap-2 pt-2 border-t border-border/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-destructive mt-1.5 shrink-0"></span>
+                <p className="text-muted-foreground leading-relaxed">
+                  <strong className="text-foreground">Hapus</strong>: Data pegawai dihapus permanen dari sistem dan tidak dapat dipulihkan kembali.
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-start gap-2 pt-2 border-t border-border/60">
+                <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground mt-1.5 shrink-0"></span>
+                <p className="text-muted-foreground leading-relaxed">
+                  Penghapusan permanen data pegawai hanya dapat dilakukan oleh <strong className="text-foreground">Superadmin</strong>.
+                </p>
+              </div>
+            )}
           </div>
           {error ? <p className="text-xs font-semibold text-destructive">{error}</p> : null}
         </div>
@@ -82,28 +96,34 @@ function DeleteConfirmationModal({ staff, onCancel, onDelete, onToggleStatus }) 
           >
             Batal
           </button>
-          {isAktif && (
+          {(isAktif || !canHardDelete) && (
             <button
               onClick={() => run('toggle')}
               disabled={pending !== null}
-              className="h-9 px-3.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              className={`h-9 px-3.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50 ${
+                isAktif
+                  ? 'bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-600 dark:text-amber-400'
+                  : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+              }`}
               id="btnToggleEmployee"
               type="button"
             >
-              <span className="material-symbols-outlined text-[16px]">toggle_off</span>
-              <span>{pending === 'toggle' ? 'Memproses...' : 'Nonaktifkan'}</span>
+              <span className="material-symbols-outlined text-[16px]">{isAktif ? 'toggle_off' : 'toggle_on'}</span>
+              <span>{pending === 'toggle' ? 'Memproses...' : (isAktif ? 'Nonaktifkan' : 'Aktifkan Kembali')}</span>
             </button>
           )}
-          <button
-            onClick={() => run('delete')}
-            disabled={pending !== null}
-            className="h-9 px-3.5 rounded-lg bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            id="btnDeleteEmployee"
-            type="button"
-          >
-            <span className="material-symbols-outlined text-[16px]">delete</span>
-            <span>{pending === 'delete' ? 'Memproses...' : 'Hapus Pegawai'}</span>
-          </button>
+          {canHardDelete && (
+            <button
+              onClick={() => run('delete')}
+              disabled={pending !== null}
+              className="h-9 px-3.5 rounded-lg bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+              id="btnDeleteEmployee"
+              type="button"
+            >
+              <span className="material-symbols-outlined text-[16px]">delete</span>
+              <span>{pending === 'delete' ? 'Memproses...' : 'Hapus Pegawai'}</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

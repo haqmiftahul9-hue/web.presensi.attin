@@ -1,193 +1,253 @@
-import { useState, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useState, useMemo, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
-  useSimPresOptional, selectSelfStaff, addActivityLog,
-  selectCurrentUserRole, ROLE_SUPERADMIN,
+  useSimPresOptional,
+  selectSelfStaff,
+  selectCurrentUser,
+  selectCurrentUserRole,
+  selectActiveUnitId,
+  selectUnitById,
+  addActivityLog,
+  ROLE_SUPERADMIN,
+  ROLE_ADMIN_UNIT,
+  ALL_UNITS,
 } from '../../store/simPresStore.jsx'
-import { todayWibISO, currentTimeWib } from '../../utils/dateWib.js'
+import { todayWibISO } from '../../utils/dateWib.js'
 import { attendanceApprovalService } from '../../services/attendanceApprovalService.js'
-import { buildPengajuan } from '../../data/jenisIzinCuti.js'
-import { jamKerjaRules, calculateAttendanceStatus } from '../../data/jamKerja.js'
-import { LoadingState } from '../../components/mobile/Feedback.jsx'
+import { LoadingState, EmptyState } from '../../components/mobile/Feedback.jsx'
 
-const JENIS_DARI_STATUS = {
-  'Izin': 'Izin Pribadi',
-  'Sakit': 'Cuti Sakit',
-  'Cuti': 'Cuti Tahunan',
-  'Dinas Luar': 'Izin Dinas',
+const STATUS_BADGE = {
+  approved: 'bg-status-success-soft text-status-success-bright border-status-success-border',
+  rejected: 'bg-status-danger-soft text-status-danger-bright border-status-danger-border',
+  pending: 'bg-status-warning-soft text-status-warning-bright border-status-warning-border',
+}
+
+function statusText(status) {
+  if (status === 'approved') return 'Disetujui'
+  if (status === 'rejected') return 'Ditolak'
+  return 'Menunggu Kepsek'
 }
 
 export default function MobileAdminPresensiManualPage() {
   const ctx = useSimPresOptional()
   const state = ctx?.state ?? null
   const dispatch = ctx?.dispatch ?? null
-  const navigate = useNavigate()
 
+  const currentUser = state ? selectCurrentUser(state) : null
   const selfStaff = state ? selectSelfStaff(state) : null
   const currentUserRole = state ? selectCurrentUserRole(state) : ''
   const isSuperadmin = currentUserRole === ROLE_SUPERADMIN
-
-  const userUnitId = selfStaff?.unitId || state?.currentUser?.unitId || 'sd'
+  const isAdminUnit = currentUserRole === ROLE_ADMIN_UNIT
+  const activeUnitId = state ? selectActiveUnitId(state) : null
+  const userUnitId = isAdminUnit ? activeUnitId : (selfStaff?.unitId || currentUser?.unitId || 'sd')
+  const unit = state ? selectUnitById(state, userUnitId) : null
 
   const scopedStaff = useMemo(() => {
     if (!state) return []
-    if (isSuperadmin) return state.staff || []
+    if (isSuperadmin) return (state.staff || []).filter((s) => s.status === 'Aktif')
     return (state.staff || []).filter((s) => s.unitId === userUnitId && s.status === 'Aktif')
   }, [state, isSuperadmin, userUnitId])
 
   const [selectedStaffId, setSelectedStaffId] = useState('')
   const [tanggal, setTanggal] = useState(() => todayWibISO())
   const [statusKehadiran, setStatusKehadiran] = useState('Hadir')
-  const [jamMasuk, setJamMasuk] = useState(() => currentTimeWib())
+  const [jamMasuk, setJamMasuk] = useState('')
   const [jamPulang, setJamPulang] = useState('')
   const [keterangan, setKeterangan] = useState('')
   const [pesan, setPesan] = useState('')
   const [pesanTipe, setPesanTipe] = useState('info')
   const [busy, setBusy] = useState(false)
 
+  const [approvals, setApprovals] = useState([])
+  const [loadingList, setLoadingList] = useState(false)
+  const [filterTab, setFilterTab] = useState('all')
+
+  const loadApprovals = useCallback(async () => {
+    if (!state) return
+    setLoadingList(true)
+    try {
+      const params = { order: 'created_at.desc' }
+      if (!isSuperadmin && userUnitId && userUnitId !== ALL_UNITS) {
+        params.unit_id = userUnitId
+      }
+      const data = await attendanceApprovalService.listApprovals(params)
+      const list = Array.isArray(data) ? data : []
+      const filtered = isSuperadmin
+        ? list
+        : list.filter((a) => (a.unit_id || a.unitId) === userUnitId)
+      const staffMap = new Map((state.staff || []).map((s) => [String(s.id), s]))
+      const enriched = filtered.map((a) => {
+        const sid = a.staff_id ?? a.staffId
+        const s = staffMap.get(String(sid))
+        return {
+          ...a,
+          staff_id: sid,
+          unit_id: a.unit_id || a.unitId,
+          staff_name: s ? s.name : (a.staff_name || '-'),
+          staff_niy: s ? s.niy : (a.staff_niy || '-'),
+        }
+      })
+      setApprovals(enriched)
+      dispatch?.({ type: 'SYNC_ATTENDANCE_APPROVALS', payload: enriched })
+    } catch {
+      /* tetap tampilkan daftar lokal bila offline */
+    } finally {
+      setLoadingList(false)
+    }
+  }, [state, isSuperadmin, userUnitId, dispatch])
+
+  useEffect(() => {
+    loadApprovals()
+  }, [loadApprovals])
+
+  const filteredApprovals = useMemo(() => {
+    if (filterTab === 'all') return approvals
+    return approvals.filter((a) => a.status === filterTab)
+  }, [approvals, filterTab])
+
   if (!state) {
     return (
       <div className="sp-page sp-page-container py-6">
-        <LoadingState judul="Memuat Form" detail="Menyiapkan data presensi manual…" />
+        <LoadingState judul="Memuat Form" detail="Menyiapkan data pengajuan presensi manual…" />
       </div>
     )
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setPesan('')
+
     if (!selectedStaffId) {
-      setPesan('Pilih pegawai terlebih dahulu.')
+      setPesan('Pilih guru atau pegawai terlebih dahulu.')
       setPesanTipe('error')
       return
     }
-
-    const staff = state.staff.find((s) => s.id === Number(selectedStaffId))
+    const staff = scopedStaff.find((s) => String(s.id) === String(selectedStaffId))
     if (!staff) {
-      setPesan('Pegawai tidak ditemukan.')
+      setPesan('Pegawai tidak ditemukan pada unit Anda.')
+      setPesanTipe('error')
+      return
+    }
+    if (!tanggal) {
+      setPesan('Tanggal presensi wajib diisi.')
+      setPesanTipe('error')
+      return
+    }
+    if (!jamMasuk && !jamPulang) {
+      setPesan('Minimal isi jam masuk atau jam pulang.')
+      setPesanTipe('error')
+      return
+    }
+    const reason = keterangan.trim()
+    if (reason.length < 5) {
+      setPesan('Alasan kondisi mendesak wajib diisi minimal 5 karakter.')
       setPesanTipe('error')
       return
     }
 
     setBusy(true)
     try {
-      const hariIni = todayWibISO(Date.now(), state?.settings?.zonaWaktu || 'WIB')
-      const jenisIzin = JENIS_DARI_STATUS[statusKehadiran] || null
-      const jamMasukTerpakai = typeof jamMasuk === 'string' && /^\d{1,2}:\d{2}/.test(jamMasuk)
-        ? jamMasuk.slice(0, 5)
-        : (staff.masuk || '07:10')
-      const jamPulangTerpakai = jamPulang || staff.pulang || null
-
-      if (jenisIzin) {
-        const pengajuan = buildPengajuan({
-          id: Date.now(),
-          staffId: staff.id,
-          jenis: jenisIzin,
-          mulai: tanggal,
-          selesai: tanggal,
-          alasan: keterangan || `Input manual oleh admin: ${statusKehadiran}`,
-        })
-        dispatch({
-          type: 'ADD_LEAVE',
-          payload: isSuperadmin
-            ? {
-                ...pengajuan,
-                status: 'Disetujui',
-                tahapApproval: 3,
-              }
-            : pengajuan,
-        })
+      const targetUnitId = isAdminUnit ? userUnitId : staff.unitId
+      const payload = {
+        staff_id: staff.id,
+        staff_name: staff.name,
+        staff_niy: staff.niy,
+        staff_role: staff.role,
+        unit_id: targetUnitId,
+        requested_by: String(currentUser?.id ?? currentUser?.username ?? ''),
+        requested_by_role: currentUserRole,
+        requested_by_name: currentUser?.name || currentUserRole,
+        tanggal,
+        jam_masuk: jamMasuk || null,
+        jam_pulang: jamPulang || null,
+        status_kehadiran: statusKehadiran,
+        status: 'pending',
+        method: 'Manual',
+        catatan: reason,
+        created_at: new Date().toISOString(),
       }
 
-      const rules = jamKerjaRules(new Date(tanggal), staff.unitId, state.settings)
-      const hasil = calculateAttendanceStatus(new Date(tanggal), jenisIzin ? null : jamMasukTerpakai, {
-        unitId: staff.unitId,
-        settings: state.settings,
-        rules,
-      })
-
-      if (!isSuperadmin && !jenisIzin) {
-        attendanceApprovalService.createApproval({
-          staff_id: staff.id,
-          staff_name: staff.name,
-          staff_niy: staff.niy,
-          unit_id: staff.unitId,
-          tanggal,
-          jam_masuk: jamMasukTerpakai,
-          jam_pulang: jamPulangTerpakai,
-          status: 'pending',
-          catatan: keterangan || `Input manual mobile oleh ${state.currentUser?.name || 'Admin'} (${statusKehadiran})`,
-          requested_by: state.currentUser?.name || 'Admin Mobile',
+      if (isSuperadmin) {
+        const created = await attendanceApprovalService.createApproval(payload)
+        const approvalRow = (created && created[0]) || { ...payload, id: `sa-${Date.now()}` }
+        const { historyEntry } = await attendanceApprovalService.upsertApprovedAttendance(
+          approvalRow,
+          staff,
+          state.settings,
+          { name: currentUser?.name, role: ROLE_SUPERADMIN },
+        )
+        await attendanceApprovalService.updateApproval(approvalRow.id, {
+          status: 'approved',
+          approved_by: String(currentUser?.id ?? ''),
+          approved_by_name: currentUser?.name || 'Superadmin',
+          approved_by_role: ROLE_SUPERADMIN,
+          approved_at: new Date().toISOString(),
         }).catch(() => {})
-        setPesan(`Pengajuan presensi manual ${staff.name} dikirim untuk persetujuan Superadmin.`)
-        setPesanTipe('info')
-        setBusy(false)
-        return
-      }
-
-      dispatch({
-        type: 'ADD_ATTENDANCE_HISTORY',
-        payload: {
-          id: `manual-mobile-${staff.id}-${tanggal}`,
-          staffId: staff.id,
-          unitId: staff.unitId,
-          name: staff.name,
-          niy: staff.niy,
-          role: staff.role,
-          date: tanggal,
-          tanggal,
-          hari: rules.hari,
-          jamKerja: rules.jamKerja,
-          jamMasuk: rules.jamMasuk,
-          jamPulang: rules.jamPulang,
-          masuk: jenisIzin ? null : jamMasukTerpakai,
-          pulang: jenisIzin ? null : jamPulangTerpakai,
-          method: 'Manual (Admin Mobile)',
-          lateMinutes: jenisIzin ? 0 : hasil.lateMinutes,
-          status: jenisIzin ? statusKehadiran : hasil.status,
-          source: 'manual_mobile',
-        },
-      })
-
-      if (tanggal === hariIni && !jenisIzin) {
         dispatch({
-          type: 'UPDATE_STAFF',
+          type: 'APPLY_APPROVED_MANUAL_ATTENDANCE',
           payload: {
-            id: staff.id,
-            masuk: jamMasukTerpakai,
-            pulang: jamPulangTerpakai,
-            method: 'Manual (Admin Mobile)',
-            lateMinutes: hasil.lateMinutes,
+            approval: { ...approvalRow, status: 'approved' },
+            historyEntry,
+            todayIso: todayWibISO(Date.now(), state?.settings?.zonaWaktu || 'WIB'),
+            changes: { status: 'approved', approved_by_role: ROLE_SUPERADMIN },
           },
         })
+        addActivityLog(
+          dispatch,
+          state,
+          'Presensi Manual',
+          `Pegawai • ${staff.name}`,
+          `Superadmin mencatat presensi manual ${staff.name} (${tanggal})`,
+          currentUser?.name,
+          currentUserRole,
+          targetUnitId,
+        )
+        setPesan(`Presensi manual ${staff.name} langsung disetujui & tercatat ke Rekap.`)
+        setPesanTipe('success')
+      } else {
+        await attendanceApprovalService.createApproval(payload)
+        addActivityLog(
+          dispatch,
+          state,
+          'Ajukan',
+          'Presensi Manual',
+          `Pengajuan presensi manual ${staff.name} (${tanggal}) menunggu persetujuan Kepala Sekolah`,
+          currentUser?.name,
+          currentUserRole,
+          targetUnitId,
+        )
+        setPesan(`Pengajuan presensi manual ${staff.name} dikirim, menunggu persetujuan Kepala Sekolah unit.`)
+        setPesanTipe('success')
       }
 
-      addActivityLog(
-        dispatch,
-        state,
-        'Presensi Manual',
-        `Pegawai • ${staff.name}`,
-        `Input manual presensi (${statusKehadiran}) untuk ${staff.name} pada ${tanggal}`,
-        null,
-        null,
-        staff.unitId
-      )
-
-      setPesan(`Presensi ${staff.name} berhasil disimpan.`)
-      setPesanTipe('success')
-      setTimeout(() => {
-        navigate('/mobile/admin-monitoring')
-      }, 1200)
+      setSelectedStaffId('')
+      setJamMasuk('')
+      setJamPulang('')
+      setKeterangan('')
+      await loadApprovals()
     } catch (err) {
-      console.error(err)
-      setPesan('Gagal menyimpan presensi manual.')
+      setPesan(err?.message || 'Gagal mengirim pengajuan presensi manual.')
       setPesanTipe('error')
     } finally {
       setBusy(false)
     }
   }
 
-  const FIELD = 'w-full min-h-[48px] px-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-primary transition-all'
+  const handleCancel = async (id) => {
+    if (!window.confirm('Batalkan pengajuan presensi manual ini?')) return
+    try {
+      await attendanceApprovalService.deleteApproval(id)
+      setPesan('Pengajuan presensi manual dibatalkan.')
+      setPesanTipe('info')
+      await loadApprovals()
+    } catch (err) {
+      setPesan(err?.message || 'Gagal membatalkan pengajuan.')
+      setPesanTipe('error')
+    }
+  }
+
+  const FIELD = 'w-full min-h-[48px] px-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-[14px] text-sp-ink dark:text-white focus:outline-none focus:border-primary transition-all'
 
   return (
     <div className="sp-page pb-12">
@@ -198,91 +258,115 @@ export default function MobileAdminPresensiManualPage() {
           </Link>
           <div className="flex flex-col min-w-0 flex-1">
             <h1 className="font-headline-md text-[19px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
-              Input Presensi Manual
+              Pengajuan Presensi Manual
             </h1>
             <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
-              Catat presensi staf yang berhalangan menggunakan HP
+              {unit?.nama || 'Unit Sekolah'} • Wajib disetujui Kepala Sekolah
             </span>
           </div>
         </div>
       </section>
 
-      <div className="px-4">
-        <form onSubmit={handleSubmit} className="sp-card p-5 flex flex-col gap-4">
+      <div className="px-4 flex flex-col gap-4">
+        {/* Info Singkat */}
+        <div className="rounded-2xl bg-status-warning-soft border border-status-warning-border px-3.5 py-2.5 flex items-start gap-2.5 text-[11.5px] text-status-warning-bright leading-snug">
+          <Icon name="shield" className="text-[16px] shrink-0 mt-0.5 text-status-warning-text" />
+          <span>
+            Hanya untuk kondisi mendesak & tidak terduga. Data baru masuk ke <strong>Rekap Presensi</strong> setelah disetujui <strong>Kepala Sekolah</strong> unit.
+          </span>
+        </div>
+
+        <form onSubmit={handleSubmit} className="sp-card p-4 sm:p-5 flex flex-col gap-3.5" noValidate>
           {pesan && (
             <div
-              className={`p-3.5 rounded-2xl border text-xs font-medium flex items-center gap-2 ${
+              role="status"
+              className={`p-3 rounded-2xl border text-xs font-medium flex items-start gap-2 ${
                 pesanTipe === 'success'
                   ? 'bg-status-success-soft text-status-success-bright border-status-success-border'
-                  : 'bg-status-danger-soft text-status-danger-bright border-status-danger-border'
+                  : pesanTipe === 'error'
+                    ? 'bg-status-danger-soft text-status-danger-bright border-status-danger-border'
+                    : 'bg-[var(--sp-min-ice)] text-primary border-[var(--sp-min-ice-border)]'
               }`}
             >
-              <Icon name={pesanTipe === 'success' ? 'check_circle' : 'error'} className="text-[16px] shrink-0" />
+              <Icon
+                name={pesanTipe === 'success' ? 'check_circle' : pesanTipe === 'error' ? 'error' : 'info'}
+                className="text-[16px] shrink-0 mt-0.5"
+              />
               <span>{pesan}</span>
             </div>
           )}
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label htmlFor="m-manual-staff" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
               Pilih Guru / Pegawai <span className="text-status-danger-text">*</span>
             </label>
             <select
+              id="m-manual-staff"
               value={selectedStaffId}
-              onChange={(e) => setSelectedStaffId(e.target.value)}
+              onChange={(e) => { setSelectedStaffId(e.target.value); setPesan('') }}
               className={FIELD}
               required
             >
-              <option value="">-- Pilih Pegawai --</option>
+              <option value="">-- Pilih Pegawai Unit --</option>
               {scopedStaff.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({s.niy}) - {s.role}
+                  {s.name} ({s.niy})
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal</label>
-            <input
-              type="date"
-              value={tanggal}
-              onChange={(e) => setTanggal(e.target.value)}
-              className={FIELD}
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Status Presensi</label>
-            <select
-              value={statusKehadiran}
-              onChange={(e) => setStatusKehadiran(e.target.value)}
-              className={FIELD}
-            >
-              <option value="Hadir">Hadir (Tepat Waktu)</option>
-              <option value="Terlambat">Hadir Terlambat</option>
-              <option value="Dinas Luar">Dinas Luar</option>
-              <option value="Izin">Izin</option>
-              <option value="Sakit">Sakit</option>
-              <option value="Cuti">Cuti</option>
-            </select>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="m-manual-tanggal" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Tanggal <span className="text-status-danger-text">*</span>
+              </label>
+              <input
+                id="m-manual-tanggal"
+                type="date"
+                value={tanggal}
+                onChange={(e) => setTanggal(e.target.value)}
+                className={FIELD}
+                required
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="m-manual-status" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Status
+              </label>
+              <select
+                id="m-manual-status"
+                value={statusKehadiran}
+                onChange={(e) => setStatusKehadiran(e.target.value)}
+                className={FIELD}
+              >
+                <option value="Hadir">Hadir</option>
+                <option value="Terlambat">Terlambat</option>
+                <option value="Dinas Luar">Dinas Luar</option>
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Jam Masuk</label>
+              <label htmlFor="m-manual-masuk" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Jam Masuk
+              </label>
               <input
-                type="text"
-                placeholder="07:15"
+                id="m-manual-masuk"
+                type="time"
                 value={jamMasuk}
                 onChange={(e) => setJamMasuk(e.target.value)}
                 className={FIELD}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Jam Pulang</label>
+              <label htmlFor="m-manual-pulang" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Jam Pulang
+              </label>
               <input
-                type="text"
-                placeholder="16:00 (opsional)"
+                id="m-manual-pulang"
+                type="time"
                 value={jamPulang}
                 onChange={(e) => setJamPulang(e.target.value)}
                 className={FIELD}
@@ -291,25 +375,109 @@ export default function MobileAdminPresensiManualPage() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Keterangan / Alasan</label>
+            <label htmlFor="m-manual-alasan" className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              Alasan Kondisi Mendesak / Tidak Terduga <span className="text-status-danger-text">*</span>
+            </label>
             <textarea
-              rows={2}
-              placeholder="Contoh: Terkendala sinyal GPS / handphone rusak"
+              id="m-manual-alasan"
+              rows={3}
+              minLength={5}
+              required
+              placeholder="Contoh: Ponsel rusak/mati, gangguan jaringan sekolah, atau tugas mendadak…"
               value={keterangan}
-              onChange={(e) => setKeterangan(e.target.value)}
-              className="w-full p-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-xs text-sp-ink dark:text-white focus:outline-none focus:border-primary resize-none"
+              onChange={(e) => { setKeterangan(e.target.value); setPesan('') }}
+              className="w-full p-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-[14px] text-sp-ink dark:text-white focus:outline-none focus:border-primary resize-y"
             />
           </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="sp-btn w-full mt-2 py-3.5 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+            className="sp-btn w-full mt-1 py-3.5 rounded-full bg-[var(--sp-min-navy)] text-white font-label-md text-[13px] font-semibold flex items-center justify-center gap-2 active:scale-[0.98] transition-all disabled:opacity-60 cursor-pointer"
           >
-            <Icon name="save" className="text-[17px]" />
-            <span>{busy ? 'Menyimpan…' : 'Simpan Presensi Manual'}</span>
+            <Icon name="send" className="text-[17px]" />
+            <span>{busy ? 'Mengirim…' : (isSuperadmin ? 'Simpan & Setujui Langsung' : 'Ajukan ke Kepala Sekolah')}</span>
           </button>
         </form>
+
+        {/* Riwayat Pengajuan */}
+        <section className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <h2 className="font-headline-sm text-[14px] font-bold text-sp-ink dark:text-white">
+              Riwayat Pengajuan Unit
+            </h2>
+            <Link to="/presensi-manual" className="text-[11px] font-semibold text-primary">
+              Versi Desktop
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sp-x-scroll">
+            {[
+              { id: 'all', label: `Semua (${approvals.length})` },
+              { id: 'pending', label: `Menunggu (${approvals.filter((a) => a.status === 'pending').length})` },
+              { id: 'approved', label: `Disetujui (${approvals.filter((a) => a.status === 'approved').length})` },
+              { id: 'rejected', label: `Ditolak (${approvals.filter((a) => a.status === 'rejected').length})` },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setFilterTab(t.id)}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap border cursor-pointer ${
+                  filterTab === t.id
+                    ? 'bg-[var(--sp-min-navy)] text-white border-[var(--sp-min-navy)]'
+                    : 'bg-white dark:bg-card text-slate-600 dark:text-slate-300 border-[var(--sp-min-line)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {loadingList ? (
+            <p className="text-center text-xs text-slate-500 py-6">Memuat riwayat…</p>
+          ) : filteredApprovals.length === 0 ? (
+            <EmptyState
+              ikon="edit_calendar"
+              judul="Belum ada pengajuan"
+              detail="Riwayat pengajuan presensi manual unit akan muncul di sini."
+            />
+          ) : (
+            filteredApprovals.map((a) => (
+              <article key={a.id} className="sp-card p-3.5 flex flex-col gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-bold text-sp-ink dark:text-white truncate">{a.staff_name}</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      {a.tanggal} • Masuk {a.jam_masuk || '--:--'} / Pulang {a.jam_pulang || '--:--'}
+                    </p>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-semibold border shrink-0 ${STATUS_BADGE[a.status] || STATUS_BADGE.pending}`}>
+                    {statusText(a.status)}
+                  </span>
+                </div>
+                <p className="text-[11.5px] text-slate-600 dark:text-slate-300 leading-snug">
+                  {a.catatan || '-'}
+                </p>
+                {a.status === 'rejected' && a.rejection_reason && (
+                  <p className="text-[11px] text-status-danger-text bg-status-danger-soft border border-status-danger-border rounded-xl px-2.5 py-1.5">
+                    Alasan tolak: {a.rejection_reason}
+                  </p>
+                )}
+                {a.status === 'pending' && (
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleCancel(a.id)}
+                      className="px-3 py-1 rounded-full bg-status-danger-soft text-status-danger-text border border-status-danger-border text-[11px] font-semibold cursor-pointer"
+                    >
+                      Batalkan
+                    </button>
+                  </div>
+                )}
+              </article>
+            ))
+          )}
+        </section>
       </div>
     </div>
   )

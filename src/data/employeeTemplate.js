@@ -16,18 +16,25 @@ const TEXT_FORMAT_KEYS = new Set([
 ])
 
 export function buildTemplateSheet(state) {
+  const isSuperadmin = String(state?.currentUser?.role || '').trim() === 'Superadmin'
+  const scopedUnitId = !isSuperadmin && state?.currentUser?.unitId && state.currentUser.unitId !== 'all'
+    ? state.currentUser.unitId
+    : null
+  const sampleUnit = (scopedUnitId && state.units.find((u) => u.id === scopedUnitId)) || state.units[0]
+  const unitCodeMap = { tk: '01', sd: '02', smp: '03', sma: '04' }
+  const sampleNiyPrefix = unitCodeMap[sampleUnit?.id] || '01'
   const headers = EMPLOYEE_COLUMNS.map((c) => (c.required ? `${c.label} *` : c.label))
   const sample = toExcelRow(
     {
-      niy: '011722012',
+      niy: `${sampleNiyPrefix}1722012`,
       name: 'Budi Santoso, S.Pd',
       gelar: 'S.Pd',
       pendidikanAsal: 'Universitas Negeri Padang',
       jenisKelamin: 'Laki-laki',
       tempatLahir: 'Jakarta',
       tanggalLahir: '1985-01-01',
-      alamat: state.units[0]?.alamat || '',
-      unitId: state.units[0]?.id || 'tk',
+      alamat: sampleUnit?.alamat || '',
+      unitId: sampleUnit?.id || 'tk',
       role: 'Guru Kelas',
       status: 'Aktif',
       statusPegawai: 'Guru Tetap Yayasan',
@@ -40,7 +47,7 @@ export function buildTemplateSheet(state) {
     state.units,
   )
   sample[EMPLOYEE_COLUMNS.findIndex((c) => c.key === 'unitId')] =
-    state.units[0]?.nama || 'TKIT Attin Sumbar'
+    sampleUnit?.nama || 'TKIT Attin Sumbar'
 
   return [PANDUAN, [], headers, sample]
 }

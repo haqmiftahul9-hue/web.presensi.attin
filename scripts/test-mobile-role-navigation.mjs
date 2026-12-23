@@ -59,8 +59,16 @@ function evaluateHomeCards(role) {
   }
 
   const items = []
+  if (isAdminUnit) {
+    return {
+      hasSpecialCard: true,
+      cardTitle: 'Menu Operasional Admin Unit',
+      menuItems: ['Rekap Presensi', 'Presensi Manual', 'Data Pegawai', 'Portal Desktop'],
+    }
+  }
   if (isKepsek) {
     items.push('Persetujuan Izin')
+    items.push('Persetujuan Presensi')
   }
   items.push('Monitoring Presensi')
 
@@ -74,9 +82,7 @@ function evaluateHomeCards(role) {
     hasSpecialCard: true,
     cardTitle: isKepsek
       ? 'Menu Manajemen Kepala Sekolah'
-      : isAdminUnit
-        ? 'Menu Operasional Admin Unit'
-        : 'Fitur Khusus Pimpinan & Admin',
+      : 'Fitur Khusus Pimpinan & Admin',
     menuItems: items,
   }
 }
@@ -86,21 +92,21 @@ const guruEval = evaluateHomeCards(ROLE_GURU)
 assert.equal(guruEval.hasSpecialCard, false, 'Guru biasa TIDAK melihat Card Khusus')
 console.log('✅ LULUS: User Guru biasa tidak melihat Card Khusus pimpinan/admin di Beranda')
 
-// Uji User Kepala Sekolah: Tepat 3 buah sejajar
+// Uji User Kepala Sekolah: mencakup Persetujuan Izin, Persetujuan Presensi, Monitoring Presensi, Portal Desktop
 const kepsekEval = evaluateHomeCards(ROLE_KEPALA_SEKOLAH)
 assert.equal(kepsekEval.hasSpecialCard, true, 'Kepala Sekolah melihat Card Khusus')
 assert.equal(kepsekEval.cardTitle, 'Menu Manajemen Kepala Sekolah')
-assert.equal(kepsekEval.menuItems.length, 3, 'Kepala Sekolah memiliki tepat 3 menu agar tampil 3 buah sejajar')
-assert.deepEqual(kepsekEval.menuItems, ['Persetujuan Izin', 'Monitoring Presensi', 'Portal Desktop'])
-console.log('✅ LULUS: Kepala Sekolah memiliki 3 card sejajar (Persetujuan Izin, Monitoring Presensi, Portal Desktop)')
+assert.equal(kepsekEval.menuItems.length, 4, 'Kepala Sekolah memiliki 4 menu utama termasuk Persetujuan Presensi')
+assert.deepEqual(kepsekEval.menuItems, ['Persetujuan Izin', 'Persetujuan Presensi', 'Monitoring Presensi', 'Portal Desktop'])
+console.log('✅ LULUS: Kepala Sekolah memiliki Persetujuan Izin, Persetujuan Presensi, Monitoring Presensi, Portal Desktop')
 
-// Uji User Admin Unit: 2 buah (Monitoring Presensi & Portal Desktop)
+// Uji User Admin Unit: tepat 3 menu tambahan + Portal Desktop
 const adminEval = evaluateHomeCards(ROLE_ADMIN_UNIT)
 assert.equal(adminEval.hasSpecialCard, true, 'Admin Unit melihat Card Khusus')
 assert.equal(adminEval.cardTitle, 'Menu Operasional Admin Unit')
-assert.equal(adminEval.menuItems.length, 2, 'Admin Unit memiliki 2 menu: Monitoring Presensi dan Portal Desktop')
-assert.deepEqual(adminEval.menuItems, ['Monitoring Presensi', 'Portal Desktop'])
-console.log('✅ LULUS: Admin Unit hanya memiliki menu Monitoring Presensi dan Portal Desktop di card operasional mobile')
+assert.equal(adminEval.menuItems.length, 4, 'Admin Unit memiliki tepat 3 menu tambahan + Portal Desktop')
+assert.deepEqual(adminEval.menuItems, ['Rekap Presensi', 'Presensi Manual', 'Data Pegawai', 'Portal Desktop'])
+console.log('✅ LULUS: Admin Unit hanya memiliki Rekap Presensi, Presensi Manual, Data Pegawai, dan Portal Desktop')
 
 // 3. Simulasi Superadmin Memberikan Hak Role di Halaman Data Guru/Pegawai
 console.log('\n--- TEST 3: Simulasi Superadmin Mengubah Role Pegawai di Data Guru/Pegawai ---')

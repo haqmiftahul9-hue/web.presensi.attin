@@ -80,6 +80,10 @@ export function validateImport(file, state) {
     errors.push('Tidak ada baris data untuk diimpor.')
   }
 
+  const isSuperadmin = String(state?.currentUser?.role || '').trim() === 'Superadmin'
+  const lockedUnitId = !isSuperadmin && state?.currentUser?.unitId && state.currentUser.unitId !== 'all'
+    ? state.currentUser.unitId
+    : null
   const unitByName = new Map(state.units.map((u) => [u.nama.toLowerCase(), u.id]))
   const seenNIY = new Set(state.staff.map((s) => String(s.niy).trim()))
   const valid = []
@@ -115,6 +119,8 @@ export function validateImport(file, state) {
       staff: state.staff,
       units: state.units,
       settings: state.settings,
+      lockedUnitId,
+      forbidStructuralRole: Boolean(lockedUnitId),
     })
     for (const [field, message] of Object.entries(found)) {
       if (field === 'unitId' && errors.some((e) => e.startsWith(`Baris ${rowNum}: Unit`))) continue

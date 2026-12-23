@@ -51,8 +51,37 @@ export const EMPTY_EMPLOYEE = {
   email: '',
 }
 
+export function isForbiddenStructuralRoleLabel(rawRole) {
+  const lower = String(rawRole || '').trim().toLowerCase().replace(/\s+/g, ' ')
+  if (!lower) return false
+  if (lower.includes('superadmin') || lower.includes('super admin')) return true
+  if (/\b(wakil\s+kepala|wakasek|waka)\b/i.test(lower)) return false
+  if (lower.includes('kepala sekolah') || lower.includes('kepala_sekolah') || lower.includes('kepalasekolah') || lower.includes('kepsek') || lower.includes('kepala unit')) return true
+  if (
+    lower === 'admin' ||
+    lower.includes('admin unit') ||
+    lower.includes('unit admin') ||
+    lower.includes('admin sekolah') ||
+    lower.includes('admin_unit') ||
+    lower.startsWith('admin ') ||
+    lower.endsWith(' admin') ||
+    lower.includes('administrator')
+  ) {
+    return true
+  }
+  return false
+}
+
 export function toEmptyEmployee(state) {
-  return { ...EMPTY_EMPLOYEE, unitId: state.units.length > 0 ? state.units[0].id : '' }
+  const userRole = String(state?.currentUser?.role || '').trim()
+  const isSuperadmin = userRole === 'Superadmin'
+  const scopedUnit = !isSuperadmin && state?.currentUser?.unitId && state.currentUser.unitId !== 'all'
+    ? state.currentUser.unitId
+    : (state?.selectedUnitId && state.selectedUnitId !== 'all' ? state.selectedUnitId : '')
+  return {
+    ...EMPTY_EMPLOYEE,
+    unitId: scopedUnit || (state.units.length > 0 ? state.units[0].id : ''),
+  }
 }
 
 export function toEmployeeForm(staff, state) {
@@ -135,7 +164,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 // Validasi satu baris form/import. Mengembalikan { errors, staff }.
 export function validateEmployee(
   draft,
-  { staff = [], excludeId = null, units = [], settings = null, strictNiy = true } = {},
+  { staff = [], excludeId = null, units = [], settings = null, strictNiy = true, lockedUnitId = null, forbidStructuralRole = false } = {},
 ) {
   const errors = {}
   const value = (k) => String(draft[k] ?? '').trim()
@@ -156,6 +185,12 @@ export function validateEmployee(
   }
   if (value('unitId') && !units.some((u) => u.id === value('unitId'))) {
     errors.unitId = 'Unit sekolah tidak terdaftar'
+  }
+  if (lockedUnitId && value('unitId') && value('unitId') !== lockedUnitId) {
+    errors.unitId = 'Admin Unit hanya dapat mengelola pegawai di unitnya sendiri'
+  }
+  if (forbidStructuralRole && isForbiddenStructuralRoleLabel(value('role'))) {
+    errors.role = 'Hanya Superadmin yang dapat menetapkan jabatan struktural (Kepala Sekolah / Admin Unit / Superadmin)'
   }
 
   // Validasi format NIY Yayasan

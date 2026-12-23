@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from '../lib/supabaseClient.js'
+import { calculateAttendanceStatus, jamKerjaRules } from '../data/jamKerja.js'
 
 const APPROVALS_KEY = 'simpres.attendanceApprovals'
 const ATTENDANCE_KEY = 'simpres.attendanceTable'
@@ -162,10 +163,34 @@ export const attendanceApprovalService = {
     return request(`/attendance_approvals${query ? `?${query}` : ''}`, { method: 'GET' })
   },
   async createApproval(payload) {
+    if (!payload?.staff_id && !payload?.staffId) {
+      throw new Error('Pegawai wajib dipilih.')
+    }
+    if (!payload?.unit_id && !payload?.unitId) {
+      throw new Error('Unit pegawai tidak ditemukan.')
+    }
+    if (!payload?.tanggal) {
+      throw new Error('Tanggal presensi wajib diisi.')
+    }
+    if (!payload?.jam_masuk && !payload?.jam_pulang) {
+      throw new Error('Minimal isi jam masuk atau jam pulang.')
+    }
+    if (String(payload?.catatan || '').trim().length < 5) {
+      throw new Error('Alasan kondisi mendesak wajib diisi minimal 5 karakter.')
+    }
+    const cleanPayload = {
+      ...payload,
+      staff_id: payload.staff_id ?? payload.staffId,
+      unit_id: payload.unit_id ?? payload.unitId,
+      status: payload.status || 'pending',
+      method: 'Manual',
+      catatan: String(payload.catatan || '').trim(),
+      created_at: payload.created_at || new Date().toISOString(),
+    }
     return request('/attendance_approvals', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(cleanPayload),
     })
   },
   async updateApproval(id, changes) {
@@ -177,6 +202,64 @@ export const attendanceApprovalService = {
   },
   async deleteApproval(id) {
     return request(`/attendance_approvals?id=eq.${encodeURIComponent(id)}&status=eq.pending`, { method: 'DELETE' })
+  },
+  async upsertApprovedAttendance(approval, staff = null, settings = null, actor = null) {
+    const tanggal = approval.tanggal
+    const unitId = approval.unit_id || approval.unitId || staff?.unitId
+    const staffId = approval.staff_id ?? approval.staffId ?? staff?.id
+    const jamMasuk = approval.jam_masuk || null
+    const jamPulang = approval.jam_pulang || null
+    const rules = jamKerjaRules(new Date(tanggal), unitId, settings)
+    const hasil = calculateAttendanceStatus(new Date(tanggal), jamMasuk, {
+      jamPulang,
+      unitId,
+      settings,
+      rules,
+    })
+    const approverLabel = actor?.role === 'Superadmin'
+      ? `Superadmin (${actor?.name || 'Override'})`
+      : `Kepala Sekolah (${actor?.name || 'Unit'})`
+    const payload = {
+      staff_id: staffId,
+      unit_id: unitId,
+      tanggal,
+      hari: rules.hari,
+      jam_kerja: rules.jamKerja,
+      jam_masuk: jamMasuk,
+      jam_pulang: jamPulang,
+      status: hasil.status === 'Belum Presensi' ? 'Tepat Waktu' : hasil.status,
+      late_minutes: hasil.lateMinutes || 0,
+      method: 'Manual',
+      presensi_id: `${staffId}-${tanggal}`,
+      catatan: `Disetujui ${approverLabel}: ${approval.catatan || '-'}`,
+      photo_bucket: null,
+      updated_at: new Date().toISOString(),
+    }
+    const res = await this.upsertAttendance(payload)
+    const historyEntry = {
+      id: `approval-${approval.id}`,
+      staffId,
+      unitId,
+      name: staff ? staff.name : (approval.staff_name || '-'),
+      niy: staff ? staff.niy : (approval.staff_niy || '-'),
+      role: staff ? staff.role : (approval.staff_role || '-'),
+      date: tanggal,
+      tanggal,
+      hari: rules.hari,
+      jamKerja: rules.jamKerja,
+      jamMasuk: hasil.jamMasuk || jamMasuk,
+      jamPulang: hasil.jamPulang || jamPulang,
+      masuk: jamMasuk,
+      pulang: jamPulang,
+      method: 'Manual',
+      lateMinutes: hasil.lateMinutes || 0,
+      status: hasil.status === 'Belum Presensi' ? 'Tepat Waktu' : hasil.status,
+      source: 'manual_approval',
+      approvalId: approval.id,
+      catatan: payload.catatan,
+      createdAt: new Date().toISOString(),
+    }
+    return { res, historyEntry, rules, hasil }
   },
   async listAttendance(params = {}) {
     const qs = new URLSearchParams()

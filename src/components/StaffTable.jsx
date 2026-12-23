@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   useSimPres, selectUnitName, addActivityLog, selectFilteredStaff, initialsOf,
   selectCurrentUserRole, ROLE_SUPERADMIN, normalisasiRole, ROLE_HOME_PATH,
+  canAdminUnitManageStaff,
 } from '../store/simPresStore.jsx'
 import DetailEmployeeModal from './DetailEmployeeModal.jsx'
 import EditEmployeeModal from './EditEmployeeModal.jsx'
@@ -326,52 +327,76 @@ function StaffTable({ unitFilter, searchTerm, statusFilter, currentPage, setCurr
                 </td>
                 <td className="h-14 px-3.5 align-middle">
                   <div className="flex items-center justify-end gap-1.5">
-                    <button
-                      onClick={() => openModal('detail', row.staff)}
-                      className="h-7 shrink-0 whitespace-nowrap px-2 rounded-md bg-card border border-border hover:bg-muted text-foreground text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Detail Pegawai"
-                      aria-label="Detail Pegawai"
-                      type="button"
-                    >
-                      <span className="material-symbols-outlined text-[15px] leading-none">visibility</span>
-                      <span className="hidden 2xl:inline">Detail</span>
-                    </button>
-                    <button
-                      onClick={() => openModal('edit', row.staff)}
-                      className="h-7 shrink-0 whitespace-nowrap px-2 rounded-md bg-primary/10 hover:bg-primary/20 border border-primary/20 text-primary text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-                      title="Edit Pegawai"
-                      aria-label="Edit Pegawai"
-                      type="button"
-                    >
-                      <span className="material-symbols-outlined text-[15px] leading-none">edit</span>
-                      <span className="hidden 2xl:inline">Edit</span>
-                    </button>
-                    {currentUserRole === ROLE_SUPERADMIN && (
-                      <button
-                        onClick={() => openModal('reset', row.staff)}
-                        className="h-7 shrink-0 whitespace-nowrap px-2 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
-                        title="Reset Sandi Presensi"
-                        aria-label="Reset Sandi Presensi"
-                        type="button"
-                      >
-                        <span className="material-symbols-outlined text-[15px] leading-none">lock_reset</span>
-                        <span className="hidden 2xl:inline">Reset</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={() => openModal('delete', row.staff)}
-                      className={`h-7 shrink-0 whitespace-nowrap px-2 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer border ${
-                        row.statusActive
-                          ? 'bg-destructive/10 hover:bg-destructive/20 border-destructive/20 text-destructive'
-                          : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
-                      }`}
-                      title={row.statusActive ? 'Nonaktifkan / Hapus Pegawai' : 'Aktifkan Kembali / Hapus Pegawai'}
-                      aria-label={row.statusActive ? 'Nonaktifkan atau Hapus Pegawai' : 'Aktifkan atau Hapus Pegawai'}
-                      type="button"
-                    >
-                      <span className="material-symbols-outlined text-[15px] leading-none">{row.statusActive ? 'block' : 'check_circle'}</span>
-                      <span className="hidden 2xl:inline">{row.statusActive ? 'Nonaktif' : 'Aktifkan'}</span>
-                    </button>
+                    {(() => {
+                      const canManageRow = currentUserRole === ROLE_SUPERADMIN || canAdminUnitManageStaff(state, row.staff)
+                      return (
+                        <>
+                          <button
+                            onClick={() => openModal('detail', row.staff)}
+                            className="h-7 shrink-0 whitespace-nowrap px-2 rounded-md bg-card border border-border hover:bg-muted text-foreground text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Detail Pegawai"
+                            aria-label="Detail Pegawai"
+                            type="button"
+                          >
+                            <span className="material-symbols-outlined text-[15px] leading-none">visibility</span>
+                            <span className="hidden 2xl:inline">Detail</span>
+                          </button>
+                          {canManageRow && (
+                            <button
+                              onClick={() => openModal('edit', row.staff)}
+                              className="h-7 shrink-0 whitespace-nowrap px-2 rounded-md bg-primary/10 hover:bg-primary/20 border border-primary/20 text-primary text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title="Edit Pegawai"
+                              aria-label="Edit Pegawai"
+                              type="button"
+                            >
+                              <span className="material-symbols-outlined text-[15px] leading-none">edit</span>
+                              <span className="hidden 2xl:inline">Edit</span>
+                            </button>
+                          )}
+                          {canManageRow && (
+                            <button
+                              onClick={() => openModal('reset', row.staff)}
+                              className="h-7 shrink-0 whitespace-nowrap px-2 rounded-md bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title="Reset Sandi Presensi"
+                              aria-label="Reset Sandi Presensi"
+                              type="button"
+                            >
+                              <span className="material-symbols-outlined text-[15px] leading-none">lock_reset</span>
+                              <span className="hidden 2xl:inline">Reset</span>
+                            </button>
+                          )}
+                          {canManageRow && (
+                            <button
+                              onClick={() => openModal('delete', row.staff)}
+                              className={`h-7 shrink-0 whitespace-nowrap px-2 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer border ${
+                                row.statusActive
+                                  ? 'bg-destructive/10 hover:bg-destructive/20 border-destructive/20 text-destructive'
+                                  : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                              }`}
+                              title={
+                                currentUserRole === ROLE_SUPERADMIN
+                                  ? (row.statusActive ? 'Nonaktifkan / Hapus Pegawai' : 'Aktifkan Kembali / Hapus Pegawai')
+                                  : (row.statusActive ? 'Nonaktifkan Pegawai' : 'Aktifkan Kembali Pegawai')
+                              }
+                              aria-label={row.statusActive ? 'Nonaktifkan Pegawai' : 'Aktifkan Pegawai'}
+                              type="button"
+                            >
+                              <span className="material-symbols-outlined text-[15px] leading-none">{row.statusActive ? 'block' : 'check_circle'}</span>
+                              <span className="hidden 2xl:inline">{row.statusActive ? 'Nonaktif' : 'Aktifkan'}</span>
+                            </button>
+                          )}
+                          {!canManageRow && (
+                            <span
+                              className="h-7 px-2 rounded-md bg-muted/60 border border-border text-muted-foreground text-[10.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap"
+                              title="Akun struktural hanya dapat diubah oleh Superadmin"
+                            >
+                              <span className="material-symbols-outlined text-[13px] leading-none">lock</span>
+                              <span className="hidden 2xl:inline">Terkunci</span>
+                            </span>
+                          )}
+                        </>
+                      )
+                    })()}
                   </div>
                 </td>
               </tr>
@@ -460,6 +485,7 @@ function StaffTable({ unitFilter, searchTerm, statusFilter, currentPage, setCurr
       {modal === 'delete' && (
         <DeleteConfirmationModal
           staff={modalStaff}
+          canHardDelete={currentUserRole === ROLE_SUPERADMIN}
           onCancel={closeAll}
           onDelete={handleConfirmDelete}
           onToggleStatus={handleToggleStatus}

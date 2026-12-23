@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useSimPres } from '../store/simPresStore.jsx'
-import { selectRekapTableData, selectRekapSummary, selectRekapChartData, selectRekapKepatuhanChart, selectRekapReportData, selectLeavesEnriched, buildAttendance, initialsOf, selectActiveUnitId, selectCanSwitchUnit, selectUnitOptionsById, ALL_UNITS, selectSearchTerm } from '../store/simPresStore.jsx'
+import { selectRekapTableData, selectRekapSummary, selectRekapChartData, selectRekapKepatuhanChart, selectRekapReportData, selectLeavesEnriched, buildAttendance, initialsOf, selectActiveUnitId, selectCanSwitchUnit, selectUnitOptionsById, ALL_UNITS, selectSearchTerm, selectCurrentUserRole, ROLE_ADMIN_UNIT } from '../store/simPresStore.jsx'
 import { calculateAttendanceStatus, jamKerjaRules, daftarJamKerja } from '../data/jamKerja.js'
 import { jamPendek } from '../data/presensiMobile.js'
 import { warnaJenis, warnaAvatarJenis, kelompokIzinCuti } from '../data/jenisIzinCuti.js'
@@ -1444,6 +1444,8 @@ function RekapLaporanPage() {
   // Unit berasal dari unit terpilih di store (role-aware), bukan state lokal.
   const selectedUnit = selectActiveUnitId(state)
   const canSwitchUnit = selectCanSwitchUnit(state)
+  const currentRole = selectCurrentUserRole(state)
+  const isAdminUnit = currentRole === ROLE_ADMIN_UNIT
   const search = selectSearchTerm(state)
   const [sortConfig, setSortConfig] = useState({ key: 'no', direction: 'asc' })
   const [currentPage, setCurrentPage] = useState(1)
@@ -2366,6 +2368,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
   }
 
   const handleDirectDownload = (reportType, format = 'pdf') => {
+    const safeReportType = isAdminUnit ? 'presensi' : reportType
     setIsExporting(true)
     try {
       const period = activePeriod
@@ -2380,7 +2383,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
       // Formatter periode terpusat (header & kolom tabel selalu spesifik).
       const periode = bangunPeriode(period, customStartDate, customEndDate)
 
-      const data = getReportData(reportType, period, targetUnit, customStartDate, customEndDate, {
+      const data = getReportData(safeReportType, period, targetUnit, customStartDate, customEndDate, {
         tanggal: periode.tanggal,
         bulan: periode.bulan,
         tahun: periode.tahun,
@@ -2398,7 +2401,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
       const yayasanInfo = getYayasanInfo()
       const signatory = targetUnit === 'all' ? getSignatoryAllUnits() : getSignatory(targetUnit)
 
-      if (reportType === 'presensi') {
+      if (safeReportType === 'presensi') {
         if (format === 'pdf') {
           exportPresensiToPDF(data, unitLabel, periode, yayasanInfo, signatory, { period })
         } else {
@@ -2412,7 +2415,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
         }
       }
 
-      showNotification(`Rekap ${reportType === 'presensi' ? 'Presensi' : 'Cuti/Izin'} (${format.toUpperCase()}) berhasil diekspor: ${data.length} ${reportType === 'presensi' ? 'pegawai' : 'record'}`, 'success')
+      showNotification(`Rekap ${safeReportType === 'presensi' ? 'Presensi' : 'Cuti/Izin'} (${format.toUpperCase()}) berhasil diekspor: ${data.length} ${safeReportType === 'presensi' ? 'pegawai' : 'record'}`, 'success')
     } catch (e) {
       console.error('Direct download failed:', e)
       showNotification('Gagal memproses download', 'error')
@@ -2447,14 +2450,16 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
                 <div>
                   <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Jenis Laporan</label>
                   <div className="flex gap-2.5">
-                    <label className={`flex-1 flex items-center gap-2 cursor-pointer p-3 rounded-xl border transition-all ${reportSettings.reportType === 'presensi' ? 'bg-primary/10 border-primary text-primary font-semibold' : 'border-border bg-muted/30 hover:bg-muted/60 text-foreground'}`}>
-                      <input type="radio" name="reportType" value="presensi" checked={reportSettings.reportType === 'presensi'} onChange={(e) => setReportSettings(prev => ({...prev, reportType: e.target.value}))} className="text-primary focus:ring-ring" />
+                    <label className={`flex-1 flex items-center gap-2 cursor-pointer p-3 rounded-xl border transition-all ${reportSettings.reportType === 'presensi' || isAdminUnit ? 'bg-primary/10 border-primary text-primary font-semibold' : 'border-border bg-muted/30 hover:bg-muted/60 text-foreground'}`}>
+                      <input type="radio" name="reportType" value="presensi" checked={isAdminUnit ? true : reportSettings.reportType === 'presensi'} onChange={(e) => setReportSettings(prev => ({...prev, reportType: e.target.value}))} className="text-primary focus:ring-ring" />
                       <span className="text-xs font-medium">Rekap Presensi</span>
                     </label>
-                    <label className={`flex-1 flex items-center gap-2 cursor-pointer p-3 rounded-xl border transition-all ${reportSettings.reportType === 'cuti' ? 'bg-primary/10 border-primary text-primary font-semibold' : 'border-border bg-muted/30 hover:bg-muted/60 text-foreground'}`}>
-                      <input type="radio" name="reportType" value="cuti" checked={reportSettings.reportType === 'cuti'} onChange={(e) => setReportSettings(prev => ({...prev, reportType: e.target.value}))} className="text-primary focus:ring-ring" />
-                      <span className="text-xs font-medium">Rekap Cuti / Izin</span>
-                    </label>
+                    {!isAdminUnit && (
+                      <label className={`flex-1 flex items-center gap-2 cursor-pointer p-3 rounded-xl border transition-all ${reportSettings.reportType === 'cuti' ? 'bg-primary/10 border-primary text-primary font-semibold' : 'border-border bg-muted/30 hover:bg-muted/60 text-foreground'}`}>
+                        <input type="radio" name="reportType" value="cuti" checked={reportSettings.reportType === 'cuti'} onChange={(e) => setReportSettings(prev => ({...prev, reportType: e.target.value}))} className="text-primary focus:ring-ring" />
+                        <span className="text-xs font-medium">Rekap Cuti / Izin</span>
+                      </label>
+                    )}
                   </div>
                 </div>
                 <div>
@@ -3119,8 +3124,9 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
         </div>
 
         {/* ================================================================= */}
-        {/* TABEL LAPORAN REKAP IZIN/CUTI GURU DAN PEGAWAI                    */}
+        {/* TABEL LAPORAN REKAP IZIN/CUTI GURU DAN PEGAWAI (bukan Admin Unit) */}
         {/* ================================================================= */}
+        {!isAdminUnit && (
         <div className="bg-card rounded-xl border border-border shadow-xs overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex flex-col gap-1.5">
@@ -3430,6 +3436,7 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
             </div>
           </div>
         </div>
+        )}
       </div>
 
       <DetailModal
@@ -3439,11 +3446,13 @@ const getReportData = (reportType, period, unit, customStartDate = null, customE
         state={state}
       />
 
-      <LeaveDetailModal
-        isOpen={showLeaveDetail}
-        onClose={() => { setShowLeaveDetail(false); setSelectedLeave(null); }}
-        leave={selectedLeave}
-      />
+      {!isAdminUnit && (
+        <LeaveDetailModal
+          isOpen={showLeaveDetail}
+          onClose={() => { setShowLeaveDetail(false); setSelectedLeave(null); }}
+          leave={selectedLeave}
+        />
+      )}
     </div>
   )
 }

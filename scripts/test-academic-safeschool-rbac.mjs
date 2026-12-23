@@ -88,12 +88,21 @@ await test('RBAC 3 Lapis: Admin Unit dan Guru/Pegawai DIBLOKIR TOTAL dari Sekola
 })
 
 await test('RBAC Akademik, Kesiswaan & Piket Gerbang sesuai matriks akses', () => {
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/kelas'), true)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/mata-pelajaran'), true)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/jadwal-pelajaran'), true)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/kesiswaan/data-siswa'), true)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/kesiswaan/kehadiran-siswa'), true)
-  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/piket-gerbang'), true)
+  // Admin Unit tidak lagi memiliki akses ke Akademik, Kesiswaan, & Piket Gerbang
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/kelas'), false)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/mata-pelajaran'), false)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/akademik/jadwal-pelajaran'), false)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/kesiswaan/data-siswa'), false)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/kesiswaan/kehadiran-siswa'), false)
+  assert.equal(canAccessPath(initialState, ROLE_ADMIN_UNIT, '/piket-gerbang'), false)
+
+  // Kepala Sekolah tetap memiliki akses penuh modul unit
+  assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/akademik/kelas'), true)
+  assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/akademik/mata-pelajaran'), true)
+  assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/akademik/jadwal-pelajaran'), true)
+  assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/kesiswaan/data-siswa'), true)
+  assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/kesiswaan/kehadiran-siswa'), true)
+  assert.equal(canAccessPath(initialState, ROLE_KEPALA_SEKOLAH, '/piket-gerbang'), true)
 
   assert.equal(canAccessPath(initialState, ROLE_GURU_PEGAWAI, '/mobile/akademik'), true)
   assert.equal(canAccessPath(initialState, ROLE_GURU_PEGAWAI, '/mobile/kehadiran-siswa'), true)

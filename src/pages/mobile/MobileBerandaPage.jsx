@@ -11,7 +11,9 @@ import {
   selectTodaySelfGateDutyStatus, selectCanManageGateDuty,
   selectSafeSchoolUrgentCount, selectSafeSchoolOpenCount,
   selectSelfRevisionRppCount, selectUnitPendingRppCount,
+  selectPendingManualApprovalsCount, selectActiveUnitId, ALL_UNITS,
 } from '../../store/simPresStore.jsx'
+import { attendanceApprovalService } from '../../services/attendanceApprovalService.js'
 import { extractZonedParts } from '../../services/antiFakeTimeService.js'
 import {
   tanggalPanjang, jamPendek,
@@ -134,7 +136,34 @@ function MobileBerandaPage() {
   const safeSchoolUrgentCount = canAccessSafeSchool && state ? selectSafeSchoolUrgentCount(state) : 0
   const safeSchoolOpenCount = canAccessSafeSchool && state ? selectSafeSchoolOpenCount(state) : 0
   const revisionRppCount = state ? selectSelfRevisionRppCount(state) : 0
-  const pendingRppCount = (isSuperadmin || isKepsek || isAdminUnit) && state ? selectUnitPendingRppCount(state) : 0
+  const pendingRppCount = (isSuperadmin || isKepsek) && state ? selectUnitPendingRppCount(state) : 0
+  const pendingManualStoreCount = (isSuperadmin || isKepsek) && state ? selectPendingManualApprovalsCount(state) : 0
+  const [pendingManualRemoteCount, setPendingManualRemoteCount] = useState(null)
+  const pendingManualCount = pendingManualRemoteCount != null ? pendingManualRemoteCount : pendingManualStoreCount
+
+  useEffect(() => {
+    if (!state || !(isSuperadmin || isKepsek)) {
+      setPendingManualRemoteCount(null)
+      return undefined
+    }
+    let mounted = true
+    const activeUnitId = selectActiveUnitId(state)
+    const params = { status: 'pending', order: 'created_at.desc' }
+    if (!isSuperadmin && activeUnitId && activeUnitId !== ALL_UNITS) {
+      params.unit_id = activeUnitId
+    }
+    attendanceApprovalService.listApprovals(params)
+      .then((rows) => {
+        if (!mounted || !Array.isArray(rows)) return
+        ctx?.dispatch?.({ type: 'SYNC_ATTENDANCE_APPROVALS', payload: rows })
+        const scoped = isSuperadmin
+          ? rows
+          : rows.filter((r) => (r.unit_id || r.unitId) === activeUnitId)
+        setPendingManualRemoteCount(scoped.length)
+      })
+      .catch(() => { /* fallback to store count */ })
+    return () => { mounted = false }
+  }, [isSuperadmin, isKepsek, unit?.id, ctx?.dispatch])
 
   const canApproveLeaves = state
     ? ((isSuperadmin || isKepsek) && hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit'))
@@ -166,6 +195,42 @@ function MobileBerandaPage() {
     if (!isLeaderOrAdmin) return []
     const items = []
 
+    // Admin Unit: TEPAT 3 menu tambahan (Rekap Presensi Unit, Pengajuan Presensi Manual,
+    // Manajemen Data Guru & Pegawai Unit) + tautan Portal Desktop.
+    if (isAdminUnit) {
+      return [
+        {
+          to: '/mobile/admin-rekap',
+          judul: 'Rekap Presensi',
+          sub: 'Laporan unit',
+          ikon: 'summarize',
+          warna: 'bg-[var(--sp-min-ice)] text-primary',
+        },
+        {
+          to: '/mobile/admin-presensi-manual',
+          judul: 'Presensi Manual',
+          sub: 'Ajukan ke Kepsek',
+          ikon: 'edit_calendar',
+          warna: 'bg-[var(--sp-min-ice)] text-primary',
+        },
+        {
+          to: '/mobile/admin-staff',
+          judul: 'Data Pegawai',
+          sub: 'Kelola unit ini',
+          ikon: 'badge',
+          warna: 'bg-[var(--sp-min-ice)] text-primary',
+        },
+        {
+          to: '/dashboard',
+          judul: 'Portal Desktop',
+          sub: 'Buka dashboard web & tabel lengkap unit',
+          ikon: 'desktop_windows',
+          warna: 'bg-[var(--sp-min-muted)] text-primary border border-[var(--sp-min-line)]',
+          fullWidth: true,
+        },
+      ]
+    }
+
     if (canApproveLeaves) {
       items.push({
         to: '/mobile/persetujuan-izin',
@@ -176,6 +241,19 @@ function MobileBerandaPage() {
           ? 'bg-status-warning-soft text-status-warning-text'
           : 'bg-status-success-soft text-status-success-text',
         badge: pendingLeavesCount,
+      })
+    }
+
+    if (isKepsek || isSuperadmin) {
+      items.push({
+        to: '/mobile/persetujuan-presensi-manual',
+        judul: 'Persetujuan Presensi',
+        sub: pendingManualCount > 0 ? `${pendingManualCount} pending` : 'Presensi manual',
+        ikon: 'fact_check',
+        warna: pendingManualCount > 0
+          ? 'bg-status-warning-soft text-status-warning-text'
+          : 'bg-[var(--sp-min-ice)] text-primary',
+        badge: pendingManualCount,
       })
     }
 
@@ -200,12 +278,12 @@ function MobileBerandaPage() {
       })
     }
 
-    if (isSuperadmin || isKepsek || isAdminUnit) {
+    if (isSuperadmin || isKepsek) {
       items.push({
         to: '/mobile/supervisi-jurnal',
         judul: 'Jurnal Guru & Pegawai',
         sub: 'Pantau & rekap jurnal',
-        ikon: 'fact_check',
+        ikon: 'edit_note',
         warna: 'bg-[var(--sp-min-ice)] text-primary',
       })
       items.push({
@@ -220,7 +298,7 @@ function MobileBerandaPage() {
       })
     }
 
-    if (isPetugas || isAdminUnit || isSuperadmin) {
+    if (isPetugas || isSuperadmin) {
       items.push({
         to: '/mobile/admin-scan',
         judul: 'Scan QR Pegawai',
@@ -249,7 +327,7 @@ function MobileBerandaPage() {
     })
 
     return items
-  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, pendingRppCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
+  }, [isLeaderOrAdmin, canApproveLeaves, pendingLeavesCount, pendingManualCount, pendingRppCount, isSuperadmin, isKepsek, isAdminUnit, isPetugas, canAccessSafeSchool, safeSchoolUrgentCount, safeSchoolOpenCount])
 
   const academicQuickMenuItems = useMemo(() => {
     const journalCard = isNonTeaching
@@ -711,14 +789,14 @@ function MobileBerandaPage() {
 
             <ShortcutGrid
               items={adminQuickMenuItems}
-              columns={adminQuickMenuItems.length === 1 ? 1 : adminQuickMenuItems.length === 3 ? 3 : 2}
-              compact={adminQuickMenuItems.length > 2}
+              columns={isAdminUnit ? 3 : (adminQuickMenuItems.length === 1 ? 1 : adminQuickMenuItems.length === 3 ? 3 : 2)}
+              compact={isAdminUnit || adminQuickMenuItems.length > 2}
             />
           </section>
         )}
 
-        {/* 6. LAYANAN AKADEMIK, KESISWAAN & PIKET GERBANG */}
-        {!isPetugas && (
+        {/* 6. LAYANAN AKADEMIK, KESISWAAN & PIKET GERBANG (tidak untuk Petugas maupun Admin Unit) */}
+        {!isPetugas && !isAdminUnit && (
           <section className="flex flex-col gap-3 sp-rise sp-rise-2">
             <SectionTitle
               ikon={isNonTeaching && !isKepsek && !isAdminUnit && !isSuperadmin ? 'assignment' : 'school'}
