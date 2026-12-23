@@ -29,6 +29,7 @@ const {
   selectActiveUnitId,
   selectCanSwitchUnit,
   selectScopedStaff,
+  enforceRoleMenuBoundaries,
 } = store
 
 const { toEmptyEmployee, validateEmployee } = schemaMod
@@ -414,6 +415,56 @@ test('Alur persetujuan presensi manual Kepala Sekolah, isolasi unit, anti self-a
   assert.equal(synced.attendanceHistory[0].staffId, guruSD.id)
   assert.equal(synced.attendanceHistory[0].date, '2026-12-22')
   assert.equal(synced.attendanceHistory[0].masuk, '07:00')
+})
+
+// 6. Penegakan matriks izin saat localStorage / Supabase masih menyimpan matriks lama
+test('enforceRoleMenuBoundaries membersihkan matriks lama Admin Unit & memulihkan Kepala Sekolah.attendanceApprovals', () => {
+  const staleMatrix = {
+    'Admin Unit': {
+      dashboard: ['view'],
+      cetakKartuId: ['view', 'add'],
+      presensi: ['view', 'add', 'edit'],
+      editPresensi: ['view', 'edit', 'delete'],
+      akademikKelas: ['view', 'add'],
+      kesiswaanSiswa: ['view', 'add'],
+      pengajuanIzinCuti: ['view', 'add'],
+      dataGuruPegawai: ['view', 'add', 'edit', 'delete'],
+      rekapLaporan: ['view'],
+      presensiManual: ['view', 'add'],
+      berandaMobile: ['view'],
+      akademikMobile: ['view'],
+      piketGerbangMobile: ['view', 'add'],
+    },
+    'Kepala Sekolah': {
+      dashboard: ['view'],
+      presensi: ['view'],
+    },
+  }
+  const clean = enforceRoleMenuBoundaries(staleMatrix)
+  assert.deepEqual(clean['Admin Unit'].cetakKartuId, [])
+  assert.deepEqual(clean['Admin Unit'].presensi, [])
+  assert.deepEqual(clean['Admin Unit'].editPresensi, [])
+  assert.deepEqual(clean['Admin Unit'].akademikKelas, [])
+  assert.deepEqual(clean['Admin Unit'].kesiswaanSiswa, [])
+  assert.deepEqual(clean['Admin Unit'].pengajuanIzinCuti, [])
+  assert.deepEqual(clean['Admin Unit'].akademikMobile, [])
+  assert.deepEqual(clean['Admin Unit'].piketGerbangMobile, [])
+  assert.deepEqual(clean['Admin Unit'].dataGuruPegawai, ['view', 'add', 'edit'])
+  assert.deepEqual(clean['Admin Unit'].rekapLaporan, ['view'])
+  assert.deepEqual(clean['Admin Unit'].presensiManual, ['view', 'add'])
+  assert.deepEqual(clean['Kepala Sekolah'].attendanceApprovals, ['view', 'edit'])
+
+  // Pastikan HYDRATE_SETTINGS_REMOTE tidak pernah menghidupkan kembali menu lama
+  const afterHydrate = simPresReducer(stateAdminSD, {
+    type: 'HYDRATE_SETTINGS_REMOTE',
+    payload: { namaAplikasi: 'Attin', permissionMatrix: staleMatrix },
+  })
+  assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/akademik/kelas'), false)
+  assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/edit-presensi'), false)
+  assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/mobile/admin-rekap'), true)
+  assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/mobile/admin-staff'), true)
+  assert.equal(canAccessPath(afterHydrate, ROLE_ADMIN_UNIT, '/mobile/admin-presensi-manual'), true)
+  assert.equal(canAccessPath(afterHydrate, ROLE_KEPALA_SEKOLAH, '/mobile/persetujuan-presensi-manual'), true)
 })
 
 console.log('\n' + '='.repeat(80))

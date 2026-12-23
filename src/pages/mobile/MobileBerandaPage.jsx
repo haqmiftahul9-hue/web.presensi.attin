@@ -115,10 +115,13 @@ function MobileBerandaPage() {
   const menungguIzin = izin.filter((l) => isLeavePending(l.status)).length
 
   const userRole = state ? selectCurrentUserRole(state) : ''
+  const normUserRole = state ? normalisasiRole(userRole) : ''
   const staffRole = staff?.role ? normalisasiRole(staff.role) : null
-  const currentRole = staffRole && [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(staffRole)
-    ? staffRole
-    : (state ? normalisasiRole(userRole) : '')
+  const currentRole = [ROLE_KEPALA_SEKOLAH, ROLE_ADMIN_UNIT, ROLE_SUPERADMIN, ROLE_PETUGAS_PRESENSI].includes(normUserRole)
+    ? normUserRole
+    : (staffRole || normUserRole)
+  const effectiveUnitId = staff?.unitId || state?.currentUser?.unitId || null
+  const effectiveUnit = effectiveUnitId && state ? selectUnitById(state, effectiveUnitId) : unit
   const isSuperadmin = currentRole === ROLE_SUPERADMIN
   const isAdminUnit = currentRole === ROLE_ADMIN_UNIT
   const isKepsek = currentRole === ROLE_KEPALA_SEKOLAH
@@ -163,7 +166,7 @@ function MobileBerandaPage() {
       })
       .catch(() => { /* fallback to store count */ })
     return () => { mounted = false }
-  }, [isSuperadmin, isKepsek, unit?.id, ctx?.dispatch])
+  }, [isSuperadmin, isKepsek, effectiveUnitId, ctx?.dispatch])
 
   const canApproveLeaves = state
     ? ((isSuperadmin || isKepsek) && hasPermission(state, currentRole, 'pengajuanIzinCuti', 'edit'))
@@ -421,6 +424,76 @@ function MobileBerandaPage() {
   }
 
   if (!staff || !presensi) {
+    // Akun Admin Unit / Pimpinan tanpa relasi baris pegawai (mis. admintk, adminsmp, adminsma)
+    // tetap harus dapat membuka seluruh menu operasional unitnya di mobile.
+    if (isLeaderOrAdmin && adminQuickMenuItems.length > 0) {
+      const displayName = state.currentUser?.name || roleBadgeStyle.label
+      const displayNiy = state.currentUser?.niy || state.currentUser?.username || '-'
+      return (
+        <div className="sp-page pb-4">
+          <section className="sp-page-container pt-3 pb-3 flex flex-col gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 rounded-full bg-[var(--sp-min-navy)] text-white flex items-center justify-center shrink-0">
+                <Icon name={roleBadgeStyle.ikon} className="text-[22px]" />
+              </div>
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium">
+                  Selamat datang,
+                </span>
+                <h1 className="font-headline-md text-[20px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
+                  {displayName}
+                </h1>
+                <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                  {roleBadgeStyle.label} • {effectiveUnit?.nama || 'Unit Sekolah'}
+                </span>
+              </div>
+            </div>
+
+            <div className="w-full rounded-2xl bg-white dark:bg-card border border-[var(--sp-min-line)] px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11.5px]">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-sp-ink dark:text-slate-100 tabular-nums truncate">
+                <Icon name="badge" className="text-[14px] text-primary shrink-0" />
+                <span className="truncate">{displayNiy}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[10.5px] font-semibold text-primary shrink-0">
+                <Icon name={roleBadgeStyle.ikon} className="text-[11px] shrink-0" />
+                <span>{roleBadgeStyle.label}</span>
+              </span>
+            </div>
+          </section>
+
+          <div className="px-4 flex flex-col gap-4">
+            <section className="sp-card p-4 flex flex-col gap-3.5">
+              <div className="flex items-start gap-3 pb-3 border-b border-[var(--sp-min-line)]">
+                <span className="w-10 h-10 rounded-full bg-[var(--sp-min-ice)] text-primary flex items-center justify-center shrink-0 mt-0.5">
+                  <Icon name={isKepsek ? 'school' : 'admin_panel_settings'} className="text-[19px]" />
+                </span>
+                <div className="flex flex-col min-w-0 flex-1 gap-1.5">
+                  <span className="font-headline-sm text-[14px] font-bold leading-[1.3] text-sp-ink dark:text-white">
+                    {isKepsek ? 'Menu Manajemen Kepala Sekolah' : isAdminUnit ? 'Menu Operasional Admin Unit' : 'Fitur Khusus Pimpinan & Admin'}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {effectiveUnit?.nama || 'Unit Sekolah'}
+                  </span>
+                </div>
+              </div>
+              <ShortcutGrid
+                items={adminQuickMenuItems}
+                columns={isAdminUnit ? 3 : 2}
+                compact={isAdminUnit || adminQuickMenuItems.length > 2}
+              />
+            </section>
+
+            <div className="rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] p-3.5 flex items-start gap-2.5 text-[11.5px] text-slate-600 dark:text-slate-300 leading-snug">
+              <Icon name="info" className="text-[16px] text-primary shrink-0 mt-0.5" />
+              <span>
+                Akun ini belum tertaut ke baris biodata pegawai pribadi, sehingga kartu presensi mandiri disembunyikan. Seluruh menu operasional unit tetap berfungsi penuh.
+              </span>
+            </div>
+          </div>
+        </div>
+      )
+    }
+
     return (
       <div className="sp-page-container py-6">
         <ErrorState

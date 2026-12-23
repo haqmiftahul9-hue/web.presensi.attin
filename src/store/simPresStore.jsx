@@ -1228,7 +1228,69 @@ export function initialUnitScope(user) {
 const savedEmployeeCards = readPersistedItem(PERSISTED_EMPLOYEE_CARDS_KEY, null)
 const savedLogs = readPersistedItem(PERSISTED_LOGS_KEY, null)
 const savedHolidays = readPersistedItem(PERSISTED_HOLIDAYS_KEY, null)
+const ADMIN_UNIT_ALLOWED_MENUS = new Set([
+  'aksesDeny',
+  'dashboard',
+  'dataGuruPegawai',
+  'presensiManual',
+  'rekapLaporan',
+  'berandaMobile',
+  'presensiMobile',
+  'riwayatMobile',
+  'slipMobile',
+  'izinCutiMobile',
+  'kartuIdMobile',
+  'qrPresensiMobile',
+  'profilMobile',
+])
+
+/**
+ * Menegakkan batas menu kanonik per peran pada matriks hak akses yang dimuat
+ * dari localStorage atau Supabase (global_settings.permission_matrix).
+ * Mencegah matriks lama menghidupkan kembali menu yang sudah dicabut dari
+ * Admin Unit atau menghilangkan akses Persetujuan Presensi dari Kepala Sekolah.
+ */
+export function enforceRoleMenuBoundaries(matrix) {
+  const base = {}
+  for (const [roleKey, rolePerms] of Object.entries(PERMISSION_MATRIX)) {
+    const incoming = matrix && typeof matrix === 'object' ? matrix[roleKey] : null
+    base[roleKey] = {
+      ...rolePerms,
+      ...(incoming && typeof incoming === 'object' ? incoming : {}),
+    }
+  }
+
+  // Kunci ketat Admin Unit: Dashboard + tepat 3 menu tambahan + 8 menu mobile mandiri.
+  const adminLocked = {}
+  for (const key of Object.keys({ ...PERMISSION_MATRIX['Admin Unit'], ...(base['Admin Unit'] || {}) })) {
+    if (!ADMIN_UNIT_ALLOWED_MENUS.has(key)) {
+      adminLocked[key] = []
+    } else if (key === 'dataGuruPegawai') {
+      // Hapus permanen tetap khusus Superadmin.
+      adminLocked[key] = ['view', 'add', 'edit']
+    } else {
+      adminLocked[key] = [...(PERMISSION_MATRIX['Admin Unit'][key] || [])]
+    }
+  }
+  base['Admin Unit'] = adminLocked
+
+  // Pastikan Kepala Sekolah selalu memiliki akses Persetujuan Presensi Manual.
+  const kepsekApprovals = base['Kepala Sekolah']?.attendanceApprovals
+  if (!Array.isArray(kepsekApprovals) || !kepsekApprovals.includes('view') || !kepsekApprovals.includes('edit')) {
+    base['Kepala Sekolah'] = {
+      ...(base['Kepala Sekolah'] || {}),
+      attendanceApprovals: ['view', 'edit'],
+    }
+  }
+
+  return base
+}
+
 const savedPermissions = readPersistedItem(PERSISTED_PERMISSIONS_KEY, null)
+const initialPermissionMatrix = enforceRoleMenuBoundaries(savedPermissions)
+if (savedPermissions && JSON.stringify(savedPermissions) !== JSON.stringify(initialPermissionMatrix)) {
+  writePersistedItem(PERSISTED_PERMISSIONS_KEY, initialPermissionMatrix)
+}
 
 export const initialState = {
   staff: initialStaff,
@@ -1257,7 +1319,7 @@ export const initialState = {
   weeklyTrend: WEEKLY_TREND,
   trend30: TREND_30,
   holidays: Array.isArray(savedHolidays) ? savedHolidays : HOLIDAYS,
-  permissionMatrix: savedPermissions && typeof savedPermissions === 'object' ? savedPermissions : PERMISSION_MATRIX,
+  permissionMatrix: initialPermissionMatrix,
   // Kata kunci pencarian global dari kotak pencarian di Header. Di-consumes
   // oleh halaman dengan data yang bisa dicari (Data Guru/Pegawai, Monitoring,
   // Admin User, Cetak Kartu ID, Rekap, Log Aktivitas, dll).
@@ -2476,13 +2538,16 @@ logs: [
         },
       })
       writePersistedItem(PERSISTED_SETTINGS_KEY, nextSettings)
-      if (remoteMatrix && typeof remoteMatrix === 'object') {
-        writePersistedItem(PERSISTED_PERMISSIONS_KEY, remoteMatrix)
+      const sanitizedRemoteMatrix = remoteMatrix && typeof remoteMatrix === 'object'
+        ? enforceRoleMenuBoundaries(remoteMatrix)
+        : null
+      if (sanitizedRemoteMatrix) {
+        writePersistedItem(PERSISTED_PERMISSIONS_KEY, sanitizedRemoteMatrix)
       }
       return {
         ...state,
         settings: nextSettings,
-        ...(remoteMatrix && typeof remoteMatrix === 'object' ? { permissionMatrix: remoteMatrix } : {}),
+        ...(sanitizedRemoteMatrix ? { permissionMatrix: sanitizedRemoteMatrix } : {}),
       }
     }
     case 'HYDRATE_STAFF_REMOTE': {
@@ -2615,7 +2680,7 @@ logs: [
       return { ...state, employeeCards: nextCards }
     }
     case 'UPDATE_PERMISSIONS': {
-      const nextMatrix = action.payload || PERMISSION_MATRIX
+      const nextMatrix = enforceRoleMenuBoundaries(action.payload || PERMISSION_MATRIX)
       writePersistedItem(PERSISTED_PERMISSIONS_KEY, nextMatrix)
       void syncPermissionMatrixToSupabase(nextMatrix)
       return { ...state, permissionMatrix: nextMatrix }

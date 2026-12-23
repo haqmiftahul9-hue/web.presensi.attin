@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
@@ -349,32 +350,37 @@ export default function MobileAdminStaffPage() {
         </div>
       </div>
 
-      {modal === 'add' && (
-        <AddEmployeeModal onClose={closeAll} onSave={handleAdd} />
+      {typeof document !== 'undefined' && createPortal(
+        <>
+          {modal === 'add' && (
+            <AddEmployeeModal onClose={closeAll} onSave={handleAdd} />
+          )}
+          {modal === 'detail' && modalStaff && (
+            <DetailEmployeeModal staff={modalStaff} onClose={closeAll} />
+          )}
+          {modal === 'edit' && modalStaff && (
+            <EditEmployeeModal staff={modalStaff} onClose={closeAll} onSave={handleSaveEdit} />
+          )}
+          {modal === 'reset' && modalStaff && (
+            <ResetStaffPasswordModal staff={modalStaff} onClose={closeAll} onConfirm={handleResetPassword} />
+          )}
+          {modal === 'delete' && modalStaff && (
+            <DeleteConfirmationModal
+              staff={modalStaff}
+              canHardDelete={isSuperadmin}
+              onCancel={closeAll}
+              onDelete={handleDelete}
+              onToggleStatus={handleToggleStatus}
+            />
+          )}
+          <ImportModal
+            show={showImport}
+            onClose={() => setShowImport(false)}
+            onImported={() => flash('Data pegawai berhasil diimpor ke unit ini.')}
+          />
+        </>,
+        document.body,
       )}
-      {modal === 'detail' && modalStaff && (
-        <DetailEmployeeModal staff={modalStaff} onClose={closeAll} />
-      )}
-      {modal === 'edit' && modalStaff && (
-        <EditEmployeeModal staff={modalStaff} onClose={closeAll} onSave={handleSaveEdit} />
-      )}
-      {modal === 'reset' && modalStaff && (
-        <ResetStaffPasswordModal staff={modalStaff} onClose={closeAll} onConfirm={handleResetPassword} />
-      )}
-      {modal === 'delete' && modalStaff && (
-        <DeleteConfirmationModal
-          staff={modalStaff}
-          canHardDelete={isSuperadmin}
-          onCancel={closeAll}
-          onDelete={handleDelete}
-          onToggleStatus={handleToggleStatus}
-        />
-      )}
-      <ImportModal
-        show={showImport}
-        onClose={() => setShowImport(false)}
-        onImported={() => flash('Data pegawai berhasil diimpor ke unit ini.')}
-      />
     </div>
   )
 }

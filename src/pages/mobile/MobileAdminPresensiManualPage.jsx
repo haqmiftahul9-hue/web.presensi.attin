@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
 import {
@@ -63,8 +63,10 @@ export default function MobileAdminPresensiManualPage() {
   const [loadingList, setLoadingList] = useState(false)
   const [filterTab, setFilterTab] = useState('all')
 
+  const staffListRef = useRef([])
+  staffListRef.current = state?.staff || []
+
   const loadApprovals = useCallback(async () => {
-    if (!state) return
     setLoadingList(true)
     try {
       const params = { order: 'created_at.desc' }
@@ -76,7 +78,7 @@ export default function MobileAdminPresensiManualPage() {
       const filtered = isSuperadmin
         ? list
         : list.filter((a) => (a.unit_id || a.unitId) === userUnitId)
-      const staffMap = new Map((state.staff || []).map((s) => [String(s.id), s]))
+      const staffMap = new Map((staffListRef.current || []).map((s) => [String(s.id), s]))
       const enriched = filtered.map((a) => {
         const sid = a.staff_id ?? a.staffId
         const s = staffMap.get(String(sid))
@@ -95,7 +97,7 @@ export default function MobileAdminPresensiManualPage() {
     } finally {
       setLoadingList(false)
     }
-  }, [state, isSuperadmin, userUnitId, dispatch])
+  }, [isSuperadmin, userUnitId, dispatch])
 
   useEffect(() => {
     loadApprovals()
@@ -206,7 +208,10 @@ export default function MobileAdminPresensiManualPage() {
         setPesan(`Presensi manual ${staff.name} langsung disetujui & tercatat ke Rekap.`)
         setPesanTipe('success')
       } else {
-        await attendanceApprovalService.createApproval(payload)
+        const created = await attendanceApprovalService.createApproval(payload)
+        const row = (created && created[0]) || { ...payload, id: `loc-${Date.now()}` }
+        setApprovals((prev) => [row, ...prev.filter((a) => String(a.id) !== String(row.id))])
+        dispatch?.({ type: 'SYNC_ATTENDANCE_APPROVALS', payload: [row] })
         addActivityLog(
           dispatch,
           state,

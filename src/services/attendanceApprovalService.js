@@ -61,40 +61,58 @@ async function supabaseRequest(path, opts = {}) {
   return jsonOrText(res)
 }
 
+function filterLocalRows(rows, qs) {
+  let data = Array.isArray(rows) ? [...rows] : []
+  if (qs.has('staff_id')) data = data.filter((d) => String(d.staff_id) === stripEq(qs.get('staff_id')))
+  if (qs.has('unit_id')) data = data.filter((d) => String(d.unit_id) === stripEq(qs.get('unit_id')))
+  if (qs.has('status')) data = data.filter((d) => String(d.status) === stripEq(qs.get('status')))
+  if (qs.has('id')) data = data.filter((d) => String(d.id) === stripEq(qs.get('id')))
+  return data
+}
+
+function sortRows(rows, order) {
+  if (!order) return rows
+  const field = order.replace('.asc', '').replace('.desc', '')
+  const desc = order.includes('.desc')
+  return [...rows].sort((a, b) => {
+    const av = a[field] ?? ''
+    const bv = b[field] ?? ''
+    if (av < bv) return desc ? 1 : -1
+    if (av > bv) return desc ? -1 : 1
+    return 0
+  })
+}
+
 async function request(path, opts = {}) {
   const method = opts.method || 'GET'
   const body = opts.body ? JSON.parse(opts.body) : null
+  const isApprovals = path.includes('attendance_approvals')
+  const store = isApprovals ? APPROVALS_KEY : ATTENDANCE_KEY
+  const qs = new URLSearchParams((path.match(/\?(.*)$/) || [, ''])[1])
+  const idParam = qs.has('id') ? stripEq(qs.get('id')) : ''
+  const isLocalId = idParam.startsWith('loc-')
 
-  if (isSupabaseConfigured && baseUrl()) {
+  if (isSupabaseConfigured && baseUrl() && !isLocalId) {
     try {
-      return await supabaseRequest(path, opts)
+      const remoteData = await supabaseRequest(path, opts)
+      // Untuk GET attendance_approvals: gabungkan data remote dengan antrean lokal (loc-*)
+      // agar pengajuan sebelum migrasi 022 dijalankan di Supabase tidak hilang dari UI.
+      if (method === 'GET' && isApprovals && Array.isArray(remoteData)) {
+        const localOnly = filterLocalRows(lsRead(store), qs).filter((r) => String(r.id || '').startsWith('loc-'))
+        if (localOnly.length === 0) return remoteData
+        const seen = new Set(remoteData.map((r) => String(r.id)))
+        const merged = [...remoteData, ...localOnly.filter((r) => !seen.has(String(r.id)))]
+        return sortRows(merged, qs.get('order'))
+      }
+      return remoteData
     } catch (err) {
       console.warn(`Supabase request gagal (${path}), fallback ke localStorage:`, err.message)
     }
   }
 
-  const store = path.includes('attendance_approvals') ? APPROVALS_KEY : ATTENDANCE_KEY
-  const qs = new URLSearchParams((path.match(/\?(.*)$/) || [, ''])[1])
-
   if (method === 'GET') {
-    let data = lsRead(store)
-    if (qs.has('staff_id')) data = data.filter((d) => String(d.staff_id) === stripEq(qs.get('staff_id')))
-    if (qs.has('unit_id')) data = data.filter((d) => String(d.unit_id) === stripEq(qs.get('unit_id')))
-    if (qs.has('status')) data = data.filter((d) => String(d.status) === stripEq(qs.get('status')))
-    if (qs.has('id')) data = data.filter((d) => String(d.id) === stripEq(qs.get('id')))
-    if (qs.has('order')) {
-      const order = qs.get('order')
-      const field = order.replace('.asc', '').replace('.desc', '')
-      const desc = order.includes('.desc')
-      data.sort((a, b) => {
-        const av = a[field]
-        const bv = b[field]
-        if (av < bv) return desc ? 1 : -1
-        if (av > bv) return desc ? -1 : 1
-        return 0
-      })
-    }
-    return data
+    const data = filterLocalRows(lsRead(store), qs)
+    return sortRows(data, qs.get('order'))
   }
 
   if (method === 'POST') {

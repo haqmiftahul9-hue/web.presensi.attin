@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   useSimPres,
   selectScopedStaff,
@@ -51,6 +51,11 @@ function AdminPresensiManualPage() {
     catatan: '',
   })
 
+  const staffRef = useRef([])
+  const unitsRef = useRef([])
+  staffRef.current = state.staff || []
+  unitsRef.current = state.units || []
+
   const loadStaff = useCallback(() => {
     const scoped = selectScopedStaff(state)
     const list = scoped
@@ -63,7 +68,7 @@ function AdminPresensiManualPage() {
         unitId: s.unitId,
       }))
     setStaffList(list)
-  }, [state])
+  }, [state.staff, state.currentUser?.role, state.currentUser?.unitId, activeUnitId])
 
   const loadApprovals = useCallback(async () => {
     setLoading(true)
@@ -80,19 +85,19 @@ function AdminPresensiManualPage() {
         filtered = data.filter((a) => (a.unit_id || a.unitId) === activeUnitId)
       }
 
-      const staffMap = new Map((state.staff || []).map((s) => [String(s.id), s]))
+      const staffMap = new Map((staffRef.current || []).map((s) => [String(s.id), s]))
+      const unitMap = new Map((unitsRef.current || []).map((u) => [u.id, u.nama]))
       const enriched = filtered.map((a) => {
         const sid = a.staff_id ?? a.staffId
         const uid = a.unit_id || a.unitId
         const staff = staffMap.get(String(sid))
-        const unit = selectUnitById(state, uid)
         return {
           ...a,
           staff_id: sid,
           unit_id: uid,
           staff_name: staff ? staff.name : (a.staff_name || '-'),
           staff_niy: staff ? staff.niy : (a.staff_niy || '-'),
-          unit_name: unit?.nama || uid || '-',
+          unit_name: unitMap.get(uid) || uid || '-',
           requested_by_name: a.requested_by_name || '-',
         }
       })
@@ -104,7 +109,7 @@ function AdminPresensiManualPage() {
     } finally {
       setLoading(false)
     }
-  }, [state, isAdminUnit, activeUnitId, dispatch])
+  }, [isAdminUnit, activeUnitId, dispatch])
 
   useEffect(() => {
     loadStaff()

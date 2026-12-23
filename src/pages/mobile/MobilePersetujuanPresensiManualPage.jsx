@@ -51,8 +51,12 @@ export default function MobilePersetujuanPresensiManualPage() {
     else if (!rejectTarget && dlg.open) dlg.close()
   }, [rejectTarget])
 
+  const staffListRef = useRef([])
+  const unitsRef = useRef([])
+  staffListRef.current = state?.staff || []
+  unitsRef.current = state?.units || []
+
   const loadApprovals = useCallback(async () => {
-    if (!state) return
     setLoading(true)
     try {
       const params = { order: 'created_at.desc' }
@@ -64,19 +68,19 @@ export default function MobilePersetujuanPresensiManualPage() {
       const scoped = isSuperadmin
         ? list
         : list.filter((a) => (a.unit_id || a.unitId) === activeUnitId)
-      const staffMap = new Map((state.staff || []).map((s) => [String(s.id), s]))
+      const staffMap = new Map((staffListRef.current || []).map((s) => [String(s.id), s]))
+      const unitMap = new Map((unitsRef.current || []).map((u) => [u.id, u.nama]))
       const enriched = scoped.map((a) => {
         const sid = a.staff_id ?? a.staffId
         const uid = a.unit_id || a.unitId
         const s = staffMap.get(String(sid))
-        const u = selectUnitById(state, uid)
         return {
           ...a,
           staff_id: sid,
           unit_id: uid,
           staff_name: s ? s.name : (a.staff_name || '-'),
           staff_niy: s ? s.niy : (a.staff_niy || '-'),
-          unit_name: u?.nama || uid || '-',
+          unit_name: unitMap.get(uid) || uid || '-',
         }
       })
       setApprovals(enriched)
@@ -87,7 +91,7 @@ export default function MobilePersetujuanPresensiManualPage() {
     } finally {
       setLoading(false)
     }
-  }, [state, isSuperadmin, activeUnitId, dispatch])
+  }, [isSuperadmin, activeUnitId, dispatch])
 
   useEffect(() => {
     loadApprovals()
