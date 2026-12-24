@@ -148,11 +148,11 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
                     )}
                   </div>
                   <span className="text-left min-w-0 flex-1">
-                    <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.3] text-[12px] truncate">
+                    <span className="block font-medium text-sp-ink dark:text-slate-100 leading-[18px] text-[13px] truncate">
                       {item.judul}
                     </span>
                     {item.sub && (
-                      <span className="block text-slate-600 dark:text-slate-300 leading-[1.3] text-[10.5px] mt-0.5 truncate">
+                      <span className="block text-slate-500 dark:text-slate-400 font-normal leading-[16px] text-[12px] mt-0.5 truncate">
                         {item.sub}
                       </span>
                     )}
@@ -183,11 +183,11 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
                     )}
                   </div>
                   <span className="text-center min-w-0 w-full">
-                    <span className="block font-semibold text-sp-ink dark:text-slate-100 leading-[1.25] [text-wrap:balance] text-[11px] line-clamp-2">
+                    <span className="block font-medium text-sp-ink dark:text-slate-100 leading-[16px] [text-wrap:balance] text-[12px] line-clamp-2">
                       {item.judul}
                     </span>
                     {item.sub && (
-                      <span className="block text-slate-600 dark:text-slate-300 leading-[1.25] text-[9.5px] mt-0.5 line-clamp-1">
+                      <span className="block text-slate-500 dark:text-slate-400 font-normal leading-[15px] text-[11px] mt-0.5 line-clamp-1">
                         {item.sub}
                       </span>
                     )}
@@ -200,7 +200,7 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
                       <Icon name={item.ikon} className="text-[19px]" />
                     </span>
                     {Boolean(item.badge && item.badge > 0) ? (
-                      <span className="bg-status-danger text-white text-[10px] font-bold min-w-[20px] h-[20px] px-1.5 rounded-full flex items-center justify-center tabular-nums">
+                      <span className="bg-status-danger text-white text-[11px] font-medium min-w-[20px] h-[20px] px-1.5 rounded-full flex items-center justify-center tabular-nums">
                         {item.badge > 99 ? '99+' : item.badge}
                       </span>
                     ) : (
@@ -210,11 +210,11 @@ export function ShortcutGrid({ items, columns = 2, compact = false }) {
                     )}
                   </div>
                   <span className="text-left min-w-0 w-full mt-auto">
-                    <span className="block font-bold text-sp-ink dark:text-slate-100 leading-[1.25] tracking-[-0.01em] text-[13px] truncate">
+                    <span className="block font-medium text-sp-ink dark:text-slate-100 leading-[18px] text-[13px] truncate">
                       {item.judul}
                     </span>
                     {item.sub && (
-                      <span className="block text-slate-600 dark:text-slate-300 leading-[1.3] text-[11px] mt-0.5 line-clamp-1">
+                      <span className="block text-slate-500 dark:text-slate-400 font-normal leading-[16px] text-[12px] mt-0.5 line-clamp-1">
                         {item.sub}
                       </span>
                     )}
@@ -239,7 +239,7 @@ export function SectionTitle({ ikon, judul, aksi }) {
             <Icon name={ikon} className="text-[14px]" />
           </span>
         )}
-        <span className="font-headline-sm text-[14px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em] leading-[1.25] truncate">
+        <span className="font-headline-sm text-[16px] text-sp-ink dark:text-white font-semibold tracking-[-0.015em] leading-[22px] truncate">
           {judul}
         </span>
       </span>
@@ -258,14 +258,14 @@ export function Sensor({ ikon, label, nilai, tone = 'netral' }) {
   return (
     <div className="sp-bento-tile p-3 flex flex-col justify-between gap-2 min-w-0">
       <div className="flex items-center justify-between gap-1.5">
-        <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400 leading-none truncate">
+        <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400 leading-[16px] truncate">
           {label}
         </span>
         <span className="w-6 h-6 rounded-[8px] bg-[var(--sp-min-ice)] flex items-center justify-center shrink-0">
           <Icon name={ikon} className="text-[13px] text-primary" />
         </span>
       </div>
-      <span className={`font-label-md text-[12px] font-bold leading-[1.25] break-words tabular-nums ${nilaiWarna}`}>
+      <span className={`text-[12.5px] font-medium leading-[17px] break-words tabular-nums ${nilaiWarna}`}>
         {nilai}
       </span>
     </div>

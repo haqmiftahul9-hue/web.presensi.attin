@@ -77,16 +77,16 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
   const baris = (label, waktu, badgeClass, badgeIcon, badgeLabel) => (
     <div className="flex items-center justify-between gap-3 py-2.5">
       <div className="flex flex-col min-w-0">
-        <span className="font-label-sm text-[11.5px] font-medium text-slate-500 dark:text-slate-400">{label}</span>
+        <span className="text-[12px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">{label}</span>
         {waktu ? (
-          <span className="font-display-lg-mobile text-[18px] font-bold text-sp-ink dark:text-white leading-tight tabular-nums mt-0.5">
-            {jamPendek(waktu)} <span className="font-body-sm text-[12px] font-normal text-slate-500 dark:text-slate-400">{zonaWaktu}</span>
+          <span className="font-display-lg-mobile text-[22px] font-bold text-sp-ink dark:text-white leading-[1.15] tracking-[-0.02em] tabular-nums mt-0.5">
+            {jamPendek(waktu)} <span className="font-sans text-[12.5px] font-normal text-slate-500 dark:text-slate-400">{zonaWaktu}</span>
           </span>
         ) : (
-          <span className="font-body-md text-[13px] text-slate-400 dark:text-slate-500 mt-0.5">Belum presensi</span>
+          <span className="text-[13px] leading-[18px] text-slate-400 dark:text-slate-500 mt-0.5">Belum presensi</span>
         )}
       </div>
-      <span className={`px-3 py-1 rounded-full font-label-sm text-[11px] flex items-center gap-1 shrink-0 ${badgeClass}`}>
+      <span className={`px-3 py-1 rounded-full text-[11.5px] leading-[16px] font-medium flex items-center gap-1 shrink-0 ${badgeClass}`}>
         <Icon name={badgeIcon} className="text-[13px] shrink-0" />
         <span>{badgeLabel}</span>
       </span>
@@ -96,10 +96,10 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
   return (
     <section className="sp-card p-4 flex flex-col gap-3">
       <div className="sp-card-head">
-        <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-bold tracking-tight truncate">
+        <span className="font-headline-sm text-[16px] leading-[22px] text-sp-ink dark:text-white font-semibold tracking-[-0.015em] truncate">
           Presensi Hari Ini
         </span>
-        <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
+        <span className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
           {tanggalPendek(tanggal)}
         </span>
       </div>
@@ -130,12 +130,12 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
 
       <div className="grid grid-cols-2 gap-2.5">
         <div className="sp-subtle-tile p-3 flex flex-col gap-0.5 min-w-0">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Hari kerja</span>
-          <span className="text-[13px] text-sp-ink dark:text-white font-semibold truncate">{hari}</span>
+          <span className="text-[11.5px] leading-[16px] text-slate-500 dark:text-slate-400 font-normal">Hari kerja</span>
+          <span className="text-[13px] leading-[18px] text-sp-ink dark:text-white font-medium truncate">{hari}</span>
         </div>
         <div className="sp-subtle-tile p-3 flex flex-col gap-0.5 min-w-0">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Jam kerja</span>
-          <span className="text-[13px] text-sp-ink dark:text-white font-semibold tabular-nums truncate">
+          <span className="text-[11.5px] leading-[16px] text-slate-500 dark:text-slate-400 font-normal">Jam kerja</span>
+          <span className="text-[13px] leading-[18px] text-sp-ink dark:text-white font-medium tabular-nums truncate">
             {rules.jamKerja}
           </span>
         </div>
@@ -144,16 +144,16 @@ function PresensiHariIniCard({ presensi, zonaWaktu, tanggal }) {
       <div className="p-3 rounded-2xl bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] flex items-start gap-2.5 text-primary">
         <Icon name="info" className="text-[16px] shrink-0 mt-0.5" />
         <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-[12px] font-semibold leading-[1.3]">
+          <span className="text-[12.5px] font-medium leading-[18px]">
             Batas presensi: {batasMasuk} {zonaWaktu}
           </span>
-          <span className="text-[11.5px] opacity-85 leading-[1.4]">
+          <span className="text-[12px] opacity-85 leading-[17px]">
             Masuk tepat pada batas atau sebelumnya berstatus Tepat Waktu; setelahnya Terlambat.
           </span>
         </div>
       </div>
 
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+      <p className="text-[11.5px] leading-[16px] text-slate-500 dark:text-slate-400">
         Jam kerja {rules.hari} {rules.jamKerja} {zonaWaktu}
         {method ? ` • metode ${method}` : ''}
       </p>
@@ -1182,15 +1182,14 @@ function MobilePresensiPage() {
 
   return (
     <div className="sp-page pb-2">
-      {/* 1. HEADER SWISS MINIMALIS */}
-      <section className="sp-page-container pt-3 pb-3">
+      {/* 1. HEADER */}
+      <section className="sp-page-container pt-4 pb-3">
         <div className="flex items-end justify-between gap-2">
           <div className="flex flex-col min-w-0">
-            <span className="sp-swiss-overline text-slate-400 dark:text-slate-500">Presensi Pegawai</span>
-            <h1 className="font-headline-md text-[22px] text-sp-ink dark:text-white font-extrabold tracking-[-0.025em] leading-[1.15] mt-0.5">Presensi</h1>
-            <span className="font-label-sm text-[12px] text-slate-500 dark:text-slate-400 font-medium leading-[1.35] truncate mt-0.5">{tanggalPanjang(now, zonaWaktu)}</span>
+            <h1 className="font-display-lg-mobile text-[30px] text-sp-ink dark:text-white font-bold tracking-[-0.03em] leading-[36px]">Presensi</h1>
+            <span className="text-[12.5px] text-slate-500 dark:text-slate-400 font-normal leading-[18px] truncate mt-0.5">{tanggalPanjang(now, zonaWaktu)}</span>
           </div>
-          <span className="px-3 py-1 rounded-[10px] bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] text-[11px] leading-[1.2] font-bold text-primary tabular-nums shrink-0">
+          <span className="px-3 py-1 rounded-full bg-[var(--sp-surface,#ffffff)] dark:bg-card border border-[var(--sp-min-line)] text-[12px] leading-[16px] font-medium text-primary tabular-nums shrink-0">
             {rules.jamKerja} {zonaWaktu}
           </span>
         </div>
@@ -1202,18 +1201,18 @@ function MobilePresensiPage() {
           <div className="relative z-[1] flex flex-col gap-3">
             <div className="flex items-end justify-between gap-3">
               <div className="flex flex-col">
-                <span className="sp-swiss-overline text-white/75 flex items-center gap-1.5">
+                <span className="text-[12px] leading-[16px] font-medium text-white/80 flex items-center gap-1.5">
                   <span>Waktu server resmi ({zonaWaktu})</span>
                   {trustedClock.isSynced && !trustedClock.isTampered && !trustedClock.isOffline && (
                     <Icon name="verified" className="text-[13px] text-emerald-300" />
                   )}
                 </span>
-                <span className="font-display-lg text-[40px] leading-[1.05] text-white font-extrabold tracking-[-0.03em] tabular-nums mt-1.5">
+                <span className="font-display-lg text-[40px] leading-[1.05] text-white font-bold tracking-[-0.03em] tabular-nums mt-1.5">
                   {trustedClock.zoned.jamDetik}
                 </span>
               </div>
               <span
-                className={`px-3 py-1.5 rounded-full text-[11.5px] leading-[1.2] font-bold flex items-center gap-1.5 shrink-0 ${
+                className={`px-3 py-1.5 rounded-full text-[11.5px] leading-[16px] font-medium flex items-center gap-1.5 shrink-0 ${
                   presensi.sudahMasuk
                     ? 'bg-status-success-soft text-status-success-text'
                     : 'bg-white/15 text-white border border-white/20'
@@ -1224,11 +1223,11 @@ function MobilePresensiPage() {
               </span>
             </div>
             <div className="flex items-center justify-between gap-2 rounded-[14px] bg-white/10 border border-white/15 px-3.5 py-2.5 min-w-0">
-              <span className="flex items-center gap-2 text-[12px] leading-[1.3] text-white/90 font-medium truncate">
+              <span className="flex items-center gap-2 text-[12.5px] leading-[18px] text-white/90 font-normal truncate">
                 <Icon name="schedule" className="text-[14px] text-white/85 shrink-0" />
                 <span>Jam Kerja {rules.hari}</span>
               </span>
-              <span className="text-[12px] leading-[1.3] font-bold text-white tabular-nums shrink-0">{rules.jamKerja}</span>
+              <span className="text-[12.5px] leading-[18px] font-medium text-white tabular-nums shrink-0">{rules.jamKerja}</span>
             </div>
           </div>
         </section>
@@ -1401,8 +1400,8 @@ function MobilePresensiPage() {
                 <Icon name="scan_face" className="text-[18px]" />
               </span>
               <div className="flex flex-col min-w-0 flex-1">
-                <span className="font-headline-sm text-[14px] font-extrabold tracking-[-0.015em] text-status-warning-bright">Wajah Belum Terdaftar</span>
-                <span className="font-body-sm text-[12px] text-status-warning-bright/85 leading-relaxed mt-0.5">
+                <span className="font-headline-sm text-[16px] leading-[22px] tracking-[-0.015em] font-semibold text-status-warning-bright">Wajah Belum Terdaftar</span>
+                <span className="text-[12.5px] leading-[18px] text-status-warning-bright/85 mt-0.5">
                   Daftarkan wajah Anda terlebih dahulu untuk verifikasi biometrik saat presensi.
                 </span>
               </div>
@@ -1411,7 +1410,7 @@ function MobilePresensiPage() {
               type="button"
               onClick={() => setModalDaftarWajah(true)}
               disabled={!isModelLoaded}
-              className={`sp-btn w-full py-3 px-4 font-label-md text-[13px] font-semibold rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
+              className={`sp-btn w-full py-3 px-4 text-[13px] leading-[18px] font-medium rounded-full flex items-center justify-center gap-2 transition-all active:scale-[0.98] ${
                 isModelLoaded
                   ? 'bg-[var(--sp-min-navy)] text-white cursor-pointer border border-transparent dark:border-primary/40'
                   : 'bg-[var(--sp-min-muted)] text-slate-500 dark:text-slate-400 border border-[var(--sp-min-line)] cursor-not-allowed'
@@ -1437,11 +1436,11 @@ function MobilePresensiPage() {
                 </span>
               )}
               <div className="flex flex-col min-w-0">
-                <span className="font-label-md text-[12.5px] font-bold text-sp-ink dark:text-white flex items-center gap-1">
+                <span className="text-[13px] leading-[18px] font-medium text-sp-ink dark:text-white flex items-center gap-1">
                   <Icon name="verified" className="text-status-success-text text-[14px]" />
                   Wajah Terdaftar
                 </span>
-                <span className="font-label-sm text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                <span className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 truncate">
                   Biometrik 128-d siap dicocokkan
                 </span>
               </div>
@@ -1450,7 +1449,7 @@ function MobilePresensiPage() {
               type="button"
               onClick={() => setModalDaftarWajah(true)}
               disabled={!isModelLoaded}
-              className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-semibold shrink-0 transition-all border ${
+              className={`px-3.5 py-1.5 rounded-full text-[12px] leading-[16px] font-medium shrink-0 transition-all border ${
                 isModelLoaded
                   ? 'text-sp-ink dark:text-white bg-[var(--sp-min-muted)] border-[var(--sp-min-line)] cursor-pointer'
                   : 'text-slate-400 bg-[var(--sp-min-muted)] border-[var(--sp-min-line)] cursor-not-allowed opacity-75'
@@ -1465,8 +1464,8 @@ function MobilePresensiPage() {
         {mode === 'barcode' && !qrValid && (
           <form onSubmit={verifikasiKodeManual} className="sp-card p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-headline-sm text-[14.5px] font-bold text-sp-ink dark:text-white">Kode Kartu ID</span>
-              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 shrink-0">{CARD_QR_PREFIX}</span>
+              <span className="font-headline-sm text-[16px] leading-[22px] tracking-[-0.015em] font-semibold text-sp-ink dark:text-white">Kode Kartu ID</span>
+              <span className="font-mono text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 shrink-0">{CARD_QR_PREFIX}</span>
             </div>
             <div className="flex gap-2">
               <input
@@ -1475,19 +1474,19 @@ function MobilePresensiPage() {
                 placeholder="NIY"
                 inputMode="numeric"
                 aria-label="Kode kartu ID"
-                className="sp-field flex-1 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-full font-body-md text-body-md text-sp-ink dark:text-white outline-none focus:border-primary"
+                className="sp-field flex-1 py-2.5 bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] rounded-full text-[13px] text-sp-ink dark:text-white outline-none focus:border-primary"
               />
               <button
                 type="submit"
-                className="sp-btn shrink-0 px-5 py-2.5 bg-[var(--sp-min-navy)] text-white rounded-full font-label-md text-[13px] font-semibold active:scale-[0.98] transition-transform"
+                className="sp-btn shrink-0 px-5 py-2.5 bg-[var(--sp-min-navy)] text-white rounded-full text-[13px] leading-[18px] font-medium active:scale-[0.98] transition-transform"
               >
                 Verifikasi
               </button>
             </div>
             {pesanKode ? (
-              <p className="font-label-sm text-[11.5px] text-status-danger-text leading-snug">{pesanKode}</p>
+              <p className="text-[12px] leading-[16px] text-status-danger-text">{pesanKode}</p>
             ) : (
-              <p className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug">
+              <p className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400">
                 Dipakai saat kamera tidak dapat membaca QR. Kode di atas bisa disalin dari kartu ID fisik.
               </p>
             )}
@@ -1495,7 +1494,7 @@ function MobilePresensiPage() {
         )}
 
         {mode === 'barcode' && qrMilikOrangLain && (
-          <p className="rounded-2xl bg-status-danger-soft text-status-danger-bright border border-status-danger-border px-3.5 py-3 font-body-sm text-[12px] flex items-start gap-2 leading-snug">
+          <p className="rounded-2xl bg-status-danger-soft text-status-danger-bright border border-status-danger-border px-3.5 py-3 text-[12.5px] leading-[18px] flex items-start gap-2">
             <Icon name="error" className="text-[16px] mt-0.5 shrink-0" />
             <span>
               QR yang terbaca ({qrTerbaca}) bukan kartu ID Anda ({CARD_QR_PREFIX}
@@ -1511,7 +1510,7 @@ function MobilePresensiPage() {
               type="button"
               onClick={onTombolAksi}
               disabled={tombolAksiDisabled}
-              className={`sp-btn w-full py-3.5 px-5 rounded-full font-headline-sm text-[14px] font-bold flex items-center justify-between gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:active:scale-100 ${
+              className={`sp-btn w-full py-3.5 px-5 rounded-full text-[13px] leading-[18px] font-semibold flex items-center justify-between gap-2 transition-all active:scale-[0.99] disabled:opacity-50 disabled:active:scale-100 ${
                 !belumMasuk && !belumPulang
                   ? 'bg-status-success text-white'
                   : 'bg-[var(--sp-min-navy)] text-white shadow-[0_10px_24px_-6px_rgba(16,31,106,0.4)]'

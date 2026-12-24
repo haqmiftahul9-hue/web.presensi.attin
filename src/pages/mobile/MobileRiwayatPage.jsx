@@ -29,9 +29,9 @@ function ChipFilter({ label, aktif, onClick }) {
       type="button"
       onClick={onClick}
       aria-pressed={aktif}
-      className={`shrink-0 px-3.5 py-2 rounded-full font-label-md text-[12px] transition-all ${
+      className={`shrink-0 px-3.5 py-2 rounded-full text-[12px] leading-[16px] font-medium transition-all ${
         aktif
-          ? 'bg-[var(--sp-min-navy)] text-white font-semibold border border-transparent dark:border-primary/50'
+          ? 'bg-[var(--sp-min-navy)] text-white border border-transparent dark:border-primary/50'
           : 'bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-sp-ink dark:text-slate-200'
       }`}
     >
@@ -50,21 +50,21 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
         <div className="flex items-start justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-11 h-11 rounded-2xl bg-[var(--sp-min-ice)] flex flex-col items-center justify-center shrink-0">
-              <span className="font-label-sm text-[10px] text-slate-600 dark:text-slate-300 font-medium">{hariPendekISO(tanggal)}</span>
-              <span className="font-headline-sm text-[15px] font-bold text-primary dark:text-white leading-none tabular-nums">
+              <span className="text-[11px] leading-[14px] text-slate-600 dark:text-slate-300 font-medium">{hariPendekISO(tanggal)}</span>
+              <span className="font-headline-sm text-[15px] font-semibold text-primary dark:text-white leading-none tabular-nums">
                 {tanggal.split('-')[2]}
               </span>
             </span>
             <div className="flex flex-col min-w-0">
-              <span className="font-body-md-medium text-[13.5px] font-bold tracking-[-0.01em] text-sp-ink dark:text-white truncate">
+              <span className="text-[13px] leading-[18px] font-medium text-sp-ink dark:text-white truncate">
                 {tanggalLengkapISO(tanggal)}
               </span>
-              <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 truncate">
+              <span className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 truncate">
                 {catatanIzin ? `${catatanIzin.jenis} • ${catatanIzin.durasi}` : `Jam kerja ${jamKerja || '-'}`}
               </span>
             </div>
           </div>
-          <span className={`px-2.5 py-1 rounded-full font-label-sm text-[11px] flex items-center gap-1 shrink-0 ${status.kelas}`}>
+          <span className={`px-2.5 py-1 rounded-full text-[11.5px] leading-[16px] font-medium flex items-center gap-1 shrink-0 ${status.kelas}`}>
             <Icon name={status.ikon} className="text-[12px] shrink-0" />
             {status.label}
           </span>
@@ -72,27 +72,27 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
 
         <div className="grid grid-cols-3 gap-2">
           <div className="sp-subtle-tile px-3 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium break-words">Masuk</span>
-            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-semibold tabular-nums">
+            <span className="text-[11.5px] leading-[16px] text-slate-500 dark:text-slate-400 font-normal break-words">Masuk</span>
+            <span className="text-[13px] leading-[18px] text-sp-ink dark:text-white font-medium tabular-nums">
               {masuk ? jamPendek(masuk) : '--:--'}
             </span>
           </div>
           <div className="sp-subtle-tile px-3 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium break-words">Pulang</span>
-            <span className="font-body-md-medium text-[13.5px] text-sp-ink dark:text-white font-semibold tabular-nums">
+            <span className="text-[11.5px] leading-[16px] text-slate-500 dark:text-slate-400 font-normal break-words">Pulang</span>
+            <span className="text-[13px] leading-[18px] text-sp-ink dark:text-white font-medium tabular-nums">
               {pulang ? jamPendek(pulang) : '--:--'}
             </span>
           </div>
           <div className="sp-subtle-tile px-3 py-2.5 flex flex-col gap-0.5 min-w-0">
-            <span className="font-label-sm text-[10.5px] text-slate-500 dark:text-slate-400 font-medium break-words">Keterlambatan</span>
-            <span className={`font-body-md-medium text-[13.5px] font-semibold tabular-nums truncate ${lateMinutes > 0 ? 'text-status-warning-text' : 'text-sp-ink dark:text-white'}`}>
+            <span className="text-[11.5px] leading-[16px] text-slate-500 dark:text-slate-400 font-normal break-words">Terlambat</span>
+            <span className={`text-[13px] leading-[18px] font-medium tabular-nums truncate ${lateMinutes > 0 ? 'text-status-warning-text' : 'text-sp-ink dark:text-white'}`}>
               {lateMinutes} menit
             </span>
           </div>
         </div>
 
         <div className="flex items-center justify-between gap-2.5">
-          <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 flex items-center gap-1 min-w-0">
+          <span className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 flex items-center gap-1 min-w-0">
             <Icon name={detail.ikon} className="text-[14px] shrink-0" />
             <span className="truncate">{detail.label} · {zonaWaktu}</span>
           </span>
@@ -100,7 +100,7 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
             type="button"
             onClick={() => setTerbuka((v) => !v)}
             aria-expanded={terbuka}
-            className="font-label-sm text-[11.5px] text-primary font-semibold flex items-center gap-1 shrink-0 px-3 py-2 -mr-1.5 rounded-full enabled:active:scale-[0.96] transition-transform duration-150 cursor-pointer"
+            className="text-[12px] leading-[16px] text-primary font-medium flex items-center gap-1 shrink-0 px-3 py-2 -mr-1.5 rounded-full enabled:active:scale-[0.96] transition-transform duration-150 cursor-pointer"
           >
             Detail presensi
             <motion.span
@@ -145,8 +145,8 @@ function KartuHari({ tanggal, masuk, pulang, lateMinutes, status, metode, titikL
 function BarisDetail({ label, nilai }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2.5">
-      <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 shrink-0">{label}</span>
-      <span className="font-body-sm text-[12px] text-sp-ink dark:text-slate-200 font-medium text-right min-w-0 break-words">{nilai}</span>
+      <span className="text-[13px] leading-[19px] text-slate-500 dark:text-slate-400 shrink-0">{label}</span>
+      <span className="text-[13px] leading-[18px] text-sp-ink dark:text-white font-medium text-right min-w-0 break-words">{nilai}</span>
     </div>
   )
 }
@@ -156,8 +156,8 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
     <section className="sp-card p-4 flex flex-col gap-3.5">
       <div className="sp-card-head">
         <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="sp-swiss-overline text-slate-600 dark:text-slate-300">Filter Waktu</span>
-          <span className="font-headline-sm text-[15px] text-sp-ink dark:text-white font-extrabold tracking-[-0.015em] truncate">
+          <span className="text-[11.5px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">Filter Waktu</span>
+          <span className="font-headline-sm text-[16px] leading-[22px] text-sp-ink dark:text-white font-semibold tracking-[-0.015em] truncate">
             Periode Presensi
           </span>
         </div>
@@ -175,10 +175,10 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
               type="button"
               onClick={() => onUbahMode(opsi.nilai)}
               aria-pressed={active}
-              className={`relative flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-full font-label-md text-[12px] leading-[1.2] transition-colors cursor-pointer ${
+              className={`relative flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-full text-[12.5px] leading-[17px] transition-colors cursor-pointer ${
                 active
-                  ? 'text-[var(--primary-solid)] dark:text-white font-bold'
-                  : 'text-slate-600 dark:text-slate-300 hover:text-sp-ink dark:hover:text-white'
+                  ? 'text-[var(--primary-solid)] dark:text-white font-semibold'
+                  : 'text-slate-600 dark:text-slate-300 font-medium hover:text-sp-ink dark:hover:text-white'
               }`}
             >
               {active && (
@@ -201,7 +201,7 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
       {mode === MODE_BULANAN ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Bulan</span>
+            <span className="text-[12px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">Bulan</span>
             <div className="sp-x-scroll flex gap-2 pb-1">
               {FILTER_BULAN.map((item) => (
                 <ChipFilter
@@ -214,7 +214,7 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
             </div>
           </div>
           <div className="flex flex-col gap-2">
-            <span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">Tahun</span>
+            <span className="text-[12px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">Tahun</span>
             <div className="sp-x-scroll flex gap-2 pb-1">
               {daftarTahun.map((t) => (
                 <ChipFilter
@@ -243,7 +243,7 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
       )}
 
       {pesanGalat && (
-        <p role="alert" className="font-body-sm text-[12px] text-status-danger-text flex items-start gap-2 leading-snug">
+        <p role="alert" className="text-[12.5px] leading-[18px] text-status-danger-text flex items-start gap-2">
           <Icon name="error" className="text-[15px] shrink-0 mt-0.5" />
           {pesanGalat}
         </p>
@@ -253,12 +253,12 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
         type="button"
         onClick={onTampilkan}
         disabled={!rentangValid}
-        className="sp-btn w-full py-3 bg-[var(--sp-min-navy)] text-white font-label-md text-[13.5px] font-semibold flex items-center justify-center gap-2 rounded-full transition-all active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
+        className="sp-btn w-full py-3 bg-[var(--sp-min-navy)] text-white text-[13px] leading-[18px] font-semibold flex items-center justify-center gap-2 rounded-full transition-all active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100"
       >
         <Icon name="search" className="text-[17px] shrink-0" />
         Tampilkan
       </button>
-      <p className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 text-center leading-snug">
+      <p className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 text-center">
         {mode === MODE_BULANAN
           ? `Menampilkan presensi ${BULAN_ID[form.bulan - 1]} ${form.tahun}`
           : 'Menampilkan presensi pada rentang tanggal yang dipilih'}
@@ -271,7 +271,7 @@ function FilterPeriode({ mode, form, daftarTahun, tahunBerjalan, onUbahMode, onU
 function InputTanggal({ label, nilai, onUbah }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">{label}</label>
+      <label className="text-[12px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">{label}</label>
       <div className="relative flex items-center">
         <Icon name="event" className="absolute left-3.5 text-slate-400 text-[17px] pointer-events-none" />
         <input
@@ -282,7 +282,7 @@ function InputTanggal({ label, nilai, onUbah }) {
           maxLength={10}
           value={nilai}
           onChange={(e) => onUbah(e.target.value)}
-          className="w-full max-w-full min-h-[48px] box-border pl-11 pr-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] font-body-md text-body-md text-sp-ink dark:text-white tabular-nums placeholder:text-slate-400 focus:outline-none focus:border-primary transition"
+          className="w-full max-w-full min-h-[48px] box-border pl-11 pr-3.5 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] text-[13px] text-sp-ink dark:text-white tabular-nums placeholder:text-slate-400 focus:outline-none focus:border-primary transition"
         />
       </div>
     </div>
@@ -413,8 +413,8 @@ function MobileRiwayatPage() {
           <div className="flex items-center gap-3">
             <StaffAvatar staff={staff} size="w-11 h-11" textClass="font-headline-sm text-headline-sm font-bold text-white" ring="ring-2 ring-white/70" />
             <div className="flex flex-col min-w-0">
-              <span className="sp-swiss-overline text-slate-600 dark:text-slate-300">Riwayat Kehadiran</span>
-              <h1 className="font-headline-sm text-[19px] text-sp-ink dark:text-white font-extrabold tracking-[-0.02em] truncate mt-0.5">{labelPeriodeAktif}</h1>
+              <span className="text-[12px] leading-[16px] font-medium text-slate-600 dark:text-slate-300">Riwayat Kehadiran</span>
+              <h1 className="font-display-lg-mobile text-[22px] leading-[28px] text-sp-ink dark:text-white font-bold tracking-[-0.025em] truncate mt-0.5">{labelPeriodeAktif}</h1>
             </div>
           </div>
 
@@ -426,10 +426,10 @@ function MobileRiwayatPage() {
               { label: 'Izin/Cuti', nilai: rekap.izin + rekap.cuti, tone: 'text-primary' },
             ].map((item) => (
               <div key={item.label} className="sp-bento-tile p-2.5 flex flex-col justify-between gap-1 min-w-0">
-                <span className="text-[9.5px] font-bold uppercase tracking-[0.04em] text-slate-500 dark:text-slate-400 leading-none truncate">{item.label}</span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 leading-[14px] truncate">{item.label}</span>
                 <AnimatedNumber
                   value={item.nilai}
-                  className={`font-display-lg-mobile text-[21px] font-extrabold tracking-[-0.025em] leading-none tabular-nums mt-1 ${item.tone}`}
+                  className={`font-display-lg-mobile text-[22px] font-bold tracking-[-0.02em] leading-[1.15] tabular-nums mt-0.5 ${item.tone}`}
                 />
               </div>
             ))}
@@ -452,8 +452,8 @@ function MobileRiwayatPage() {
 
         <section className="sp-card p-4 flex flex-col gap-2.5">
           <div className="sp-card-head-plain">
-            <span className="font-body-md-medium text-[13.5px] font-bold text-sp-ink dark:text-white leading-[1.3]">Periode aktif</span>
-            <span className="font-label-sm text-[11px] uppercase tracking-[0.04em] text-primary font-bold shrink-0">
+            <span className="font-headline-sm text-[16px] leading-[22px] tracking-[-0.015em] font-semibold text-sp-ink dark:text-white">Periode aktif</span>
+            <span className="text-[11.5px] leading-[16px] text-primary font-medium shrink-0">
               {periode.mode === MODE_BULANAN ? 'Bulanan' : 'Rentang tanggal'}
             </span>
           </div>
@@ -464,7 +464,7 @@ function MobileRiwayatPage() {
               style={{ width: `${Math.min(100, rekap.persen)}%` }}
             />
           </div>
-          <p className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 leading-snug tabular-nums">
+          <p className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 tabular-nums">
             {rekap.hadir} hari hadir · {rekap.izin + rekap.cuti} hari izin/cuti · {rekap.persen}% dari {rekap.totalHariKerja} hari kerja
           </p>
         </section>
@@ -472,13 +472,13 @@ function MobileRiwayatPage() {
         {/* Riwayat Pengajuan Cuti & Izin milik akun yang login */}
         <section className="sp-card p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-headline-sm text-[14.5px] font-bold text-sp-ink dark:text-white flex items-center gap-1.5 min-w-0">
+            <span className="font-headline-sm text-[16px] leading-[22px] tracking-[-0.015em] font-semibold text-sp-ink dark:text-white flex items-center gap-1.5 min-w-0">
               <Icon name="event_available" className="text-[17px] text-primary shrink-0" />
               <span className="truncate">Riwayat Pengajuan Cuti &amp; Izin Saya</span>
             </span>
             <Link
               to="/mobile/izin-cuti"
-              className="px-3 py-1 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[11px] font-semibold text-primary shrink-0"
+              className="px-3 py-1 rounded-full bg-[var(--sp-min-ice)] border border-[var(--sp-min-ice-border)] text-[11.5px] leading-[16px] font-medium text-primary shrink-0"
             >
               Kelola / Ajukan
             </Link>
@@ -496,21 +496,21 @@ function MobileRiwayatPage() {
                 return (
                   <div key={`riw-cuti-${item.id}`} className="p-3 rounded-2xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-sp-ink dark:text-white truncate">
+                      <span className="text-[13px] leading-[18px] font-medium text-sp-ink dark:text-white truncate">
                         {item.jenis} • {item.durasi}
                       </span>
-                      <span className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0 ${stBadge}`}>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11.5px] leading-[16px] font-medium shrink-0 ${stBadge}`}>
                         {LABEL_STATUS_PANJANG[item.status] || item.status}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="flex items-center justify-between gap-2 text-[12px] leading-[16px] text-slate-500 dark:text-slate-400">
                       <span>{item.periode}</span>
                       <span>
-                        Kepsek: <strong>{item.approvalKepsek?.status || 'Menunggu'}</strong> • Superadmin: <strong>{item.approvalSuperadmin?.status || 'Menunggu'}</strong>
+                        Kepsek: <strong className="font-medium text-sp-ink dark:text-slate-200">{item.approvalKepsek?.status || 'Menunggu'}</strong> • Superadmin: <strong className="font-medium text-sp-ink dark:text-slate-200">{item.approvalSuperadmin?.status || 'Menunggu'}</strong>
                       </span>
                     </div>
                     {stRejected && (item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan) && (
-                      <p className="text-[10.5px] text-status-danger-text italic">
+                      <p className="text-[11.5px] leading-[16px] text-status-danger-text italic">
                         Alasan: &ldquo;{item.approvalSuperadmin?.catatan || item.approvalKepsek?.catatan}&rdquo;
                       </p>
                     )}
@@ -519,7 +519,7 @@ function MobileRiwayatPage() {
               })}
             </div>
           ) : (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-[12.5px] leading-[18px] text-slate-500 dark:text-slate-400">
               Belum ada pengajuan izin atau cuti pada akun Anda.
             </p>
           )}
@@ -529,7 +529,7 @@ function MobileRiwayatPage() {
           <SectionTitle
             ikon="list_alt"
             judul="Presensi Harian"
-            aksi={<span className="font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">{baris.length} hari</span>}
+            aksi={<span className="text-[12px] leading-[16px] text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">{baris.length} hari</span>}
           />
 
           {baris.length ? (
@@ -574,7 +574,7 @@ function MobileRiwayatPage() {
                 <button
                   type="button"
                   onClick={tampilkan}
-                  className="sp-press sp-btn mt-1 px-5 py-2.5 bg-[var(--sp-min-navy)] text-white rounded-full font-label-md text-[13px] font-semibold flex items-center justify-center gap-1.5"
+                  className="sp-press sp-btn mt-1 px-5 py-2.5 bg-[var(--sp-min-navy)] text-white rounded-full text-[13px] leading-[18px] font-medium flex items-center justify-center gap-1.5"
                 >
                   <Icon name="refresh" className="text-[16px] shrink-0" />
                   Tampilkan ulang
@@ -585,7 +585,7 @@ function MobileRiwayatPage() {
         </section>
 
         {baris.some((item) => item.date === HARI_INI) && (
-          <p className="text-center font-label-sm text-[11.5px] text-slate-500 dark:text-slate-400">
+          <p className="text-center text-[12px] leading-[16px] text-slate-500 dark:text-slate-400">
             Hari ini sudah termasuk dalam daftar.
           </p>
         )}

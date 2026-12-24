@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import Icon from '../../components/Icon.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useTheme } from '../../context/ThemeContext.jsx'
+import { useAppearanceOptional, COLOR_THEMES, FONT_THEMES } from '../../context/AppearanceContext.jsx'
 import { AnimatedCollapse, AnimatedModalShell } from '../../components/ui/motion-primitives.jsx'
 import {
   useSimPresOptional, selectSelfStaff, selectSelfPresensi, selectUnitById, selectEmployeeCard,
@@ -165,6 +166,7 @@ function MobileProfilPage() {
   const dispatch = ctx?.dispatch ?? null
   const navigate = useNavigate()
   const { isDark, toggleTheme } = useTheme()
+  const { colorTheme, fontTheme, setColorTheme, setFontTheme } = useAppearanceOptional()
   const staff = state ? selectSelfStaff(state) : null
   const presensi = state ? selectSelfPresensi(state) : null
   const unit = staff ? selectUnitById(state, staff.unitId) : null
@@ -174,6 +176,7 @@ function MobileProfilPage() {
   const [bukaPribadi, setBukaPribadi] = useState(false)
   const [bukaEdit, setBukaEdit] = useState(false)
   const [bukaJadwal, setBukaJadwal] = useState(false)
+  const [bukaTema, setBukaTema] = useState(false)
   const [pesan, setPesan] = useState('')
   const [konfirmasiKeluar, setKonfirmasiKeluar] = useState(false)
   const [sedangKeluar, setSedangKeluar] = useState(false)
@@ -360,6 +363,9 @@ function MobileProfilPage() {
   })()
 
   const leaderDisplayName = getLeaderDisplayName(staff, state, unit, currentRole)
+  const activeColorTheme = COLOR_THEMES.find((t) => t.id === colorTheme) || COLOR_THEMES[0]
+  const activeFontTheme = FONT_THEMES.find((f) => f.id === fontTheme) || FONT_THEMES[0]
+  const activeColorLabel = activeColorTheme.label.replace(/\s*\(Utama\)\s*/i, '').replace(' Attin Smartschool System', '')
 
   const kartuSub = kartu?.expired_date
     ? `Berlaku s.d. ${formatDateID(kartu.expired_date)}`
@@ -688,13 +694,129 @@ function MobileProfilPage() {
 
           <div className="sp-card sp-card-flush overflow-hidden !rounded-xl !shadow-none">
             <div className="px-4">
-              {/* Tema Aplikasi */}
+              {/* Tema Aplikasi (Warna Tema & Gaya Font) */}
+              <div className="border-b border-surface-container last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => setBukaTema((v) => !v)}
+                  aria-expanded={bukaTema}
+                  className="w-full flex items-center justify-between gap-3 py-3 text-left active:opacity-70 transition-opacity cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                >
+                  <span className="flex items-center gap-3 min-w-0 flex-1">
+                    <PaletteIcon className="text-[20px] text-sp-ink dark:text-slate-100" />
+                    <span className="flex flex-col min-w-0 flex-1 gap-0.5">
+                      <span className="text-[13px] leading-[18px] font-medium text-sp-ink dark:text-white">
+                        Tema Aplikasi
+                      </span>
+                      <span className="text-[12.5px] leading-[18px] font-normal text-slate-500 dark:text-slate-400 truncate">
+                        {activeColorLabel} · {activeFontTheme.label}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <span
+                      className="w-4 h-4 rounded-full border border-black/15 dark:border-white/25 shrink-0"
+                      style={{ backgroundColor: activeColorTheme.swatch }}
+                      aria-hidden="true"
+                    />
+                    <Icon
+                      name={bukaTema ? 'expand_less' : 'chevron_right'}
+                      className="text-[18px] shrink-0 text-slate-400 dark:text-slate-500"
+                    />
+                  </span>
+                </button>
+
+                <AnimatedCollapse open={bukaTema}>
+                  <div className="pb-3 pt-0.5">
+                    <div className="rounded-xl bg-[var(--sp-min-muted)] border border-[var(--sp-min-line)] p-3.5 flex flex-col gap-3.5">
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">
+                            Warna tema
+                          </span>
+                          <span className="text-[12px] leading-[16px] font-medium text-primary truncate">
+                            {activeColorLabel}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-6 gap-1">
+                          {COLOR_THEMES.map((t) => {
+                            const selected = colorTheme === t.id
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => setColorTheme(t.id)}
+                                title={t.label}
+                                aria-label={t.label}
+                                aria-pressed={selected}
+                                className="min-h-[44px] w-full flex items-center justify-center rounded-lg cursor-pointer active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                              >
+                                <span
+                                  className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${
+                                    selected
+                                      ? 'border-white ring-2 ring-primary ring-offset-2 dark:ring-offset-slate-900'
+                                      : 'border-black/10 dark:border-white/20'
+                                  }`}
+                                  style={{ backgroundColor: t.swatch }}
+                                >
+                                  {selected && (
+                                    <Icon name="check" className="text-[14px] text-white" strokeWidth={2.5} />
+                                  )}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-1.5 pt-2.5 border-t border-[var(--sp-min-line)]">
+                        <span className="text-[12px] leading-[16px] font-medium text-slate-500 dark:text-slate-400">
+                          Gaya font
+                        </span>
+                        <div className="flex flex-col gap-1.5">
+                          {FONT_THEMES.map((f) => {
+                            const selected = fontTheme === f.id
+                            return (
+                              <button
+                                key={f.id}
+                                type="button"
+                                onClick={() => setFontTheme(f.id)}
+                                aria-pressed={selected}
+                                className={`w-full min-h-[44px] flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[13px] leading-[18px] border transition-colors cursor-pointer ${
+                                  selected
+                                    ? 'bg-[var(--sp-min-ice)] border-primary text-primary font-medium'
+                                    : 'bg-[var(--sp-surface)] dark:bg-card border-[var(--sp-min-line)] text-sp-ink dark:text-slate-100 font-normal'
+                                }`}
+                                style={{ fontFamily: f.family }}
+                              >
+                                <span>{f.label}</span>
+                                {selected && <Icon name="check" className="text-[15px] text-primary shrink-0" strokeWidth={2.2} />}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </AnimatedCollapse>
+              </div>
+
+              {/* Mode Gelap */}
               <div className="border-b border-surface-container last:border-b-0 flex items-center justify-between gap-3 py-2.5">
                 <div className="flex items-center gap-3 min-w-0">
-                  <PaletteIcon className="text-[20px] text-sp-ink dark:text-slate-100" />
-                  <span className="text-[13px] leading-[18px] font-medium text-sp-ink dark:text-white">
-                    Tema Aplikasi
-                  </span>
+                  {isDark ? (
+                    <MoonMiniIcon className="text-[20px] text-sp-ink dark:text-slate-100" />
+                  ) : (
+                    <SunMiniIcon className="text-[20px] text-sp-ink dark:text-slate-100" />
+                  )}
+                  <div className="flex flex-col min-w-0 gap-0.5">
+                    <span className="text-[13px] leading-[18px] font-medium text-sp-ink dark:text-white">
+                      Mode Gelap
+                    </span>
+                    <span className="text-[12.5px] leading-[18px] font-normal text-slate-500 dark:text-slate-400">
+                      {isDark ? 'Aktif — tampilan gelap' : 'Nonaktif — tampilan terang'}
+                    </span>
+                  </div>
                 </div>
 
                 <button
